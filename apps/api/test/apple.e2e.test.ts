@@ -15,16 +15,12 @@ import { appleTokenRevoker } from '../src/apple/revoke.js';
 import { decryptToken } from '../src/apple/token-crypto.js';
 import { loadWorkerEnv } from '../src/config/env.js';
 import { type AppleStub, ENCRYPTION_KEY, KEY_ID, P8_BASE64, startAppleStub, TEAM_ID } from './apple-stub.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: Apple e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supabase, Apple stub)', () => {
   let apple: AppleStub;
@@ -45,9 +41,8 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
     if (auth === undefined) return;
     apple = await startAppleStub();
     const base = {
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
     };
     app = await createTestApp(testEnv({ ...base, ...appleEnv() }));
     unconfigured = await createTestApp(testEnv(base));

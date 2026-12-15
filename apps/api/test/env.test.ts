@@ -2,31 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { InvalidEnvError, loadEnv, loadReplayEnv, loadWorkerEnv } from '../src/config/env.js';
 
-const url = 'postgresql://enduva_api_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
+const url = 'postgresql://enduva_api_login:s3cret-pw@127.0.0.1:54329/postgres';
 const issuer = 'http://127.0.0.1:54321/auth/v1';
-
-describe('food catalog database URL', () => {
-  const catalogUrl = 'postgresql://food_catalog_app:catalog-test-password@food-catalog:5432/food_catalog';
-  it('is optional for both processes and accepts the dedicated runtime URL', () => {
-    const api = { AUTH_ISSUER: issuer, DATABASE_URL: url };
-    const worker = { DATABASE_URL: url.replace('enduva_api_login', 'enduva_worker_login') };
-    expect(loadEnv(api).FOOD_CATALOG_DATABASE_URL).toBeUndefined();
-    expect(loadWorkerEnv(worker).FOOD_CATALOG_DATABASE_URL).toBeUndefined();
-    expect(loadEnv({ ...api, FOOD_CATALOG_DATABASE_URL: catalogUrl }).FOOD_CATALOG_DATABASE_URL).toBe(catalogUrl);
-    expect(loadWorkerEnv({ ...worker, FOOD_CATALOG_DATABASE_URL: catalogUrl }).FOOD_CATALOG_DATABASE_URL).toBe(
-      catalogUrl,
-    );
-  });
-
-  it.each(['not a URL', catalogUrl.replace('food_catalog_app', 'food_catalog'), `${catalogUrl}?user=food_catalog`])(
-    'rejects malformed or elevated catalog connections',
-    (value) => {
-      const load = () => loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: url, FOOD_CATALOG_DATABASE_URL: value });
-      expect(load).toThrow('FOOD_CATALOG_DATABASE_URL');
-      expect(load).not.toThrow('catalog-test-password');
-    },
-  );
-});
 
 describe('loadEnv', () => {
   it('applies the defaults', () => {
@@ -43,7 +20,6 @@ describe('loadEnv', () => {
       TRUST_PROXY: [],
       THROTTLE_LIMIT: 100,
       THROTTLE_TTL_SECONDS: 60,
-      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       APPLE_IOS_CLIENT_ID: 'de.enduva.app',
       APPLE_WEB_CLIENT_ID: 'de.enduva.web',
@@ -167,7 +143,7 @@ describe('loadEnv', () => {
   it.each(['postgres', 'service_role', 'enduva_worker_login', 'enduva_api_login_x'])(
     'refuses to connect as %s',
     (user) => {
-      const other = url.replace('enduva_api_login.pooler-dev', user);
+      const other = url.replace('enduva_api_login', user);
       expect(() => loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: other })).toThrow(
         'DATABASE_URL: must connect as enduva_api_login',
       );
@@ -179,7 +155,7 @@ describe('loadEnv', () => {
     ['a user parameter after TLS settings', `${url}?sslmode=require&user=service_role`],
     ['session options', `${url}?options=-c%20role%3Dpostgres`],
     ['a host override', `${url}?host=10.0.0.9`],
-    ['a malformed escape in the user name', url.replace('enduva_api_login.pooler-dev', 'enduva_api_login.%E0%A4%A')],
+    ['a malformed escape in the user name', url.replace('enduva_api_login', 'enduva_api_login.%E0%A4%A')],
   ])('refuses a DATABASE_URL with %s, without echoing it', (_case, value) => {
     expect(() => loadEnv({ AUTH_ISSUER: issuer, DATABASE_URL: value })).toThrow(
       'DATABASE_URL: must connect as enduva_api_login',
@@ -213,7 +189,7 @@ describe('loadEnv', () => {
 });
 
 describe('loadWorkerEnv', () => {
-  const workerUrl = 'postgresql://enduva_worker_login.pooler-dev:s3cret-pw@127.0.0.1:54329/postgres';
+  const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54329/postgres';
   const auth = { SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_s3cret-key' };
 
   it('applies the defaults', () => {
@@ -222,7 +198,6 @@ describe('loadWorkerEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: workerUrl,
       DATABASE_POOL_MAX: 5,
-      PRIVACY_LOG_ENABLED: true,
       APPLE_AUTH_URL: 'https://appleid.apple.com',
       HEVY_API_URL: 'https://api.hevyapp.com',
       AI_DAILY_QUOTA: 20,
@@ -273,84 +248,22 @@ describe('loadWorkerEnv', () => {
   });
 });
 
-describe('PRIVACY_LOG_ENABLED', () => {
-  const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
-
-  it('is on by default and takes only true or false, in the API and the worker', () => {
-    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer }).PRIVACY_LOG_ENABLED).toBe(true);
-    expect(loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(
-      false,
-    );
-    expect(loadWorkerEnv({ DATABASE_URL: workerUrl, PRIVACY_LOG_ENABLED: 'false' }).PRIVACY_LOG_ENABLED).toBe(false);
-    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: issuer, PRIVACY_LOG_ENABLED: 'no' })).toThrow(
-      'PRIVACY_LOG_ENABLED: must be true or false',
-    );
-  });
-});
-
-describe('PRIVACY_LOG_DATABASE_URL in enabled mode', () => {
-  const log = 'postgresql://privacy_log_app:s3cret-log@privacy-log:5432/privacy_log';
-
-  it('fails closed: a URL without a password never starts, and production needs a URL', () => {
-    const base = { DATABASE_URL: url, AUTH_ISSUER: issuer };
-    expect(loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: log }).PRIVACY_LOG_DATABASE_URL).toBe(log);
-    expect(() =>
-      loadEnv({ ...base, PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log_app:@privacy-log:5432/privacy_log' }),
-    ).toThrow('PRIVACY_LOG_DATABASE_URL: must be set, with a password');
-    const httpsIssuer = 'https://abc.supabase.co/auth/v1';
-    // The session check's key (ADR-0010), required in production on its own.
-    const authKey = { AUTH_SECRET_KEY: 'sb_secret_s3cret-key' };
-    expect(() =>
-      loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', PRIVACY_LOG_ENABLED: 'false' }),
-    ).toThrow('is required in production: the session check calls Supabase Auth with it');
-    expect(() => loadEnv({ DATABASE_URL: url, AUTH_ISSUER: httpsIssuer, NODE_ENV: 'production', ...authKey })).toThrow(
-      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
-    );
-    // Disabled: neither is needed.
-    expect(
-      loadEnv({
-        DATABASE_URL: url,
-        AUTH_ISSUER: httpsIssuer,
-        NODE_ENV: 'production',
-        PRIVACY_LOG_ENABLED: 'false',
-        ...authKey,
-      }).PRIVACY_LOG_ENABLED,
-    ).toBe(false);
-    const workerUrl = 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres';
-    expect(() => loadWorkerEnv({ DATABASE_URL: workerUrl, NODE_ENV: 'production' })).toThrow(
-      'PRIVACY_LOG_DATABASE_URL: must be set, with a password',
-    );
-  });
-});
-
 describe('loadReplayEnv', () => {
   const env = {
     API_DATABASE_URL: url,
     WORKER_DATABASE_URL: 'postgresql://enduva_worker_login:s3cret-pw@127.0.0.1:54322/postgres',
-    PRIVACY_LOG_DATABASE_URL: 'postgresql://privacy_log:s3cret-log@privacy-log:5432/privacy_log',
     SUPABASE_URL: 'https://abc.supabase.co',
     SUPABASE_SECRET_KEY: 'sb_secret_s3cret-key',
   };
 
-  it('needs both logins, the log and Supabase, without echoing a value', () => {
+  it('needs both logins and Supabase, without echoing a value', () => {
     expect(loadReplayEnv(env)).toMatchObject(env);
     for (const name of Object.keys(env)) {
       const { [name as keyof typeof env]: _missing, ...rest } = env;
       expect(() => loadReplayEnv(rest)).toThrow(`${name}: is required`);
     }
-    const swapped = { ...env, API_DATABASE_URL: env.WORKER_DATABASE_URL, PRIVACY_LOG_DATABASE_URL: 'https://x' };
+    const swapped = { ...env, API_DATABASE_URL: env.WORKER_DATABASE_URL };
     expect(() => loadReplayEnv(swapped)).toThrow('API_DATABASE_URL: must connect as enduva_api_login');
-    expect(() => loadReplayEnv(swapped)).toThrow('PRIVACY_LOG_DATABASE_URL: must be a postgres');
     expect(() => loadReplayEnv(swapped)).not.toThrow(/s3cret/);
-  });
-
-  it('takes an expected log identity only as a UUID', () => {
-    const expected = '00000000-0000-4000-8000-00000000e2e0';
-    expect(loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: expected }).PRIVACY_LOG_EXPECTED_INSTANCE).toBe(
-      expected,
-    );
-    expect(() => loadReplayEnv({ ...env, PRIVACY_LOG_EXPECTED_INSTANCE: 'yes' })).toThrow(
-      'PRIVACY_LOG_EXPECTED_INSTANCE',
-    );
   });
 });

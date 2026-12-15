@@ -22,15 +22,13 @@ import { COACH_TOOLS } from '../src/ai/coach/turn.js';
 
 import { fixtureModels } from './ai-fixtures.js';
 import { type CoachStep, scriptedCoachModel } from './coach-model.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: coach chat e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const DAY = '2026-12-13';
 
 const coach = scriptedCoachModel();
@@ -47,9 +45,8 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: '50',
     });
     senders = await Promise.all([1, 2, 3, 4].map(() => createTestApp(env, { models: fixtureModels(model) })));

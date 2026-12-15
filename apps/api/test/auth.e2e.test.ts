@@ -10,7 +10,7 @@ import { RequestTx } from '../src/db/request-transaction.js';
 import {
   banUser,
   deleteUser,
-  LOCAL_POOLER_URL,
+  API_URL,
   localAuth,
   newUser as createUser,
   type Session,
@@ -50,10 +50,10 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    app = await createTestApp(
-      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer, LOG_LEVEL: 'info' }),
-      { logDestination: logs, controllers: [WriteProbeController] },
-    );
+    app = await createTestApp(testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth.issuer, LOG_LEVEL: 'info' }), {
+      logDestination: logs,
+      controllers: [WriteProbeController],
+    });
     athleteA = await signIn(auth, 'athlete.a@example.com', 'enduva-local-a');
   });
 
@@ -96,7 +96,7 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
   it('rejects a token whose issuer differs from the configured one', async () => {
     // Same server and keys, reached as `localhost`: the token's `iss` is 127.0.0.1, so it must not pass.
     const other = await createTestApp(
-      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer.replace('127.0.0.1', 'localhost') }),
+      testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer.replace('127.0.0.1', 'localhost') }),
     );
     try {
       expect((await http(other).get('/v1/me').set('authorization', bearer(athleteA))).status).toBe(401);
@@ -122,7 +122,7 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
 
   // ADR-0010 → Session check: our own sign-out wins over Auth's cached verdict; only Auth-side sign-outs wait for it.
   it('signs a session out through the API at once, also while Auth’s answer is cached', async () => {
-    const cached = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer }), {
+    const cached = await createTestApp(testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer }), {
       sessionCheckTtlMs: 30_000,
     });
     try {

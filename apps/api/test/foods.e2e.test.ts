@@ -1,4 +1,4 @@
-// Food catalog (tasks 3.1, 3.2) against the LOCAL Supabase stack, with the BLS and OFF fixtures of supabase/seeds:
+// Food catalog (tasks 3.1, 3.2) against the LOCAL Supabase stack, with the BLS and OFF fixtures of db/seeds:
 // "Vollkornbrot" and "whole grain bread" find BLS foods, brands find OFF products, every result carries its dataset's
 // attribution, and an OFF barcode lookup caches what a stand-in for the OFF API returns.
 import { execFile } from 'node:child_process';
@@ -12,14 +12,20 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { matchItem } from '../src/ai/nutrition/matching.js';
 import { FOOD_CATALOG_DATABASE } from '../src/foods/catalog-database.js';
 import { provisionFoodCatalog } from '../src/foods/provision.js';
 import { OffRateLimitedError, OffUnavailableError, type OffProducts } from '../src/foods/off-api.js';
 import { createTestApp, http, testEnv } from './support.js';
-
-const LOCAL_ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 /** Test-only barcodes (in-store prefix 2): the stand-in OFF API knows these; the cache is cleaned up after. */
 const SCANNED = '2999100000016';
@@ -131,7 +137,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
     if (auth === undefined) return;
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
@@ -323,7 +329,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
     it('serves a stale product while OFF is down', async () => {
       expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
       await withAdmin((client) =>
-        client.query(`update app.off_products set synced_at = now() - interval '31 days' where barcode = $1`, [
+        client.query(`update catalog.off_products set synced_at = now() - interval '31 days' where barcode = $1`, [
           SCANNED,
         ]),
       );
@@ -341,15 +347,15 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
     it('refreshes a stale ml product on lookup and stores the per-100 g label basis despite a volume package', async () => {
       await withAdmin(async (client) => {
         await client.query(
-          `insert into app.off_products (barcode, quantity, basis, synced_at, modified_at)
+          `insert into catalog.off_products (barcode, quantity, basis, synced_at, modified_at)
            values ($1, '500 ml', 'ml', 'epoch', to_timestamp(1796000000))`,
           [ICE_CREAM],
         );
-        await client.query(`insert into app.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 132}')`, [
+        await client.query(`insert into catalog.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 132}')`, [
           ICE_CREAM,
         ]);
         await client.query(
-          `insert into app.off_translations (barcode, locale, name, search_key, search_compact)
+          `insert into catalog.off_translations (barcode, locale, name, search_key, search_compact)
            values ($1, 'de', 'High Protein Eis', 'high protein eis', 'highproteineis')`,
           [ICE_CREAM],
         );
@@ -373,16 +379,16 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
     it('keeps a legacy per-100 ml cooking oil in ml after stale refresh', async () => {
       await withAdmin(async (client) => {
         await client.query(
-          `insert into app.off_products (barcode, quantity, basis, synced_at, modified_at)
+          `insert into catalog.off_products (barcode, quantity, basis, synced_at, modified_at)
            values ($1, '750 ml', 'ml', 'epoch', to_timestamp(1796000000))`,
           [OIL],
         );
         await client.query(
-          `insert into app.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 824, "fat": 92}')`,
+          `insert into catalog.off_nutrients (barcode, values) values ($1, '{"energy-kcal": 824, "fat": 92}')`,
           [OIL],
         );
         await client.query(
-          `insert into app.off_translations (barcode, locale, name, search_key, search_compact)
+          `insert into catalog.off_translations (barcode, locale, name, search_key, search_compact)
            values ($1, 'de', 'Rapso Rapsöl', 'rapso rapsol', 'rapsorapsol')`,
           [OIL],
         );
@@ -430,7 +436,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
 });
 
 async function withAdmin<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: LOCAL_ADMIN_URL });
+  const client = new pg.Client({ connectionString: ADMIN_URL });
   await client.connect();
   try {
     return await fn(client);
@@ -441,7 +447,7 @@ async function withAdmin<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
 
 /** Removes what the lookup tests cached. */
 function purgeTestBarcodes() {
-  return withAdmin((client) => client.query(`delete from app.off_products where barcode like '%29991%'`));
+  return withAdmin((client) => client.query(`delete from catalog.off_products where barcode like '%29991%'`));
 }
 
 const docker = promisify(execFile);
@@ -500,11 +506,11 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     }
     await provisionFoodCatalog({ ownerUrl, appPassword });
     owner = new pg.Pool({ connectionString: ownerUrl, max: 1 });
-    await owner.query('select app.off_import_products($1::jsonb, false)', [JSON.stringify(REGRESSION_PRODUCTS)]);
+    await owner.query('select catalog.off_import_products($1::jsonb, false)', [JSON.stringify(REGRESSION_PRODUCTS)]);
     await owner.query(`
-      insert into app.bls_foods (code) values ('Z999991'), ('Z999992');
-      insert into app.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{}');
-      insert into app.bls_translations (bls_code, locale, name, aliases) values
+      insert into catalog.bls_foods (code) values ('Z999991'), ('Z999992');
+      insert into catalog.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{}');
+      insert into catalog.bls_translations (bls_code, locale, name, aliases) values
         ('Z999991', 'de', 'Hafer Flocken', '{}'), ('Z999991', 'en', 'Oat flakes', '{}'),
         ('Z999992', 'de', 'Obstpüree', '{"Apfel Mus"}');
     `);
@@ -513,7 +519,7 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
 
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         FOOD_CATALOG_DATABASE_URL: `postgresql://food_catalog_app:${appPassword}@${host}/food_catalog`,
         AUTH_ISSUER: auth.issuer,
         PRIVACY_LOG_ENABLED: 'false',
@@ -575,7 +581,7 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     expect(offApi.calls).toEqual([SCANNED]);
     expect(await search('Testmüsli Knusper')).toContain(SCANNED);
     const stored = await withAdmin((client) =>
-      client.query('select from app.off_products where barcode = $1', [SCANNED]),
+      client.query('select from catalog.off_products where barcode = $1', [SCANNED]),
     );
     expect(stored.rowCount).toBe(0);
   });
@@ -612,9 +618,9 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
       'off_upsert_products',
     ]);
     for (const statement of [
-      'delete from app.off_products',
-      "select app.off_import_products('[]', false)",
-      "select app.off_normalise('{}')",
+      'delete from catalog.off_products',
+      "select catalog.off_import_products('[]', false)",
+      "select catalog.off_normalise('{}')",
       'set role enduva_owner',
       'create table app.owner_only (id integer)',
     ]) {
@@ -624,7 +630,7 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
 
   it('ranks catalog hits with the matching user’s custom foods on Supabase', async () => {
     const worker = createDatabase({
-      connectionString: 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres',
+      connectionString: WORKER_URL,
       max: 1,
     });
     try {

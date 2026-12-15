@@ -8,15 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runExports } from '../src/data-export/build.js';
 import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage/storage.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: data export API e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 /** Collects a binary response body (supertest buffers only text and JSON by default). */
 const binary = (res: NodeJS.ReadableStream, done: (error: Error | null, body: unknown) => void): void => {
@@ -37,7 +34,7 @@ describe.skipIf(auth === undefined)('data export API (e2e, local Supabase)', () 
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
@@ -140,7 +137,7 @@ describe.skipIf(auth === undefined)('data export API (e2e, local Supabase)', () 
     // Same database and Auth, but a Storage URL where nothing listens.
     const broken = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth!.issuer,
         SUPABASE_URL: 'http://127.0.0.1:1',
         SUPABASE_SECRET_KEY: 'unused',

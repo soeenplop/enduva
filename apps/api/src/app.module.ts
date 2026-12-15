@@ -33,7 +33,6 @@ import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { NutritionModule } from './nutrition/nutrition.controller.js';
 import { PlansModule } from './plans/plans.controller.js';
-import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SharesModule } from './shares/shares.module.js';
 import { openAiModels } from './ai/models.js';
@@ -68,7 +67,6 @@ export class AppModule {
         DatabaseModule.register(env),
         // After the throttler, so its guard runs first and unauthenticated floods are limited before verification.
         AuthModule.register(env),
-        PrivacyLogModule.register(env),
         HealthModule,
         MeModule,
         ConsentModule.register(env),

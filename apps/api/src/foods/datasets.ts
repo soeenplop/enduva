@@ -58,8 +58,8 @@ const bls: FoodDataset = {
     // A translation matches if it contains every word (accents ignored), by full text (stemmed in its language), or
     // by similarity (typos). Every locale counts: a German word finds the food in an English list too.
     const q = sql`lower(extensions.unaccent(${text}::text))`;
-    const nameMatches = containsEveryWord(words, sql`x.n`, sql`app.food_search_compact(t.name)`);
-    const aliasMatches = containsEveryWord(words, sql`app.food_search_key(a)`, sql`app.food_search_compact(a)`);
+    const nameMatches = containsEveryWord(words, sql`x.n`, sql`catalog.food_search_compact(t.name)`);
+    const aliasMatches = containsEveryWord(words, sql`catalog.food_search_key(a)`, sql`catalog.food_search_compact(a)`);
     return sql`select 'bls'::text as source, h.bls_code as ref, d.locale, d.name, null::text as brand,
         'g'::text as basis, h.score,
         ${blsValue(sql`n.values`, 'energyKcal')} as energy_kcal, ${blsValue(sql`n.values`, 'protein')} as protein,
@@ -73,7 +73,7 @@ const bls: FoodDataset = {
           + case when x.fts then 1 else 0 end
           + extensions.similarity(${q}, x.n)
           + case when t.locale = ${locale} then 0.25 else 0 end) as score
-        from app.bls_translations t
+        from catalog.bls_translations t
         cross join lateral (
           select lower(extensions.unaccent(t.name)) as n,
                  to_tsvector(c.config, t.name) @@ websearch_to_tsquery(c.config, ${text}) as fts
@@ -85,9 +85,9 @@ const bls: FoodDataset = {
            or extensions.word_similarity(${q}, x.n) >= 0.6
         group by t.bls_code
       ) h
-      join app.bls_nutrients n on n.bls_code = h.bls_code
+      join catalog.bls_nutrients n on n.bls_code = h.bls_code
       cross join lateral (
-        select d.locale, d.name from app.bls_translations d where d.bls_code = h.bls_code
+        select d.locale, d.name from catalog.bls_translations d where d.bls_code = h.bls_code
         order by d.locale = ${locale} desc limit 1
       ) d`;
   },
@@ -104,11 +104,11 @@ const bls: FoodDataset = {
             'note', f.note, 'basis', 'g',
             'nutrients', jsonb_build_object(${nutrients}),
             'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams)
-                                  from app.bls_servings s where s.bls_code = f.code), '[]')) as row
-          from app.bls_foods f
-          join app.bls_nutrients n on n.bls_code = f.code
+                                  from catalog.bls_servings s where s.bls_code = f.code), '[]')) as row
+          from catalog.bls_foods f
+          join catalog.bls_nutrients n on n.bls_code = f.code
           cross join lateral (
-            select d.locale, d.name from app.bls_translations d where d.bls_code = f.code
+            select d.locale, d.name from catalog.bls_translations d where d.bls_code = f.code
             order by d.locale = ${locale} desc limit 1
           ) d
           where f.code = ${ref}`,
@@ -143,8 +143,8 @@ const likeText = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 function containsEveryWord(words: readonly string[], key: SQL, compactKey: SQL): SQL {
   return sql.join(
     words.map((word) => {
-      const compactWord = sql`app.food_search_compact(${word}::text)`;
-      return sql`(${key} like '%' || app.food_search_key(${likeText(word)}::text) || '%'
+      const compactWord = sql`catalog.food_search_compact(${word}::text)`;
+      return sql`(${key} like '%' || catalog.food_search_key(${likeText(word)}::text) || '%'
         or (length(${compactWord}) >= 5 and ${compactKey} like '%' || ${compactWord} || '%'))`;
     }),
     sql` and `,
@@ -172,12 +172,12 @@ export async function findOffProduct(
           'quantity', p.quantity, 'note', null, 'basis', p.basis,
           'nutrients', jsonb_build_object(${nutrients}),
           'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams, s.unit = 'portion' desc, s.unit)
-                                from app.off_servings s where s.barcode = p.barcode), '[]')) as row,
+                                from catalog.off_servings s where s.barcode = p.barcode), '[]')) as row,
           p.synced_at
-        from app.off_products p
-        join app.off_nutrients n on n.barcode = p.barcode
+        from catalog.off_products p
+        join catalog.off_nutrients n on n.barcode = p.barcode
         cross join lateral (
-          select d.locale, d.name from app.off_translations d where d.barcode = p.barcode
+          select d.locale, d.name from catalog.off_translations d where d.barcode = p.barcode
           order by d.locale = ${locale} desc limit 1
         ) d
         where p.barcode = ${barcode}`,
@@ -195,7 +195,7 @@ export async function findOffProduct(
 const off: FoodDataset = {
   source: 'off',
   search({ text, words }, locale) {
-    const q = sql`app.food_search_key(${text}::text)`;
+    const q = sql`catalog.food_search_key(${text}::text)`;
     const containsAll = containsEveryWord(words, sql`t.search_key`, sql`t.search_compact`);
     // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
     return sql`select 'off'::text as source, c.barcode as ref, c.locale, c.name, c.brand, c.basis, c.score,
@@ -210,20 +210,20 @@ const off: FoodDataset = {
             + case when split_part(x.n, ' ', 1) = ${q} then 1 else 0 end
             + extensions.similarity(${q}, t.search_key)
             + case when t.locale = ${locale} then 0.25 else 0 end) as score
-          from app.off_translations t
-          cross join lateral (select app.food_search_key(t.name) as n) x
+          from catalog.off_translations t
+          cross join lateral (select catalog.food_search_key(t.name) as n) x
           where (${containsAll}) or ${q} operator(extensions.<%) t.search_key
           group by t.barcode
         ) h
-        join app.off_products p on p.barcode = h.barcode
+        join catalog.off_products p on p.barcode = h.barcode
         cross join lateral (
-          select d.locale, d.name from app.off_translations d where d.barcode = h.barcode
+          select d.locale, d.name from catalog.off_translations d where d.barcode = h.barcode
           order by d.locale = ${locale} desc limit 1
         ) d
         order by score desc, length(d.name), h.barcode
         limit ${OFF_CANDIDATES}
       ) c
-      join app.off_nutrients n on n.barcode = c.barcode`;
+      join catalog.off_nutrients n on n.barcode = c.barcode`;
   },
   async find(tx, ref, locale) {
     return (await findOffProduct(tx, ref, locale))?.food;

@@ -10,16 +10,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AiCall, type AiDeps, runPrompt } from '../src/ai/run.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { testSummaryPrompt } from './ai-test-prompt.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: AI egress e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -31,9 +35,8 @@ describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () =
     if (auth === undefined) return;
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });

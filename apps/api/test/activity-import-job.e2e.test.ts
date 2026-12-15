@@ -25,16 +25,21 @@ import { parseActivityFile } from '../src/activity-import/parse.js';
 import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage/storage.js';
 import { SYNC_ENTITIES, SyncRegistry } from '../src/sync/entity.js';
 import { purgeUser } from '../src/sync/purge.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: activity import job e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 /** A pg-boss client like the worker's: every connection switches to `enduva_worker` (src/worker.ts). */
 function workerBoss(db: Database): PgBoss {
   const switched = new WeakSet<object>();
@@ -77,12 +82,11 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
         // Consent changes are recorded in the privacy event log first (ADR-0007).
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });

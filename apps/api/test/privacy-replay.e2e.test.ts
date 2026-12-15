@@ -15,14 +15,12 @@ import { PrivacyLogMismatchError } from '../src/privacy-log/binding.js';
 import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { type ReplayDeps, replayExitCode, replayPrivacyLog } from '../src/privacy-log/replay.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser } from './local-supabase.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, WORKER_URL } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 
 const auth = localAuth();
 if (auth === undefined) console.warn('[skipped] local Supabase is not running: replay e2e tests need `db:start`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const BUCKET = 'e2e-replay-files';
 
 describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', () => {
@@ -50,7 +48,7 @@ describe.skipIf(auth === undefined)('privacy-log replay (e2e, local Supabase)', 
     // 400/409: it exists from an earlier run.
     await response.body?.cancel();
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
-    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
+    api = createDatabase({ connectionString: API_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
     storage = supabaseStorage(projectUrl, auth!.secretKey);
     purge = {

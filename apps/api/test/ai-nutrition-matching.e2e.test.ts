@@ -14,13 +14,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { matchItems } from '../src/ai/nutrition/matching.js';
 import { recognitionItems } from '../src/ai/nutrition/recognition.js';
 import { ModelItem } from '../src/ai/prompts/nutrition-recognition.js';
-import { deleteUser, localAuth, newUser, type Session } from './local-supabase.js';
+import { ADMIN_URL, deleteUser, localAuth, newUser, type Session } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: catalog matching e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const TARGET_RATE = 0.8;
 
 interface FixtureItem extends ModelItem {
@@ -95,15 +94,15 @@ describe.skipIf(auth === undefined)('AI catalog matching (e2e, local Supabase)',
       .transaction(async (tx) => {
         // Written over the seed's foods of the same code; the seed's other foods stay, as noise.
         await tx.execute(
-          sql`delete from app.bls_foods where code in (select f->>0 from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f)`,
+          sql`delete from catalog.bls_foods where code in (select f->>0 from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f)`,
         );
         await tx.execute(
-          sql`insert into app.bls_foods (code) select f->>0 from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f`,
+          sql`insert into catalog.bls_foods (code) select f->>0 from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f`,
         );
-        await tx.execute(sql`insert into app.bls_nutrients (bls_code, values, qualifiers)
+        await tx.execute(sql`insert into catalog.bls_nutrients (bls_code, values, qualifiers)
           select f->>0, jsonb_strip_nulls(jsonb_build_object('ENERCC', f->4, 'PROT625', f->5, 'CHO', f->6, 'FAT', f->7)), '{}'
           from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f`);
-        await tx.execute(sql`insert into app.bls_translations (bls_code, locale, name, aliases)
+        await tx.execute(sql`insert into catalog.bls_translations (bls_code, locale, name, aliases)
           select f->>0, 'de', f->>1, '{}' from jsonb_array_elements(${JSON.stringify(BLS)}::jsonb) f
           union all
           select f->>0, 'en', f->>2, array(select jsonb_array_elements_text(f->3))

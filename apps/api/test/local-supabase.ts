@@ -4,13 +4,21 @@ import { fileURLToPath } from 'node:url';
 
 import { decodeJwt } from 'jose';
 
-// The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start` + `db:reset`), never a hosted project: URLs and
-// keys come from `supabase status`, users are synthetic.
+import { localUrl } from '../../../packages/db/scripts/local.mjs';
+
+// The LOCAL stack only (`pnpm --filter @enduva/db db:start` + `db:reset`), never a hosted project: the application
+// database (db/compose.yaml), and Auth and Storage from the local Supabase stack, whose URLs and keys come from
+// `supabase status`. Users are synthetic.
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
-/** Transaction pooler as the API login, with its local development password from supabase/seed.sql. */
-export const LOCAL_POOLER_URL = 'postgresql://enduva_api_login.pooler-dev:enduva-local-api@127.0.0.1:54329/postgres';
+/** The application database as the API's and the worker's login, and as the superuser for fixtures. */
+export const API_URL = localUrl('enduva_api_login');
+export const WORKER_URL = localUrl('enduva_worker_login');
+export const ADMIN_URL = localUrl();
+
+/** Supabase's own database, for what only Auth's tables show (a session, a second identity). */
+export const AUTH_DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 export interface LocalAuth {
   readonly issuer: string;

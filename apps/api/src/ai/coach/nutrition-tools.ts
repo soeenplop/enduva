@@ -109,7 +109,7 @@ async function findFood(ctx: ToolContext, food: z.output<typeof FoodRef>) {
     if (rows[0] === undefined) throw new ToolInputError('Unknown food');
     return rows[0];
   }
-  const found = await FOOD_DATASETS[food.source].find(ctx.catalog ?? ctx.tx, food.ref, sql`${ctx.locale}::text`);
+  const found = await FOOD_DATASETS[food.source].find(ctx.tx, food.ref, sql`${ctx.locale}::text`);
   if (found === undefined) throw new ToolInputError('Unknown food');
   return { name: found.name, basis: found.basis, nutrients: found.nutrients };
 }
@@ -281,7 +281,7 @@ const searchFoods = defineTool({
   consent: 'ai_nutrition',
   input: z.object({ query: z.string().trim().min(1).max(100).describe('A food name, in the user’s language') }),
   run: async (ctx, input) => {
-    const foods = await matchingFoods(ctx.tx, searchTermOf(input.query), sql`${ctx.locale}::text`, ctx.catalog);
+    const foods = await matchingFoods(ctx.tx, searchTermOf(input.query), sql`${ctx.locale}::text`);
     return {
       foods: foods.slice(0, FOOD_RESULTS).map((f) => ({
         source: f.source,

@@ -22,8 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PREVIEW_POINTS } from '../src/activities/streams.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -47,8 +46,6 @@ function steadyStream(distanceM: number, speedMps: number, hrAt?: (t: number) =>
   if (heartRate) heartRate.push(hrAt!(durationS));
   return gzipSync(JSON.stringify({ format: STREAM_FORMAT, time, distance, ...(heartRate ? { heartRate } : {}) }));
 }
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 /** Builds a 1 Hz stream with piecewise-constant speed segments `[durationS, speedMps]`. */
 function piecewiseStream(segments: readonly (readonly [number, number])[]) {
@@ -96,21 +93,18 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
   beforeAll(async () => {
     if (auth === undefined) return;
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
-    const privacyLogUrl = await sharedPrivacyLogUrl();
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
       }),
     );
     appNoStorage = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });

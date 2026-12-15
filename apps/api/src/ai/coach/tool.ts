@@ -54,8 +54,6 @@ export interface ToolContext {
   /** The user's time zone (IANA). */
   readonly timeZone: string;
   readonly locale: AiLocale;
-  /** The dedicated food catalog, if configured; else the catalog is in the user database. */
-  readonly catalog: Database | undefined;
   /** Where the activities' full streams are, if configured. */
   readonly storage: Storage | undefined;
   /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */

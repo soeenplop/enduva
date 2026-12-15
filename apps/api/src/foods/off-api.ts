@@ -30,7 +30,7 @@ const USER_READS_PER_MINUTE = 5;
 const USERS_MAX = 10_000;
 const NOT_FOUND_TTL_MS = 60 * 60_000;
 const NOT_FOUND_MAX = 10_000;
-/** What app.off_normalise() reads. */
+/** What catalog.off_normalise() reads. */
 const FIELDS = [
   'code',
   'lang',

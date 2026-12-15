@@ -26,17 +26,22 @@ import { mealPhotoUploadKey, mealPhotoUploadUrl, signMealPhotoUploadToken } from
 import { nutritionRecognitionPrompt, nutritionRefinementPrompt } from '../src/ai/prompts/nutrition-recognition.js';
 import { deleteUserObjects, type Storage, StorageError, supabaseStorage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { TEST_PHOTO } from './nutrition-fixtures.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: food recognition e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const API_PUBLIC_URL = 'http://127.0.0.1:3000';
 const QUOTA = 3;
 
@@ -54,11 +59,10 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     if (auth === undefined) return;
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
       SUPABASE_URL: supabaseUrl,
       SUPABASE_SECRET_KEY: auth.secretKey,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: String(QUOTA),
       API_PUBLIC_URL,
     });

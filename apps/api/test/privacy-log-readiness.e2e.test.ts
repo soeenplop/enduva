@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { LOCAL_POOLER_URL, localAuth } from './local-supabase.js';
+import { API_URL, localAuth } from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
@@ -21,7 +21,7 @@ describe.skipIf(auth === undefined)('readiness with the privacy event log (e2e, 
 
   async function readiness(env: Record<string, string>) {
     const app: NestExpressApplication = await createTestApp(
-      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, ...env }),
+      testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer, ...env }),
     );
     try {
       return (await http(app).get('/v1/health/ready')).body as Record<string, unknown>;

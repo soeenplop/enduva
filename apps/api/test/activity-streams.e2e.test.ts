@@ -36,16 +36,20 @@ import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage
 import { SYNC_ENTITIES, SyncRegistry } from '../src/sync/entity.js';
 import { purgeSync, purgeUser } from '../src/sync/purge.js';
 import { activityData, runStream } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: activity stream e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -60,17 +64,16 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
         // Consent changes are recorded in the privacy event log first (ADR-0007).
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
-    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
+    api = createDatabase({ connectionString: API_URL, max: 2 });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
   });
 

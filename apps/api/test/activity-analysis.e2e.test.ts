@@ -20,16 +20,21 @@ import type { Storage } from '../src/storage/storage.js';
 import { syncEntities } from '../src/sync/entity.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: activity analysis e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const QUOTA = 3;
 
 /** A run that started an hour ago (analysed on ingest), or on a day long past (only on request). */
@@ -47,9 +52,8 @@ describe.skipIf(auth === undefined)('AI activity analysis (e2e, local Supabase)'
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: String(QUOTA),
     });
     // The API never calls the model; it only needs to know AI is configured.

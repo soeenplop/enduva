@@ -25,8 +25,7 @@ import type { SupabaseAuth } from '../auth/supabase-auth.js';
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { DATABASE } from '../db/database.js';
 import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import { accountDeletionEventId } from '../privacy-log/log.js';
-import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
+import { accountDeletionEventId, recordPrivacyEvent } from '../privacy-log/log.js';
 import { ProblemException } from '../problem/problem.js';
 import { healthDataVisible } from '../sync/entity.js';
 import { etag, ifMatchVersion } from './etag.js';
@@ -76,7 +75,6 @@ export function toMe(row: Omit<Me, 'onboardingCompletedAt'> & { onboardingComple
 @Controller('me')
 export class MeController {
   constructor(
-    @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
     @Inject(SUPABASE_AUTH) private readonly auth: SupabaseAuth | undefined,
     @Inject(DATABASE) private readonly db: Database,
   ) {}
@@ -158,30 +156,28 @@ export class MeController {
    * from the commit on, and revokes the account's devices, so their clients get `401 device_revoked` and wipe local
    * data. The worker then purges the account (src/account-deletion/purge.ts). `202`, no body.
    *
-   * Under the account lock, after the privacy event log and before the commit, the account is marked for deletion and
-   * banned at Supabase Auth (ADR-0010): the record a restore of our database can't roll back. Without Auth the request
-   * fails with `503 auth_unavailable`; the logged event then completes the deletion through the worker, as when the
-   * process stops before the commit. If this transaction fails after the mark, the worker's Auth reconciliation does.
+   * Under the account lock, before the commit, the account is marked for deletion and banned at Supabase Auth (ADR-0010):
+   * the record a restore of our database can't roll back. Without Auth the request fails with `503 auth_unavailable`
+   * and changes nothing. If this transaction fails after the mark, the worker's Auth reconciliation completes the
+   * deletion.
    */
   @Delete()
   @HttpCode(202)
   @Header('Cache-Control', 'no-store')
   async delete(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest, @Body() body: unknown): Promise<void> {
     if (!AccountDeletion.safeParse(body).success) throw new ProblemException('bad_request');
-    // Durable in the privacy event log before the deletion is recorded, so a restore can't bring the account back.
-    // One event per user however often this is retried; if the process stops before the commit below, the worker
-    // finds the event and records the deletion itself (src/account-deletion/reconcile.ts).
     const userId = request.claims!.sub;
     const auth = this.auth;
     if (auth === undefined) throw new ProblemException('auth_unavailable');
-    await recordPrivacyEvent(this.privacyLog, tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
     // The lock waits for an AI provider call in flight, which checked the account before this commit, and serialises
     // the Auth mark with the other writers of the user's Auth metadata.
     await lockAccountStatus(tx, 'exclusive');
     await markDeletionAtAuth(auth, userId, new Date()).catch(() => {
       throw new ProblemException('auth_unavailable');
     });
-    // The worker may have recorded it from the log meanwhile (src/account-deletion/reconcile.ts).
+    // In the privacy event log once per user, however often this is retried.
+    await recordPrivacyEvent(tx, { type: 'account_deletion', userId }, accountDeletionEventId(userId));
+    // The worker may have recorded it from Auth meanwhile (src/account-deletion/auth-reconcile.ts).
     await tx.execute(
       sql`insert into app.account_deletions (user_id) values (app.current_user_id()) on conflict do nothing`,
     );

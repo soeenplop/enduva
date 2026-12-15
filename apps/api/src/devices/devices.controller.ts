@@ -90,7 +90,6 @@ interface DeviceRow extends Record<string, unknown> {
 interface ConsumedLink extends Record<string, unknown> {
   readonly linkId: string;
   readonly userId: string;
-  readonly email: string;
 }
 
 /**
@@ -129,8 +128,8 @@ export class DevicesController {
   }
 
   /**
-   * Revokes one device: its session gets `401 device_revoked` from the commit on, and the database ends it at Auth in
-   * the same transaction, so its refresh token is refused too (device_links_security migration).
+   * Revokes one device: its session gets `401 device_revoked` from the commit on, and the worker ends it at Auth
+   * soon after, so its refresh token is refused too (src/devices/session-end.ts).
    */
   @Delete(':id')
   @HttpCode(204)
@@ -180,7 +179,7 @@ export class DevicesController {
   /**
    * A new link code for the Watch, replacing the account's earlier ones. Not from a Watch session, and not past the
    * Watch limit. The database sets the two-minute expiry; the code is bound to the requesting session and only
-   * redeems while that session exists at Auth.
+   * redeems until that session signs out here.
    */
   @Post('link')
   @HttpCode(201)
@@ -205,9 +204,9 @@ export class DevicesController {
   }
 
   /**
-   * Exchanges a link code for the Watch's own session (ADR-0005 → Minting): consume the code, mint a session at Auth,
-   * verify its access token like any other, and register it as a Watch of the code's account (with the session and
-   * account check first). Registration re-checks, under the account's locks, that the iPhone session that created the
+   * Exchanges a link code for the Watch's own session (ADR-0005 → Minting): consume the code, read the account's
+   * email from Auth, mint a session there, verify its access token like any other, and register it as a Watch of the
+   * code's account (with the session and account check first). Registration re-checks, under the account's locks, that the iPhone session that created the
    * code still exists and the account is active and not being deleted. If anything fails after the mint, the new
    * session is ended at Auth again.
    */
@@ -230,7 +229,12 @@ export class DevicesController {
     });
     if (link === null) throw new ProblemException('link_code_invalid');
 
-    const minted = await minter.mint(link.email).catch(() => {
+    // The code is used up from here on: a failure below means a new one.
+    const user = await this.auth?.getUser(link.userId).catch(() => undefined);
+    if (user === undefined) throw new ProblemException('device_link_unavailable');
+    if (user === 'not_found' || user.banned) throw new ProblemException('link_code_invalid');
+    if (user.email === null) throw new ProblemException('device_link_unavailable');
+    const minted = await minter.mint(user.email).catch(() => {
       throw new ProblemException('device_link_unavailable');
     });
     try {

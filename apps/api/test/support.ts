@@ -16,8 +16,6 @@ import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
 import { type Env, loadEnv } from '../src/config/env.js';
 import { SESSION_SECRET_KEY } from '../src/devices/session-secret.js';
 import { STORAGE } from '../src/data-export/data-export.controller.js';
-import type { PrivacyLog } from '../src/privacy-log/log.js';
-import { PRIVACY_LOG } from '../src/privacy-log/privacy-log.module.js';
 import type { Storage } from '../src/storage/storage.js';
 import type { SyncEntity } from '../src/sync/entity.js';
 import { localAuth } from './local-supabase.js';
@@ -53,8 +51,6 @@ export interface TestAppOptions {
   /** Extra controllers and providers, e.g. a stand-in for the 0.8b auth guard. */
   readonly controllers?: Type[];
   readonly providers?: Provider[];
-  /** Replaces the privacy event log the env would configure. */
-  readonly privacyLog?: PrivacyLog;
   readonly syncEntities?: readonly SyncEntity[];
   /** Replaces the AI models the env would configure (recorded fixtures). */
   readonly models?: ModelRegistry;
@@ -77,7 +73,6 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     logDestination,
     controllers = [],
     providers = [],
-    privacyLog,
     syncEntities,
     models,
     offProducts,
@@ -95,7 +90,6 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     controllers,
     providers,
   });
-  if (privacyLog !== undefined) builder.overrideProvider(PRIVACY_LOG).useValue(privacyLog);
   if (models !== undefined) builder.overrideProvider(AI_MODELS).useValue(models);
   if (offProducts !== undefined) builder.overrideProvider(OFF_PRODUCTS).useValue(offProducts);
   if (storage !== undefined) builder.overrideProvider(STORAGE).useValue(storage);

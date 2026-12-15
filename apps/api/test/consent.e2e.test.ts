@@ -9,16 +9,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { withHealthDataConsent } from '../src/consent/consent.js';
 import { type LoggedEvent, type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: consent e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -33,7 +38,7 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
     standIn = await privacyLogStandIn();
     log = postgresPrivacyLog(standIn.url);
     app = await createTestApp(
-      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
@@ -219,7 +224,7 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
       close: () => Promise.resolve(),
     };
     const racing = await createTestApp(
-      testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
+      testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer, PRIVACY_LOG_DATABASE_URL: standIn.url }),
       { privacyLog: slow },
     );
     try {
@@ -254,7 +259,7 @@ describe.skipIf(auth === undefined)('consent (e2e, local Supabase)', () => {
   it('changes no consent while the privacy event log is unreachable', async () => {
     const down = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth!.issuer,
         PRIVACY_LOG_DATABASE_URL: UNREACHABLE_DATABASE_URL,
       }),

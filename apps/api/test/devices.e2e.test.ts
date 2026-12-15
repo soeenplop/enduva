@@ -19,16 +19,13 @@ import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
 import { DEVICE_EXCHANGE_LIMIT, SESSION_MINTER } from '../src/devices/devices.controller.js';
 import { runSessionEnds } from '../src/devices/session-end.js';
 import type { MintedSession, SessionMinter } from '../src/devices/session-minter.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: devices e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const SECRET_KEY = Buffer.alloc(32, 7);
 
 describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)', () => {
@@ -47,11 +44,10 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     supabase = supabaseAuth(auth.issuer.replace(/\/auth\/v1$/, ''), auth.secretKey);
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
         INTERNAL_CLIENT_IP_SECRET: INTERNAL_SECRET,
       }),
       { sessionSecretKey: SECRET_KEY },

@@ -23,16 +23,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
-import {
-  banUser,
-  deleteUser,
-  LOCAL_POOLER_URL,
-  localAuth,
-  newUser as createUser,
-  type Session,
-} from './local-supabase.js';
+import { banUser, deleteUser, API_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
 import { PUBLIC_SHARE_LIMIT } from '../src/shares/public-shares.controller.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -64,11 +56,10 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
     if (auth === undefined) return;
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
         INTERNAL_CLIENT_IP_SECRET: INTERNAL_SECRET,
       }),
     );
