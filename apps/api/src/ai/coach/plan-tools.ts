@@ -26,7 +26,7 @@ function targetsOf(targets: PlannedSession['targets']) {
 const getPlannedSessions = defineTool({
   name: 'get_planned_sessions',
   description:
-    'The user’s training plans and the sessions planned for a range of days (default: the next 14), in order: kind, sport, title, targets (durationS, distanceM, heart-rate zone, interval workout; m/s, bpm, W; a target that isn’t set is left out; workoutTooLong: the interval workout isn’t shown), the routine of a strength session (routineId for get_routine), the status (planned, moved = moved to this date and still to do, done, skipped) and what completed it (completedActivityId for get_activity, completedWorkoutId for get_workout). Sessions of archived plans are left out. If truncated, ask for a shorter range.',
+    'The user’s training plans and the sessions planned for a range of days (default: the next 14), in order: kind, sport, title, targets (durationS, distanceM, heart-rate zone, interval workout; m/s, bpm, W; a target that isn’t set is left out; workoutTooLong: the interval workout is too long to show, in any range), the routine of a strength session (routineId for get_routine), the status (planned, moved = moved to this date and still to do, done, skipped) and what completed it (completedActivityId for get_activity, completedWorkoutId for get_workout). Sessions of archived plans are left out. If truncated, ask for a shorter range.',
   input: z.object({ from: date.optional(), to: date.optional() }),
   run: async (ctx, input) => {
     const from = input.from ?? (input.to !== undefined && input.to < ctx.today ? input.to : ctx.today);
@@ -63,7 +63,8 @@ const getPlannedSessions = defineTool({
       ),
       SESSION_RESULTS,
     );
-    const truncated = plans.truncated || sessions.truncated || sessions.items.some((s) => 'workoutTooLong' in s);
+    // A left-out interval workout is marked on its session; a shorter range wouldn't bring it back (#630).
+    const truncated = plans.truncated || sessions.truncated;
     return { from, to, plans: plans.items, sessions: sessions.items, truncated };
   },
 });

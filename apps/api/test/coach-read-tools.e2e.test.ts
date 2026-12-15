@@ -495,6 +495,8 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     // The weight came five days ago: earlier days have no target, and say why.
     expect(range!['days'][0]).toMatchObject({ target: null, missingForTarget: [expect.any(String)] });
     expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 50 });
+    // Every entry knows its nutrients, so the average names none as unknown.
+    expect(range!['averageOfLoggedDays']).not.toHaveProperty('unknown');
     expect(tooLong).toEqual({ error: 'At most 31 days at a time' });
   });
 
