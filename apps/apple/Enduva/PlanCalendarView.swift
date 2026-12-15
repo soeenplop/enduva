@@ -2,13 +2,19 @@ import EnduvaKit
 import SwiftUI
 
 /// The plan calendar (task 4.3): the active plans' sessions of one week, paged by week. An open session can be moved
-/// to another day or skipped, a skipped one planned again. Without a plan it shows an empty state (generation is 4.2).
+/// to another day or skipped, a skipped one planned again. Without a plan it shows an empty state. "Create plan" opens
+/// AI plan generation (#652); a kept plan opens on its first week.
 struct PlanCalendarView: View {
     @State private var model: PlanCalendarModel
     @State private var moving: PlannedSessionItem?
+    @State private var creating: PlanGenerationModel?
+    private let generation: (() -> PlanGenerationModel)?
+    private let consents: ConsentsModel?
 
-    init(model: PlanCalendarModel) {
+    init(model: PlanCalendarModel, generation: (() -> PlanGenerationModel)? = nil, consents: ConsentsModel? = nil) {
         _model = State(initialValue: model)
+        self.generation = generation
+        self.consents = consents
     }
 
     var body: some View {
@@ -26,6 +32,23 @@ struct PlanCalendarView: View {
             PlanMoveSheet(session: session) { day in
                 moving = nil
                 Task { await model.apply(.move(to: day), to: session.id) }
+            }
+        }
+        .sheet(item: $creating) { generation in
+            PlanGenerationView(model: generation, consents: consents) { plan in
+                Task { await model.show(day: plan.startDate) }
+            }
+        }
+        .toolbar {
+            if let generation {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        creating = generation()
+                    } label: {
+                        Label("plan.create", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("plan.create")
+                }
             }
         }
     }
@@ -218,6 +241,11 @@ enum PlanFormat {
     /// "7 Dec".
     static func shortDay(_ day: String) -> String {
         format(day, Date.FormatStyle().day().month(.abbreviated))
+    }
+
+    /// "Mon, 7 Dec".
+    static func shortWeekday(_ day: String) -> String {
+        format(day, Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated))
     }
 
     /// "Mon".
