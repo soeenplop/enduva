@@ -292,21 +292,6 @@ export const DailyNutritionTarget = z
       description:
         'Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.',
     }),
-    baseKcal: z.int().optional().meta({
-      deprecated: true,
-      description:
-        'Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
-    }),
-    trainingKcal: z.int().optional().meta({
-      deprecated: true,
-      description:
-        'Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
-    }),
-    trainingKcalAdded: z.int().optional().meta({
-      deprecated: true,
-      description:
-        'Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
-    }),
     proteinG: z.int(),
     fatG: z.int(),
     carbsG: z.int(),
@@ -345,11 +330,6 @@ export const NutritionTargets = z
       .number()
       .nullable()
       .meta({ description: 'The latest body fat on or before the day; switches BMR to Katch–McArdle' }),
-    trainingSessions: z.int().min(0).optional().meta({
-      deprecated: true,
-      description:
-        'Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed',
-    }),
     activeEnergy: MeasuredActiveEnergy.optional().meta({
       description: 'The measured active energy when the goal’s activity source is `measure`; left out otherwise',
     }),

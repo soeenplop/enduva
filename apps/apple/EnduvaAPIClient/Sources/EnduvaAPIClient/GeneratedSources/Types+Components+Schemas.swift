@@ -6700,11 +6700,6 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/bodyFatPercent`.
             public var bodyFatPercent: Swift.Double?
-            /// Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
-            @available(*, deprecated)
-            public var trainingSessions: Swift.Int?
             /// The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/activeEnergy`.
@@ -6721,7 +6716,6 @@ extension Components {
             ///   - target: Left out while anything is `missing`
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
-            ///   - trainingSessions: Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - activeEnergy: The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///   - medication: The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             public init(
@@ -6730,7 +6724,6 @@ extension Components {
                 target: Components.Schemas.DailyNutritionTarget? = nil,
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
-                trainingSessions: Swift.Int? = nil,
                 activeEnergy: Components.Schemas.MeasuredActiveEnergy? = nil,
                 medication: Components.Schemas.MedicationPeriod? = nil
             ) {
@@ -6739,7 +6732,6 @@ extension Components {
                 self.target = target
                 self.weightKg = weightKg
                 self.bodyFatPercent = bodyFatPercent
-                self.trainingSessions = trainingSessions
                 self.activeEnergy = activeEnergy
                 self.medication = medication
             }
@@ -6749,7 +6741,6 @@ extension Components {
                 case target
                 case weightKg
                 case bodyFatPercent
-                case trainingSessions
                 case activeEnergy
                 case medication
             }
@@ -6781,21 +6772,6 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
             public var tdeeKcal: Swift.Int
-            /// Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
-            @available(*, deprecated)
-            public var baseKcal: Swift.Int?
-            /// Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcal`.
-            @available(*, deprecated)
-            public var trainingKcal: Swift.Int?
-            /// Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcalAdded`.
-            @available(*, deprecated)
-            public var trainingKcalAdded: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinG`.
             public var proteinG: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/fatG`.
@@ -6816,9 +6792,6 @@ extension Components {
             ///   - bmrKcal:
             ///   - restingKcal: Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
             ///   - tdeeKcal: Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
-            ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - proteinG:
             ///   - fatG:
             ///   - carbsG:
@@ -6830,9 +6803,6 @@ extension Components {
                 bmrKcal: Swift.Int,
                 restingKcal: Swift.Int? = nil,
                 tdeeKcal: Swift.Int,
-                baseKcal: Swift.Int? = nil,
-                trainingKcal: Swift.Int? = nil,
-                trainingKcalAdded: Swift.Int? = nil,
                 proteinG: Swift.Int,
                 fatG: Swift.Int,
                 carbsG: Swift.Int,
@@ -6844,9 +6814,6 @@ extension Components {
                 self.bmrKcal = bmrKcal
                 self.restingKcal = restingKcal
                 self.tdeeKcal = tdeeKcal
-                self.baseKcal = baseKcal
-                self.trainingKcal = trainingKcal
-                self.trainingKcalAdded = trainingKcalAdded
                 self.proteinG = proteinG
                 self.fatG = fatG
                 self.carbsG = carbsG
@@ -6859,9 +6826,6 @@ extension Components {
                 case bmrKcal
                 case restingKcal
                 case tdeeKcal
-                case baseKcal
-                case trainingKcal
-                case trainingKcalAdded
                 case proteinG
                 case fatG
                 case carbsG
