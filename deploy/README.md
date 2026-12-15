@@ -126,8 +126,8 @@ Schema and application changes reach production only through the pipeline on `ma
 [`deploy.md`](../docs/runbooks/deploy.md)).
 
 - [`images.yml`](../.github/workflows/images.yml) on a push to `main`: publish the images, read the applied
-  production history (`baseline`: `GET /v1/health/migrations`, the empty history while
-  [`cutover.json`](cutover.json) exists, or a `workflow_dispatch` input), verify the candidate in isolation
+  production history (`baseline`: `GET /v1/health/migrations`, or a `workflow_dispatch` input), verify the candidate
+  in isolation
   (`verify`), then call the deploy job. The database isn't reachable from GitHub Actions.
 - [`scripts/verify-candidate.sh`](scripts/verify-candidate.sh): a fresh local Postgres with the baseline's files
   applied, then the pushed images by digest ([`compose.yaml`](compose.yaml) with
