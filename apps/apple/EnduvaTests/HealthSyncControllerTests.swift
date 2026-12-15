@@ -169,6 +169,53 @@ import Testing
         #expect(try ActivityEntity.decode(payload) == refreshed)
     }
 
+    /// The nutrition widgets' snapshot goes when an account switch starts (#668): a setup for the next account that
+    /// never completes leaves nothing readable, and a late write of the previous account's diary is dropped.
+    @Test func anAccountSwitchClearsTheWidgetSnapshotBeforeTheNextAccountIsSetUp() async throws {
+        let auth = signedInAsA()
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore())
+        let store = NutritionWidgetStore(
+            file: FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID()).json"))
+        controller.nutritionWidget = NutritionWidgetPublisher(store: store) {}
+        let accountA = try #require(UUID(uuidString: profileA.id))
+        await controller.configure(
+            accountId: accountA, session: auth.sessionId, auth: auth, consents: ConsentsModel(auth: auth))
+        let snapshotA = NutritionWidgetSnapshot(
+            account: accountA, date: "2026-12-15", kcal: 900, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 0, targets: nil)
+        controller.nutritionWidget.publish(snapshotA, targetsKnown: true)
+        #expect(store.read() == snapshotA)
+        let sessionA = auth.sessionId
+        await switchToB(auth)
+        // B's setup runs with a session that is no longer current, so it never opens B's diary.
+        await controller.configure(
+            accountId: UUID(), session: sessionA, auth: auth, consents: ConsentsModel(auth: auth))
+        #expect(store.read() == nil)
+        controller.nutritionWidget.publish(snapshotA, targetsKnown: true)
+        #expect(store.read() == nil)
+    }
+
+    /// A cold launch, offline, opens the account the widget snapshot belongs to: the snapshot and its targets stay,
+    /// and the diary's first write keeps the targets it can't read (#668).
+    @Test func aColdLaunchOfTheSameAccountKeepsTheWidgetSnapshotAndItsTargets() async throws {
+        let auth = signedInAsA()
+        let accountA = try #require(UUID(uuidString: profileA.id))
+        let store = NutritionWidgetStore(
+            file: FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID()).json"))
+        let targets = NutritionWidgetSnapshot.Targets(kcal: 2_400, proteinG: 140, carbsG: 280, fatG: 80)
+        let stored = NutritionWidgetSnapshot(
+            account: accountA, date: DiaryMath.day(.now), kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 0,
+            targets: targets)
+        try store.write(stored)
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore())
+        controller.nutritionWidget = NutritionWidgetPublisher(store: store) {}
+        await controller.configure(
+            accountId: accountA, session: auth.sessionId, auth: auth, consents: ConsentsModel(auth: auth))
+        #expect(store.read() == stored)
+        await controller.nutrition?.publishWidget()
+        #expect(controller.nutrition != nil && store.read()?.targets == targets)
+        await controller.invalidate()
+    }
+
     private let profileA = Profile(
         id: UUID().uuidString.lowercased(), goals: [], locale: .en, localeChosen: true, timeZone: "Europe/Berlin",
         role: .user, version: 1)

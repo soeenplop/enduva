@@ -1,6 +1,7 @@
 #include "Shared.xcconfig"
 
-// The iPhone app's widget extension, embedded in it: the running workout's Live Activity (task 2.7).
+// The iPhone app's widget extension, embedded in it: the running workout's Live Activity (task 2.7) and the nutrition
+// widgets (task 3.10).
 PRODUCT_NAME = EnduvaWidgets
 PRODUCT_BUNDLE_IDENTIFIER = $(ENDUVA_BUNDLE_ID).widgets
 SDKROOT = iphoneos
@@ -13,3 +14,5 @@ INFOPLIST_FILE = Config/EnduvaWidgets-Info.plist
 INFOPLIST_KEY_CFBundleDisplayName = Enduva
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
 APPLICATION_EXTENSION_API_ONLY = YES
+// The App Group the app writes the nutrition widgets' snapshot to; the App ID needs the App Groups capability.
+CODE_SIGN_ENTITLEMENTS = Config/EnduvaWidgets.entitlements

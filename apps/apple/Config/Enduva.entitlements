@@ -10,5 +10,10 @@
 	<true/>
 	<key>com.apple.developer.healthkit.background-delivery</key>
 	<true/>
+	<!-- Shared with the widget extension: today's nutrition snapshot (task 3.10). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.de.enduva.app</string>
+	</array>
 </dict>
 </plist>

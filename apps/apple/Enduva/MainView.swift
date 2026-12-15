@@ -90,12 +90,22 @@ struct MainView: View {
             Task { await reloadProfile() }
         }
         .onChange(of: auth.sessionId) { _, _ in
+            // Another account's widget snapshot goes at once, before the next account's setup, which may fail.
+            healthSync.nutritionWidget.prepare(for: auth.accountId)
             Task { await healthSync.invalidate() }
         }
         .onDisappear {
             Task { await healthSync.invalidate() }
         }
+        // The nutrition widgets open the diary on today.
+        .onOpenURL { url in
+            guard url == NutritionWidgetSnapshot.diaryURL else { return }
+            tab = .nutrition
+            guard let nutrition = healthSync.nutrition else { return }
+            Task { await nutrition.show(nutrition.diary.today) }
+        }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background { Task { await healthSync.nutrition?.publishWidget() } }
             guard newPhase == .active else { return }
             Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }
         }

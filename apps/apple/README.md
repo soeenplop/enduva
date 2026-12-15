@@ -4,7 +4,7 @@ Swift 6, SwiftUI, iOS/watchOS 27, Xcode 27.2 ([T6](../../docs/plan/00-decisions.
 
 | Path | What |
 | --- | --- |
-| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own: Watch-only strength logging, see below), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
+| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own: Watch-only strength logging, see below), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity and the nutrition widgets), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
 | `Config/*.xcconfig` | Every build setting. `project.pbxproj` has none, and its folders are synchronized, so adding a file doesn't touch it |
 | `EnduvaKit` | Local package shared by both apps: API environment, sign-in (`Auth/`: Supabase Auth over REST, tokens in the Keychain), design-token colors, the brand mark. Depends on `EnduvaAPIClient` |
 | `EnduvaAPIClient` | The generated API client ([README](EnduvaAPIClient/README.md)) |
@@ -64,6 +64,14 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app`, `de.enduva.app.watchkitapp` and
   `de.enduva.app.widgets`.
+- **Nutrition widgets** (task 3.10): Home Screen (small, medium) and Lock Screen (circular, rectangular) widgets with
+  today's kcal left, macros and water against the day's targets. The app writes a snapshot to the App Group
+  `group.de.enduva.app` (`NutritionWidgetStore` in EnduvaKit) after every diary load or change, when the targets are
+  read and when it goes to the background, then reloads the timelines; the widget only reads that file (no network or
+  sign-in). From local midnight it shows "nothing logged yet" until the app writes the new day. Sign-out and account
+  switch remove the snapshot. There is no water target in the API yet, so the widget uses a flat 2 l. Tapping a widget
+  opens the diary on today (`enduva-widget://nutrition`). The App Group must be registered in the developer portal
+  and assigned to `de.enduva.app` and `de.enduva.app.widgets` (docs/runbooks/testflight.md).
 - **Watch logging** (task 2.8b): the Watch starts a routine's workout in an `HKWorkoutSession` (traditional strength
   training, heart rate) and saves the `HKWorkout` itself, tagged with the Enduva workout id, `enduva_recorder = watch`
   and its session id. Sets are written to the Watch's own sync store (`WatchStrengthStore`) and sent straight to the

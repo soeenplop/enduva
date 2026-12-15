@@ -1,6 +1,7 @@
 import EnduvaAPIClient
 import EnduvaKit
 import Foundation
+import WidgetKit
 
 /// The account's diary objects, made together on its sync engine.
 struct AccountDiary {
@@ -10,6 +11,11 @@ struct AccountDiary {
 }
 
 extension HealthSyncController {
+    /// The nutrition widgets' snapshot (task 3.10): bound to the account whose diary is open, cleared on sign-out.
+    static let appNutritionWidget = NutritionWidgetPublisher(store: .shared) {
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     /// The account's diary on `engine`: its food cache, the nutrition model and AI meal recognition. Recognition needs
     /// the session and both consents (health data, AI nutrition); they are checked before each send and right before
     /// a photo upload, which bypasses the client's send gate.
@@ -18,13 +24,15 @@ extension HealthSyncController {
     ) -> AccountDiary {
         let accountId = engine.account
         let foodCache = FoodCache(file: try? FoodCache.file(account: accountId))
+        nutritionWidget.bind(account: accountId)
         let nutrition = NutritionModel(
             diary: Diary(engine: engine, foods: foodCache), remote: APINutritionSource(client: client),
             sync: { [weak self] in await self?.sync(auth: auth) },
             health: makeHealthNutrition(
                 engine: engine, accountId: accountId, session: session, auth: auth, consents: consents),
             activeEnergy: makeHealthActiveEnergy(
-                uploader: APIActiveEnergyUploader(client: client), session: session, auth: auth, consents: consents))
+                uploader: APIActiveEnergyUploader(client: client), session: session, auth: auth, consents: consents),
+            widget: nutritionWidget)
         let access: @MainActor () -> RecognitionAccess = {
             consents.recognitionAccess(sessionActive: auth.isSessionActive(session))
         }
