@@ -91,7 +91,8 @@ From here the old data has no account any more, so recovery is forward only.
 2. Create the account again: Authentication → Users → **Add user** → Create new user (same e-mail, auto-confirm).
 3. Dokploy → Environment: remove `AUTH_USERS_CREATED_AFTER`, then redeploy (Dokploy → **Deploy**: the stored
    compose with the same digests; `db-migrate` finds nothing to apply). The worker's Storage sweeps run again: within
-   an hour they remove the old stack's stream revisions, import originals and meal photos that no row names.
+   an hour they remove the old stack's stream revisions, import originals, meal photos and export ZIPs that no row
+   names.
 4. Sign in on the iPhone, the web and the Watch, reconnect Hevy (Settings → Hevy, the API key) and let it re-sync.
 5. Comment the result in #608: run link, checks of step 3, time of the switch.
 
@@ -119,6 +120,6 @@ From here the old data has no account any more, so recovery is forward only.
    ```
 
    Auth (`auth`) and Storage (`storage`) stay.
-6. **Supabase Storage:** delete what the sweeps don't cover (`avatars`, `exports`): the folders named after the old
+6. **Supabase Storage:** delete what the sweeps don't cover (`avatars`): the folders named after the old
    account's user ID.
 7. **Supabase database password:** rotate it (Dashboard → Database → Settings). Nothing of ours uses it any more.

@@ -459,10 +459,14 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   // No user or export id in the log: counts only.
   const exportData = async (): Promise<void> => {
     try {
-      const { built, expired } = await runExports({ db, storage }, (error) => {
-        logger.error({ err: safeError(error), ...statusOf(error) }, 'data export step failed');
-        captureError(error);
-      });
+      const { built, expired } = await runExports(
+        { db, storage },
+        (error) => {
+          logger.error({ err: safeError(error), ...statusOf(error) }, 'data export step failed');
+          captureError(error);
+        },
+        { pauseOrphanSweep: env.AUTH_USERS_CREATED_AFTER !== undefined },
+      );
       if (built > 0 || expired > 0) logger.info({ built, expired }, 'data exports processed');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing data exports failed');

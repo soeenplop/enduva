@@ -580,7 +580,7 @@ changes:
   `SUPABASE_DB_URL`. `--buckets` does the buckets alone, without the Management API, so preparing the cutover can't
   change Auth.
 - **Storage sweeps during the cutover:** while `AUTH_USERS_CREATED_AFTER` is set, the worker pauses the sweeps that
-  delete objects no row names (stream revisions, import originals, meal photos). The old stack's objects share the
+  delete objects no row names (stream revisions, import originals, meal photos, export ZIPs). The old stack's objects share the
   buckets and the new database names none of them, so they survive until the point of no return.
 - **Gate before any write:** `db-migrate` checks the whole ledger against the files (not only the baseline) before
   bootstrap, and under the gate never creates a missing database.

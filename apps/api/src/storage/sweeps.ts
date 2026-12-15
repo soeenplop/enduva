@@ -1,8 +1,9 @@
 // The worker's Storage sweeps: they list a bucket and remove objects that no row of this database names (stream
-// revisions, import originals, meal photos). During the cutover to the one database (docs/runbooks/cutover.md) the
+// revisions, import originals, meal photos, export ZIPs). During the cutover to the one database (docs/runbooks/cutover.md) the
 // buckets still hold the old stack's objects, which the new, empty database doesn't name, and a rollback needs them.
-// So while the cutover guard `AUTH_USERS_CREATED_AFTER` is set, the sweeps are paused; deletions that a row asks
-// for (a purge, an account deletion) still run.
+// So while the cutover guard `AUTH_USERS_CREATED_AFTER` is set, the sweeps are paused (the export one through
+// `runExports`' `pauseOrphanSweep`); deletions that a row asks for (a purge, an account deletion, an export's expiry)
+// still run.
 
 export interface StorageSweep {
   /** Logged with the counts when the sweep removed something. */
