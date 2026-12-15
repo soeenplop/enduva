@@ -163,7 +163,10 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
   const tdeeKcal = Math.round(target.tdeeKcal);
   const basisKcal = Math.round(target.basisKcal);
   const floorApplied = target.tdeeKcal + target.goalKcal < target.floorKcal;
-  const goalKcal = floorApplied ? Math.round(target.goalKcal) : unadjustedKcal - tdeeKcal;
+  // A floor that raised the total by less than the rounding would show as a negative step: its rounding difference
+  // goes into the goal delta instead (#655).
+  const floorRoundsBelowZero = unadjustedKcal - tdeeKcal - Math.round(target.goalKcal) < 0;
+  const goalKcal = floorApplied && !floorRoundsBelowZero ? Math.round(target.goalKcal) : unadjustedKcal - tdeeKcal;
   const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
   const active = target.activeEnergy;
   // Deprecated fields that installed app builds still require (#515): the credited measured energy takes the place

@@ -88,13 +88,13 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     await setConsent(session, true);
     return session;
   }
-  async function setProfile(user: Session) {
+  async function setProfile(user: Session, profile: { birthDate?: string; heightCm?: number } = {}) {
     const me = await http(app).get('/v1/me').set('authorization', bearer(user));
     const res = await http(app)
       .patch('/v1/me')
       .set('authorization', bearer(user))
       .set('if-match', me.headers.etag as string)
-      .send({ sex: 'male', birthDate: '1990-06-15', heightCm: 180 });
+      .send({ sex: 'male', birthDate: '1990-06-15', heightCm: 180, ...profile });
     expect(res.status).toBe(200);
   }
   async function addWeight(user: Session, value: number, measuredAt: string, kind = 'weight') {
@@ -249,6 +249,20 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     const medicated = (await targets(user)).target!;
     expect(medicated).toMatchObject({ totalKcal: 2022, medicationKcal: 200 });
     expect(medicated.breakdown.floor.addedKcal).toBe(185);
+  });
+
+  it('never shows a negative floor step when the floor raised the target by less than the rounding (#655)', async () => {
+    const user = await newUser();
+    await setProfile(user, { birthDate: '1991-06-15', heightCm: 182 });
+    await putGoal(user, goalData({ paceKgPerWeek: 0.273, activitySource: 'estimate', activityLevel: 'sedentary' }));
+    await addWeight(user, 53.38, '2026-12-01T07:00:00Z');
+
+    // TDEE 1801.56 − 300.30 = 1501.26, raised to the floor of 1501.30: rounded, 1802 − 300 would need a −1 floor step.
+    const { tdeeKcal, totalKcal, breakdown } = (await targets(user)).target!;
+    expect({ tdeeKcal, totalKcal }).toEqual({ tdeeKcal: 1802, totalKcal: 1501 });
+    expect(breakdown.goal.kcal).toBe(-301);
+    expect(breakdown.floor.addedKcal).toBe(0);
+    expect(tdeeKcal + breakdown.goal.kcal + breakdown.floor.addedKcal).toBe(totalKcal);
   });
 
   it('stores daily active energy and measures the target from its window average', async () => {
