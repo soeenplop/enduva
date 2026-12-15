@@ -202,6 +202,53 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
       trainingKcal: 0,
       trainingKcalAdded: 0,
     });
+    // The breakdown (#654): BMR 1770, × 1.55, − 550 kcal for 0.5 kg/week, above the floor.
+    expect(day.target?.breakdown).toEqual({
+      bmr: {
+        formula: 'mifflin_st_jeor',
+        sex: 'male',
+        weightKg: 82,
+        heightCm: 180,
+        ageYears: 36,
+        bodyFatPercent: null,
+      },
+      activity: {
+        source: 'estimate',
+        level: 'moderate',
+        basis: 'bmr',
+        basisKcal: 1770,
+        factor: 1.55,
+        addedKcal: Math.round(1770 * 1.55) - 1770,
+      },
+      goal: { goal: 'lose', paceKgPerWeek: 0.5, kcal: -550 },
+      floor: { kcal: 1770, addedKcal: 0 },
+    });
+  });
+
+  it('explains a target the floor raised and the medication changed (#654)', async () => {
+    const user = await newUser();
+    await setProfile(user);
+    await putGoal(user, goalData({ activitySource: 'estimate', activityLevel: 'sedentary' }));
+    await addWeight(user, 82, '2026-12-01T07:00:00Z');
+    await addWeight(user, 18, '2026-12-01T07:00:00Z', 'body_fat');
+
+    const { target } = await targets(user);
+    // Katch–McArdle: 370 + 21.6 · 82 · 0.82 = 1822.4; × 1.2 = 2186.9; − 550 = 1636.9 is below BMR, so the floor holds.
+    expect(target).toMatchObject({ totalKcal: 1822, bmrKcal: 1822, tdeeKcal: 2187, medicationKcal: 0 });
+    expect(target?.breakdown).toMatchObject({
+      bmr: { formula: 'katch_mcardle', bodyFatPercent: 18 },
+      activity: { basisKcal: 1822, factor: 1.2, addedKcal: 365 },
+      goal: { kcal: -550 },
+      floor: { kcal: 1822, addedKcal: 185 },
+    });
+    const { tdeeKcal, medicationKcal, totalKcal, breakdown } = target!;
+    expect(breakdown.activity.basisKcal + breakdown.activity.addedKcal).toBe(tdeeKcal);
+    expect(tdeeKcal + breakdown.goal.kcal + breakdown.floor.addedKcal + medicationKcal).toBe(totalKcal);
+
+    expect((await postPeriod(user, periodData({ effect: 'fixed', effectValue: 200 }))).status).toBe(201);
+    const medicated = (await targets(user)).target!;
+    expect(medicated).toMatchObject({ totalKcal: 2022, medicationKcal: 200 });
+    expect(medicated.breakdown.floor.addedKcal).toBe(185);
   });
 
   it('stores daily active energy and measures the target from its window average', async () => {
@@ -274,7 +321,11 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
       ).status,
     ).toBe(204);
     await putActive(user, [{ date: '2026-12-04', kcal: 450 }]);
-    expect((await targets(user)).target).toMatchObject({ restingKcal: 2100, tdeeKcal: 2400 });
+    expect((await targets(user)).target).toMatchObject({
+      restingKcal: 2100,
+      tdeeKcal: 2400,
+      breakdown: { activity: { source: 'measure', level: null, basis: 'resting', basisKcal: 2100, addedKcal: 300 } },
+    });
     expect((await putActive(user, [{ date: DAY, kcal: 200, restingKcal: 0 }])).status).toBe(400);
     expect(
       (
