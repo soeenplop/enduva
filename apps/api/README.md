@@ -62,6 +62,8 @@ Never point a local process at a hosted project.
 
 `dist/worker.js` runs [pg-boss](https://github.com/timgit/pg-boss) jobs from the same image
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
+`AUTH_USERS_CREATED_AFTER` (the cutover guard: while set, the Storage sweeps that delete objects no row names are paused,
+[`src/storage/sweeps.ts`](src/storage/sweeps.ts)),
 `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), the four Apple variables above and `APPLE_AUTH_URL`
 (see Sign in with Apple), `HEVY_KEY_ENCRYPTION_KEY` and `HEVY_API_URL` (see Hevy sync), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
 must connect to the application database as `enduva_worker_login`; each connection switches to `enduva_worker` once and

@@ -45,6 +45,7 @@ import { runHealthDataPurges } from './consent/health-purge.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
 import { safeError } from './logging/safe-error.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
+import { runStorageSweeps, type StorageSweep } from './storage/sweeps.js';
 import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
@@ -139,6 +140,27 @@ const streamStorage =
   env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined
     ? undefined
     : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
+// Paused while the cutover guard is set (src/storage/sweeps.ts).
+const storageSweeps: StorageSweep[] =
+  streamStorage === undefined
+    ? []
+    : [
+        {
+          done: 'stream objects swept',
+          failed: 'stream sweep failed, retrying on the next run',
+          run: async () => ({ removed: await sweepStreams(db, streamStorage) }),
+        },
+        {
+          done: 'activity imports cleaned up',
+          failed: 'activity import cleanup failed, retrying on the next run',
+          run: async () => ({ ...(await cleanUpImports(db, streamStorage)) }),
+        },
+        {
+          done: 'meal photos swept',
+          failed: 'meal photo sweep failed, retrying on the next run',
+          run: async () => ({ removed: await sweepMealPhotos(db, streamStorage) }),
+        },
+      ];
 const purgeSyncData = async (): Promise<void> => {
   try {
     // A failing user keeps their tombstones; the others are purged.
@@ -156,29 +178,14 @@ const purgeSyncData = async (): Promise<void> => {
     logger.error({ err: safeError(error) }, 'sync purge failed, retrying on the next run');
     captureError(error);
   }
-  if (streamStorage === undefined) return;
-  try {
-    const removed = await sweepStreams(db, streamStorage);
-    if (removed > 0) logger.info({ removed }, 'stream objects swept');
-  } catch (error) {
-    logger.error({ err: safeError(error) }, 'stream sweep failed, retrying on the next run');
-    captureError(error);
-  }
-  try {
-    const removed = await cleanUpImports(db, streamStorage);
-    if (removed.imports > 0 || removed.reconciled > 0 || removed.files > 0)
-      logger.info(removed, 'activity imports cleaned up');
-  } catch (error) {
-    logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
-    captureError(error);
-  }
-  try {
-    const removed = await sweepMealPhotos(db, streamStorage);
-    if (removed > 0) logger.info({ removed }, 'meal photos swept');
-  } catch (error) {
-    logger.error({ err: safeError(error), ...statusOf(error) }, 'meal photo sweep failed, retrying on the next run');
-    captureError(error);
-  }
+  await runStorageSweeps(storageSweeps, {
+    paused: env.AUTH_USERS_CREATED_AFTER !== undefined,
+    onDone: (counts, message) => logger.info(counts, message),
+    onError: (error, message) => {
+      logger.error({ err: safeError(error), ...statusOf(error) }, message);
+      captureError(error);
+    },
+  });
 };
 await purgeSyncData();
 const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);

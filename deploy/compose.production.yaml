@@ -65,6 +65,8 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://enduva_worker_login:${DB_WORKER_PASSWORD:?}@postgres:5432/enduva
+      # Cutover guard (docs/runbooks/cutover.md): while set, the Storage sweeps are paused.
+      AUTH_USERS_CREATED_AFTER: ${AUTH_USERS_CREATED_AFTER:-}
       GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
       # Auth Admin API and Storage for account deletion and data export (apps/api README, Worker). Never sent to a
       # client.
