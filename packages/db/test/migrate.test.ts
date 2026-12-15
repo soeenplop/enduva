@@ -72,6 +72,26 @@ describe('splitStatements', () => {
     ]);
   });
 
+  it('keeps every fragment that is more than whitespace and comments, words or not', () => {
+    expect(splitStatements('create table t (id int); );').map((s) => s.text)).toEqual([
+      'create table t (id int)',
+      ' )',
+    ]);
+    expect(splitStatements("select 1; 'x'; 42; (; -- c\n /* d */ ;").map((s) => s.words)).toEqual([
+      ['select'],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it('continues an escape string across a line break, as PostgreSQL does', () => {
+    const sql = "select E'it\\'s'\n  -- a comment between\n  'still \\' escaped; commit;';\nselect 'a'\n'b';";
+    expect(firstWords(sql)).toEqual(['select', 'select']);
+    // Without a line break the next quote starts a new, plain string: its backslash escapes nothing.
+    expect(firstWords("select E'a' 'b\\'; commit;")).toEqual(['select', 'commit']);
+  });
+
   it('refuses unterminated comments, strings, identifiers and dollar quotes', () => {
     for (const sql of ['/* a', "select 'a", 'select "a', 'do $x$ begin', "select E'\\'"])
       expect(() => splitStatements(sql)).toThrow('unterminated');
