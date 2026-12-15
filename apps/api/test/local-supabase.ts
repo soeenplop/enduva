@@ -3,14 +3,25 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { decodeJwt } from 'jose';
+import pg from 'pg';
 
-// The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start` + `db:reset`), never a hosted project: URLs and
-// keys come from `supabase status`, users are synthetic.
+import { localUrl } from '../../../packages/db/scripts/local.mjs';
+
+// The LOCAL stack only (`pnpm --filter @enduva/db db:start` + `db:reset`), never a hosted project: the application
+// database (db/compose.yaml), and Auth and Storage from the local Supabase stack, whose URLs and keys come from
+// `supabase status`. Users are synthetic.
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
-/** Transaction pooler as the API login, with its local development password from supabase/seed.sql. */
-export const LOCAL_POOLER_URL = 'postgresql://enduva_api_login.pooler-dev:enduva-local-api@127.0.0.1:54329/postgres';
+/** The application database as the API's and the worker's login, and as the superuser for fixtures. */
+export const API_URL = localUrl('enduva_api_login');
+export const WORKER_URL = localUrl('enduva_worker_login');
+/** The catalog import jobs' login (packages/db/scripts/import-*.mjs, sync-catalog.mjs). */
+export const CATALOG_URL = localUrl('food_catalog_app');
+export const ADMIN_URL = localUrl();
+
+/** Supabase's own database, for what only Auth's tables show (a session, a second identity). */
+export const AUTH_DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 export interface LocalAuth {
   readonly issuer: string;
@@ -119,6 +130,41 @@ export const deleteUser = (auth: LocalAuth, userId: string, soft = false) =>
     admin: true,
     body: JSON.stringify({ should_soft_delete: soft }),
   });
+
+/**
+ * Removes a synthetic user after a test: the Auth user (if Auth still has it) and their rows in the application
+ * database, which no foreign key to Auth cascades any more (ADR-0010). Without the second step a later Auth
+ * reconciliation would find these profiles and count them as deleted accounts.
+ */
+export async function removeTestUser(auth: LocalAuth, userId: string): Promise<void> {
+  await deleteUser(auth, userId).catch(() => undefined);
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    await client.query(`delete from pgboss.job where data ->> 'userId' = $1`, [userId]);
+    await client.query('delete from app.account_deletions where user_id = $1', [userId]);
+    await client.query('delete from app.account_suspensions where user_id = $1', [userId]);
+    await client.query('delete from app.profiles where user_id = $1', [userId]);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The ID of a library exercise, which each database assigns itself: look it up by the library's stable slug. */
+export async function libraryExerciseId(slug: string): Promise<string> {
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>(
+      'select id from app.exercises where slug = $1 and owner_user_id is null',
+      [slug],
+    );
+    if (rows[0] === undefined) throw new Error(`No library exercise ${slug}`);
+    return rows[0].id;
+  } finally {
+    await client.end();
+  }
+}
 
 export const banUser = (auth: LocalAuth, userId: string) =>
   call(auth, `/admin/users/${userId}`, { method: 'PUT', admin: true, body: JSON.stringify({ ban_duration: '24h' }) });

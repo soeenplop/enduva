@@ -7,7 +7,7 @@ import { app } from './app.js';
 // Nutrition goal (task 3.5, 03-domain-model → Nutrition): one row per user, the input of the daily kcal and macro
 // targets. Body data (sex, birth date, height) stays on the profile and weight in the body metrics; the targets are
 // computed per request, not stored. Row-level security, grants and triggers are hand-written SQL in
-// supabase/migrations.
+// db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

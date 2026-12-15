@@ -1,7 +1,7 @@
-// The health-data purge (supabase/migrations/…_health_data_purge_security.sql, issue #212): the worker purges only
+// The health-data purge (db/migrations/…_health_data_purge_security.sql, issue #212): the worker purges only
 // through app.purge_health_data(), only its transaction user's rows, and only after a withdrawal of at least 30 days
 // without a grant; it finds due users through app.due_health_data_purges(); the purge marker is the worker's to read
-// and complete only. The consents a case needs are committed by the migration role and restored afterwards; every
+// and complete only. The consents a case needs are committed by the superuser and restored afterwards; every
 // purge runs in a rolled-back worker transaction, so the seeded health data stays.
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,8 +26,8 @@ describe('health-data purge', () => {
   let worker: Database;
   beforeAll(() => {
     admin = openDatabase(adminUrl());
-    api = openDatabase(apiUrl('pooler'));
-    worker = openDatabase(workerUrl('direct'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
   });
   afterAll(async () => {
     await Promise.all([admin.$client.end(), api.$client.end(), worker.$client.end()]);

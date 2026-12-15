@@ -83,12 +83,13 @@ config = replaceOnce(
   `secret = "${ALWAYS_FAIL_SECRET}"`,
   'Turnstile always-pass test secret',
 );
-// Auth creates its own `auth` schema; disabling public migrations and seeds avoids re-running or checking seed globs.
+// Auth creates its own `auth` schema; migrations are off in the repository config already (ADR-0010), and disabling
+// seeds avoids checking seed globs.
 config = replacePatternOnce(
   config,
-  /(\[db\.migrations\](?:\r?\n#.*)*\r?\n)enabled = true/,
+  /(\[db\.migrations\](?:\r?\n#.*)*\r?\n)enabled = (?:true|false)/,
   '$1enabled = false',
-  '[db.migrations] enabled = true',
+  '[db.migrations] enabled',
 );
 config = replacePatternOnce(
   config,

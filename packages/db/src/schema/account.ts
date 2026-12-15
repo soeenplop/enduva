@@ -14,13 +14,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { authUsers } from 'drizzle-orm/supabase';
 
 import { app } from './app.js';
 
 // Account tables (docs/plan/03-domain-model.md → Account, Sync → devices).
 // Row-level security, grants and triggers for these tables are hand-written SQL in
-// supabase/migrations (ADR-0002); drizzle-kit only generates the DDL below.
+// db/migrations (ADR-0002); drizzle-kit only generates the DDL below.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -43,9 +42,8 @@ const userIdRef = () =>
 export const profiles = app.table(
   'profiles',
   {
-    userId: uuid('user_id')
-      .primaryKey()
-      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    /** The Supabase Auth user ID. No foreign key: Auth is another database (ADR-0010 → Account lock). */
+    userId: uuid('user_id').primaryKey(),
     displayName: text('display_name'),
     avatarPath: text('avatar_path'),
     birthDate: date('birth_date', { mode: 'string' }),
@@ -298,21 +296,6 @@ export const appleTokens = app.table(
 );
 
 /**
- * The privacy event log this database belongs to (task G1.3, ADR-0007): the identity of the log (outside this
- * database) that its consent and deletion history was written to. One row. A log recreated empty after a lost volume
- * has another identity, so the API, the worker and the replay notice instead of treating it as a log without events.
- */
-export const privacyLogBinding = app.table(
-  'privacy_log_binding',
-  {
-    singleton: boolean('singleton').primaryKey().default(true),
-    logInstance: uuid('log_instance').notNull(),
-    boundAt: timestamptz('bound_at').notNull().defaultNow(),
-  },
-  (t) => [check('privacy_log_binding_singleton_check', sql`${t.singleton}`)],
-);
-
-/**
  * Health-data purges (issue #212, task G1.3): one row per user whose health data was purged after a withdrawn
  * `health_data` consent. Written only by `app.purge_health_data()`. `purged_before` is the cutoff of the latest
  * purge (rows created before it are gone); `objects_removed_at` is null while the user's Storage objects from before
@@ -387,7 +370,7 @@ export const deviceSessionSecrets = app.table(
 
 /**
  * The issued-at cutoff after a restore (ADR-0010 → Restores): the session check refuses access tokens issued before
- * `issued_after`. One row, written only by an operator as the migration role; no row means no cutoff.
+ * `issued_after`. One row, written only by an operator as enduva_owner; no row means no cutoff.
  */
 export const authCutoff = app.table(
   'auth_cutoff',

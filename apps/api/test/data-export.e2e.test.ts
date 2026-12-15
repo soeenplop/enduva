@@ -14,14 +14,12 @@ import { type ExportDeps, ORPHAN_GRACE_MS, runExports, sweepOrphans } from '../s
 import { EXPORT_BUCKET, EXPORTED_TABLES, exportObjectPath } from '../src/data-export/inventory.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { seedActivity, seedDiary, seedStrength, seedThresholds } from './activity-fixtures.js';
-import { deleteUser, localAuth, newUser } from './local-supabase.js';
+import { ADMIN_URL, localAuth, newUser, removeTestUser, WORKER_URL } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: data export e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 /** A second bucket, as later tasks add (activity files, meal photos), to prove every bucket is exported. */
 const FILES_BUCKET = 'e2e-export-files';
 
@@ -53,7 +51,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
 
   afterAll(async () => {
     for (const userId of users) await deleteUserObjects(deps.storage, userId).catch(() => undefined);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), deps?.db.$client.end()]);
   });
 

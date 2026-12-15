@@ -24,7 +24,7 @@ function assertUserId(userId: string): void {
 /**
  * Runs `fn` in one transaction as the API role, acting for the verified user. Row-level security limits every
  * query to that user's rows. Identity and role are transaction-local (`set_config(…, true)`), so nothing outlives
- * the transaction and the connection can go back to Supabase's transaction pooler.
+ * the transaction and the connection can go back to the pool.
  */
 export async function withUserTx<T>(
   db: Database,

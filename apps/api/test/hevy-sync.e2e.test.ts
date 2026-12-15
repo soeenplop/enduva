@@ -12,14 +12,12 @@ import { encryptApiKey, hevyConfig } from '../src/hevy/hevy-config.js';
 import { handleHevySyncJob, HevySyncAttemptFailed, runHevySync } from '../src/hevy/sync.js';
 import { tombstoneChildren } from '../src/strength/entities.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
-import { deleteUser, localAuth, newUser } from './local-supabase.js';
+import { ADMIN_URL, localAuth, newUser, removeTestUser, WORKER_URL } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: Hevy e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const KEY = 'hevy-sync-key';
 
 type Json = Record<string, unknown>;
@@ -60,7 +58,7 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
 
   afterAll(async () => {
     await hevy?.close();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

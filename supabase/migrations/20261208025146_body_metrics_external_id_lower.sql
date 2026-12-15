@@ -1,2 +1,0 @@
-DROP INDEX "app"."body_metrics_external_id_key";--> statement-breakpoint
-CREATE UNIQUE INDEX "body_metrics_external_id_key" ON "app"."body_metrics" USING btree ("user_id","source",lower("external_id"));

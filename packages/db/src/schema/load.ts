@@ -18,7 +18,7 @@ import { app } from './app.js';
 import { workouts } from './strength.js';
 
 // Training load (tasks 1.12b and 2.12, ADR-0006, docs/plan/03-domain-model.md → Endurance). Row-level security and grants are
-// hand-written SQL in supabase/migrations.
+// hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

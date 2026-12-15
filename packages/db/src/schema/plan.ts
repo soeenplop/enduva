@@ -21,7 +21,7 @@ import { app } from './app.js';
 // written over REST (not synced). A session is completed by at most one activity or strength workout, linked
 // automatically when one is written on the session's day (or one day late) or by the user. Activities and workouts are
 // referenced without a foreign key: they are soft-deleted and purged later, and the API unlinks a session when its
-// activity or workout is deleted. Row-level security, grants and triggers are hand-written SQL in supabase/migrations.
+// activity or workout is deleted. Row-level security, grants and triggers are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

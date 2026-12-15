@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { cancelPendingImports, IMPORT_BUCKET } from '../activity-import/activity-imports.controller.js';
 import { STORAGE } from '../data-export/data-export.controller.js';
 import { afterCommit, type IdentifiedRequest, RequestTx } from '../db/request-transaction.js';
-import { PRIVACY_LOG, type PrivacyLogProvider, recordPrivacyEvent } from '../privacy-log/privacy-log.module.js';
+import { recordPrivacyEvent } from '../privacy-log/log.js';
 import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import { setConsent } from './consent.js';
@@ -48,10 +48,7 @@ function toConsent(purpose: ConsentPurpose, row: ActiveRow | undefined): Consent
  */
 @Controller('me/consents')
 export class ConsentController {
-  constructor(
-    @Inject(STORAGE) private readonly storage: Storage | undefined,
-    @Inject(PRIVACY_LOG) private readonly privacyLog: PrivacyLogProvider,
-  ) {}
+  constructor(@Inject(STORAGE) private readonly storage: Storage | undefined) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -82,9 +79,9 @@ export class ConsentController {
     // Changes of one user's purpose run one at a time from before the log write until the commit, so the log's order
     // is the order in which they took effect (replay applies the last one). Also without any consent row yet.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`consent:${userId}:${purpose.data}`}, 0))`);
-    // Durable in the privacy event log before the consent changes, so a restore can't undo the user's choice. Also
-    // when nothing changes: replay sets the latest choice per purpose, and an extra identical event is harmless.
-    await recordPrivacyEvent(this.privacyLog, tx, {
+    // Commits with the consent change. Also when nothing changes: the replay sets the latest choice per purpose, and an
+    // extra identical event is harmless.
+    await recordPrivacyEvent(tx, {
       type: 'consent_change',
       userId,
       purpose: purpose.data,

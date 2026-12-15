@@ -70,7 +70,6 @@ const MAX_GRAMS = 5000;
 const JOBS_PER_RUN = 10;
 
 export interface RecognitionDeps extends AiDeps {
-  readonly catalog?: Database | undefined;
   /** Where the photos are; without it a photo recognition fails with `internal_error`. */
   readonly storage: Storage | undefined;
 }
@@ -443,7 +442,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
         const grouped = recognitionResult(outcome.output, true);
         const { items, dishes } = withDishes ? grouped : recognitionResult(outcome.output, false);
         await withWorkerTx(deps.db, userId, async (tx) => {
-          const matched = await matchItems(tx, items, locale, deps.catalog);
+          const matched = await matchItems(tx, items, locale);
           await tx.execute(sql`update app.ai_recognitions
               set status = 'ready', error = null, items = ${JSON.stringify(matched)}::jsonb,
                   dishes = ${dishes === null ? null : JSON.stringify(dishes)}::jsonb,
@@ -474,7 +473,7 @@ export async function recognize(deps: RecognitionDeps, userId: string, id: strin
       }
       const { items, dishes } = recognitionResult(outcome.output, withDishes);
       await withWorkerTx(deps.db, userId, async (tx) => {
-        const matched = await matchItems(tx, items, locale, deps.catalog);
+        const matched = await matchItems(tx, items, locale);
         await tx.execute(sql`update app.ai_recognitions
             set status = 'ready', error = null, refined_items = ${JSON.stringify(matched)}::jsonb,
                 refined_dishes = ${dishes === null ? null : JSON.stringify(dishes)}::jsonb,

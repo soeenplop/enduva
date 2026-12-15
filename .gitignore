@@ -28,3 +28,6 @@ xcuserdata/
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# Local database backups (deploy/compose.yaml, db-backup)
+deploy/.backups/

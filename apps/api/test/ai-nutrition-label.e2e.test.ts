@@ -13,16 +13,20 @@ import { MEAL_PHOTO_BUCKET, mealPhotoPath } from '../src/ai/nutrition/recognitio
 import { nutritionLabelPrompt } from '../src/ai/prompts/nutrition-label.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { LABEL_PHOTO_DE } from './nutrition-label-fixtures.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: nutrition label e2e tests need `db:start` + `db:reset`');
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
 describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -38,11 +42,10 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     if (auth === undefined) return;
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
       SUPABASE_URL: supabaseUrl,
       SUPABASE_SECRET_KEY: auth.secretKey,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
     });
     storage = supabaseStorage(supabaseUrl, auth.secretKey);
     app = await createTestApp(env, { models, storage });
@@ -54,7 +57,7 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     await secondApp?.close();
     await app?.close();
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 

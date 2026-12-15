@@ -22,7 +22,7 @@ import { app } from './app.js';
 // routine is one entity with its exercises and target sets as jsonb, since the editor saves it as a whole. A workout's
 // exercises and sets are entities of their own, so the Watch and the iPhone can log sets of one workout concurrently.
 // Exercises are referenced by id without a foreign key: a custom exercise can be deleted while workouts keep its id.
-// Row-level security, grants and triggers are hand-written SQL in supabase/migrations.
+// Row-level security, grants and triggers are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

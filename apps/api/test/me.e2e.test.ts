@@ -2,8 +2,7 @@ import { consentVersions, Me, PROBLEM_CONTENT_TYPE, Problem } from '@enduva/cont
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { API_URL, localAuth, newUser as createUser, removeTestUser, type Session } from './local-supabase.js';
 import { createTestApp, http, logCapture, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -26,10 +25,9 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     if (auth === undefined) return;
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         LOG_LEVEL: 'info',
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
       { logDestination: logs },
     );
@@ -37,7 +35,7 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const get = (user: Session) => http(app).get('/v1/me').set('authorization', `Bearer ${user.accessToken}`);

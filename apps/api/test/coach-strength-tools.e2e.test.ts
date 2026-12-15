@@ -20,15 +20,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from '../src/ai/coach/results.js';
 import { fixtureModels } from './ai-fixtures.js';
 import { type CoachStep, scriptedCoachModel } from './coach-model.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: coach strength e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const SECRET = 'geheime Notiz';
 const coach = scriptedCoachModel();
 
@@ -47,9 +52,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: '100',
     });
     senders = await Promise.all([1, 2, 3, 4].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
@@ -69,7 +73,7 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
   afterAll(async () => {
     await Promise.all(senders.map((s) => s.close()));
     await admin?.$client.end();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   beforeEach(() => {

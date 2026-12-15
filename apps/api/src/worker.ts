@@ -1,9 +1,9 @@
-// Worker entrypoint (`node dist/worker.js`, same image as the API): pg-boss jobs over the session pooler as
-// `enduva_worker_login` (ADR-0002, 06-deployment → Connections). The `pgboss` schema comes from a migration; the
+// Worker entrypoint (`node dist/worker.js`, same image as the API): pg-boss jobs as `enduva_worker_login`
+// (ADR-0002, 06-deployment → Connections). The `pgboss` schema comes from a migration; the
 // worker only reads and writes jobs. Jobs that touch app data run in `withWorkerTx`.
 //
 // It handles one queue, `smoke`: at every start it enqueues one job and consumes it, which proves that enqueue and
-// consume work over the pooler. The deploy smoke test looks for that completed job. It also runs requested account
+// consume work. The deploy smoke test looks for that completed job. It also runs requested account
 // deletions (src/account-deletion), purges the health data of users who withdrew their health-data consent 30 days ago
 // (src/consent/health-purge.ts) and builds and expires data exports (src/data-export) at start and then every
 // `DELETION_INTERVAL_MS` (ending revoked Watch sessions at Auth too, src/devices/session-end.ts), reconciles deletions
@@ -36,7 +36,6 @@ import {
 } from './activity-import/job.js';
 import { parseInThread } from './activity-import/run-parse.js';
 import { type PurgeDeps, RetryBackoff, runPendingDeletions } from './account-deletion/purge.js';
-import { DeletionReconciler } from './account-deletion/reconcile.js';
 import { AppleAuthError } from './apple/apple-auth.js';
 import { appleConfig } from './apple/apple-config.js';
 import { appleTokenRevoker } from './apple/revoke.js';
@@ -44,11 +43,9 @@ import { InvalidEnvError, loadWorkerEnv, type WorkerEnv } from './config/env.js'
 import { runExports } from './data-export/build.js';
 import { runHealthDataPurges } from './consent/health-purge.js';
 import { captureError, flushErrorTracking, initErrorTracking } from './error-tracking.js';
-import { createFoodCatalogDatabase } from './foods/catalog-database.js';
 import { safeError } from './logging/safe-error.js';
-import { PrivacyLogMismatchError, PrivacyLogUnboundError } from './privacy-log/binding.js';
-import { postgresPrivacyLog } from './privacy-log/log.js';
 import { deleteUserObjects, StorageError, supabaseStorage } from './storage/storage.js';
+import { runStorageSweeps, type StorageSweep } from './storage/sweeps.js';
 import { SyncRegistry, syncEntities } from './sync/entity.js';
 import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
@@ -89,17 +86,14 @@ const db = createDatabase({
   max: env.DATABASE_POOL_MAX,
   applicationName: 'enduva-worker',
 });
-const catalog = createFoodCatalogDatabase(env.FOOD_CATALOG_DATABASE_URL, (error) => {
-  logger.error({ err: error }, 'idle food catalog client failed');
-});
 const pool = db.$client;
 pool.on('error', (error) => {
   logger.error({ err: safeError(error) }, 'idle database client failed');
   captureError(error);
 });
 
-// The login has no privileges of its own (NOINHERIT). The session pooler keeps one session per client connection,
-// so each connection switches to `enduva_worker` once, before its first query.
+// The login has no privileges of its own (NOINHERIT). Each connection switches to `enduva_worker` once, before its
+// first query.
 const switched = new WeakSet<pg.PoolClient>();
 async function executeSql(text: string, values?: unknown[]): Promise<{ rows: unknown[] }> {
   const client = await pool.connect();
@@ -146,6 +140,22 @@ const streamStorage =
   env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined
     ? undefined
     : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
+// Paused while the cutover guard is set (src/storage/sweeps.ts).
+const storageSweeps: StorageSweep[] =
+  streamStorage === undefined
+    ? []
+    : [
+        {
+          done: 'stream objects swept',
+          failed: 'stream sweep failed, retrying on the next run',
+          run: async () => ({ removed: await sweepStreams(db, streamStorage) }),
+        },
+        {
+          done: 'activity imports cleaned up',
+          failed: 'activity import cleanup failed, retrying on the next run',
+          run: async () => ({ ...(await cleanUpImports(db, streamStorage)) }),
+        },
+      ];
 const purgeSyncData = async (): Promise<void> => {
   try {
     // A failing user keeps their tombstones; the others are purged.
@@ -163,22 +173,14 @@ const purgeSyncData = async (): Promise<void> => {
     logger.error({ err: safeError(error) }, 'sync purge failed, retrying on the next run');
     captureError(error);
   }
-  if (streamStorage === undefined) return;
-  try {
-    const removed = await sweepStreams(db, streamStorage);
-    if (removed > 0) logger.info({ removed }, 'stream objects swept');
-  } catch (error) {
-    logger.error({ err: safeError(error) }, 'stream sweep failed, retrying on the next run');
-    captureError(error);
-  }
-  try {
-    const removed = await cleanUpImports(db, streamStorage);
-    if (removed.imports > 0 || removed.reconciled > 0 || removed.files > 0)
-      logger.info(removed, 'activity imports cleaned up');
-  } catch (error) {
-    logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
-    captureError(error);
-  }
+  await runStorageSweeps(storageSweeps, {
+    paused: env.AUTH_USERS_CREATED_AFTER !== undefined,
+    onDone: (counts, message) => logger.info(counts, message),
+    onError: (error, message) => {
+      logger.error({ err: safeError(error), ...statusOf(error) }, message);
+      captureError(error);
+    },
+  });
 };
 await purgeSyncData();
 const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);
@@ -188,7 +190,8 @@ const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERV
 // minutes. The bucket only holds photos still waiting for their first call, so a run is cheap; runs don't overlap.
 let mealPhotoSweepRunning = false;
 const sweepPhotos = async (): Promise<void> => {
-  if (streamStorage === undefined || mealPhotoSweepRunning) return;
+  // Paused during the cutover like the other sweeps (src/storage/sweeps.ts): it removes photos no row names.
+  if (streamStorage === undefined || mealPhotoSweepRunning || env.AUTH_USERS_CREATED_AFTER !== undefined) return;
   mealPhotoSweepRunning = true;
   try {
     const removed = await sweepMealPhotos(db, streamStorage, (userId, error) => {
@@ -372,7 +375,6 @@ let recognitionTimer: NodeJS.Timeout | undefined;
 if (aiModels !== undefined) {
   const recognitionDeps = {
     db,
-    catalog,
     models: aiModels,
     storage: streamStorage,
     beforeRetry: workerRetryWithinQuota(env.AI_DAILY_QUOTA),
@@ -417,39 +419,7 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   };
   // A failing purge (e.g. Apple down for its revocation) waits and lets the deletions behind it run.
   const backoff = new RetryBackoff();
-  // Deletions that reached the privacy event log but not the database (the request stopped in between).
-  // Disabled mode (PRIVACY_LOG_ENABLED=false, ADR-0007 → Modes): no connection to the log at all.
-  const privacyLog =
-    !env.PRIVACY_LOG_ENABLED || env.PRIVACY_LOG_DATABASE_URL === undefined
-      ? undefined
-      : postgresPrivacyLog(env.PRIVACY_LOG_DATABASE_URL);
-  const reconciler = privacyLog === undefined ? undefined : new DeletionReconciler(privacyLog, db);
-  if (!env.PRIVACY_LOG_ENABLED)
-    logger.info(
-      'privacy event log disabled: deletions and health-data purges are not logged, deletions not reconciled',
-    );
-  else if (reconciler === undefined)
-    logger.warn(
-      'privacy event log not configured: deletions are not reconciled from it, and health-data purges wait for it',
-    );
-  // Health-data purges are logged before they delete, so with an enabled log that isn't configured none runs.
-  const healthPurgeLog = !env.PRIVACY_LOG_ENABLED ? ('disabled' as const) : privacyLog;
   const deletePendingAccounts = async (): Promise<void> => {
-    try {
-      const recorded = (await reconciler?.run()) ?? 0;
-      if (recorded > 0) logger.warn({ recorded }, 'recorded account deletions found only in the privacy event log');
-    } catch (error) {
-      // A replaced log (lost volume) or a missing binding needs an operator: ADR-0007 → Consequences.
-      logger.error(
-        {
-          err: safeError(error),
-          ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}),
-          ...(error instanceof PrivacyLogUnboundError ? { unbound: true } : {}),
-        },
-        'reading the privacy event log failed, retrying on the next run',
-      );
-      captureError(error);
-    }
     try {
       // No user id in the log or the error event: it would outlive the deleted account.
       const { waiting } = await runPendingDeletions(
@@ -472,16 +442,10 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   };
   // No user id in the log or the error event: counts only.
   const purgeHealthData = async (): Promise<void> => {
-    if (healthPurgeLog === undefined) return;
     try {
-      const counts = await runHealthDataPurges({ db, storage, log: healthPurgeLog }, (error) => {
+      const counts = await runHealthDataPurges({ db, storage }, (error) => {
         logger.error(
-          {
-            err: safeError(error),
-            ...statusOf(error),
-            ...(error instanceof PrivacyLogMismatchError ? { mismatch: true } : {}),
-            ...(error instanceof PrivacyLogUnboundError ? { unbound: true } : {}),
-          },
+          { err: safeError(error), ...statusOf(error) },
           'health-data purge failed, retrying on the next run',
         );
         captureError(error);
@@ -495,10 +459,14 @@ if (env.SUPABASE_URL === undefined || env.SUPABASE_SECRET_KEY === undefined) {
   // No user or export id in the log: counts only.
   const exportData = async (): Promise<void> => {
     try {
-      const { built, expired } = await runExports({ db, storage }, (error) => {
-        logger.error({ err: safeError(error), ...statusOf(error) }, 'data export step failed');
-        captureError(error);
-      });
+      const { built, expired } = await runExports(
+        { db, storage },
+        (error) => {
+          logger.error({ err: safeError(error), ...statusOf(error) }, 'data export step failed');
+          captureError(error);
+        },
+        { pauseOrphanSweep: env.AUTH_USERS_CREATED_AFTER !== undefined },
+      );
       if (built > 0 || expired > 0) logger.info({ built, expired }, 'data exports processed');
     } catch (error) {
       logger.error({ err: safeError(error) }, 'listing data exports failed');
@@ -593,7 +561,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(hevyTimer);
     void boss
       .stop()
-      .then(() => Promise.all([pool.end(), catalog?.$client.end()]))
+      .then(() => pool.end())
       .then(flushErrorTracking)
       .then(() => process.exit(0));
   });

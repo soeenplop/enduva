@@ -22,15 +22,20 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: plans e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const NO_TARGETS = { durationS: null, distanceM: null, zone: null, workout: null };
 const session = (overrides: Partial<PlannedSessionData> = {}): PlannedSessionData => ({
   date: '2026-11-20',
@@ -81,11 +86,10 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
   });
@@ -93,7 +97,7 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
   afterAll(async () => {
     await app?.close();
     await admin?.$client.end();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;

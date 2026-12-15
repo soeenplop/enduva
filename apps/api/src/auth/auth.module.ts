@@ -40,6 +40,7 @@ export class AuthModule {
         {
           provide: SESSION_CHECK,
           useValue: new SessionCheck(auth, {
+            ...(env.AUTH_USERS_CREATED_AFTER === undefined ? {} : { usersCreatedAfter: env.AUTH_USERS_CREATED_AFTER }),
             onUnavailable: () => logger.warn('Supabase Auth unavailable for the session check'),
             onUnexpected: (status) => {
               logger.error({ status }, 'unexpected Supabase Auth answer to the session check');

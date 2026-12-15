@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, numeric, primaryKey, real, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, jsonb, numeric, primaryKey, real, text, timestamp } from 'drizzle-orm/pg-core';
 
-import { app } from './app.js';
+import { catalog } from './app.js';
 
 // Food catalog (task 3.1). The catalog is a collection of separately maintained datasets (docs/plan/02-architecture.md
 // → Food data pipeline): each source keeps its own tables and licence, and search composes them at query time. No
@@ -9,10 +9,10 @@ import { app } from './app.js';
 //
 // BLS 4.0 (Bundeslebensmittelschlüssel, Max Rubner-Institut, CC BY 4.0): `bls_*`, global, read-only for the runtime
 // roles and written only by the importer (packages/db/scripts/import-bls.mjs). Row-level security and grants are
-// hand-written SQL in supabase/migrations.
+// hand-written SQL in db/migrations.
 //
 // Open Food Facts (ODbL 1.0 / DbCL 1.0, task 3.2): `off_*`, global, read-only for the runtime roles. Written only
-// through `app.off_upsert_products` (supabase/migrations), which normalises OFF product JSON the same way for the
+// through `catalog.off_upsert_products` (db/migrations), which normalises OFF product JSON the same way for the
 // API's barcode lookup cache and the DACH importer (packages/db/scripts/import-off.mjs). Only OFF-derived data lives
 // here, so the ODbL offer of the adapted dataset is exactly these tables.
 
@@ -38,7 +38,7 @@ export const servingUnits = [
 export const blsQualifiers = ['TR', '<LOD', '<LOQ', '<LOD or <LOQ'] as const;
 
 /** One BLS food, keyed by its BLS code (a letter for the main food group, then six digits or letters). */
-export const blsFoods = app.table(
+export const blsFoods = catalog.table(
   'bls_foods',
   {
     code: text('code').primaryKey(),
@@ -56,7 +56,7 @@ export const blsFoods = app.table(
  * Nutrients per 100 g edible portion. `values` maps BLS component codes (e.g. `ENERCC`, `PROT625`) to numbers; a
  * missing value is absent, never 0. A trace or a value below a limit is 0 in `values` and named in `qualifiers`.
  */
-export const blsNutrients = app.table(
+export const blsNutrients = catalog.table(
   'bls_nutrients',
   {
     blsCode: text('bls_code')
@@ -80,7 +80,7 @@ export const blsNutrients = app.table(
  * Name and search aliases of a BLS food per locale. BLS ships German and English names; aliases are ours (e.g.
  * "Whole grain bread" for "Wholemeal bread"), added by the importer so common wordings find the food.
  */
-export const blsTranslations = app.table(
+export const blsTranslations = catalog.table(
   'bls_translations',
   {
     blsCode: text('bls_code')
@@ -104,7 +104,7 @@ export const blsTranslations = app.table(
 );
 
 /** Typical servings of a BLS food. BLS has none; these are ours (packages/db/seed/bls/servings.json). */
-export const blsServings = app.table(
+export const blsServings = catalog.table(
   'bls_servings',
   {
     blsCode: text('bls_code')
@@ -124,7 +124,7 @@ export const blsServings = app.table(
 export const offBases = ['g', 'ml'] as const;
 
 /** One Open Food Facts product, keyed by its barcode (EAN-8, UPC-A as EAN-13, EAN-13 or GTIN-14). */
-export const offProducts = app.table(
+export const offProducts = catalog.table(
   'off_products',
   {
     barcode: text('barcode').primaryKey(),
@@ -164,7 +164,7 @@ export const offProducts = app.table(
  * Nutrients per 100 g or ml (`off_products.basis`), keyed by OFF nutrient names (`energy-kcal`, `proteins`, …). A
  * missing value is absent, never 0.
  */
-export const offNutrients = app.table(
+export const offNutrients = catalog.table(
   'off_nutrients',
   {
     barcode: text('barcode')
@@ -176,10 +176,10 @@ export const offNutrients = app.table(
 );
 
 /**
- * Product name per locale. `search_key` is `app.food_search_key(name || ' ' || brand)`, so a brand word finds the
+ * Product name per locale. `search_key` is `catalog.food_search_key(name || ' ' || brand)`, so a brand word finds the
  * product too; it is indexed for substring and similarity search, as the dataset is large.
  */
-export const offTranslations = app.table(
+export const offTranslations = catalog.table(
   'off_translations',
   {
     barcode: text('barcode')
@@ -201,7 +201,7 @@ export const offTranslations = app.table(
 );
 
 /** Servings derived from OFF for a product (`portion` and/or `package`). */
-export const offServings = app.table(
+export const offServings = catalog.table(
   'off_servings',
   {
     barcode: text('barcode')
@@ -215,4 +215,18 @@ export const offServings = app.table(
     check('off_servings_unit_check', sql`${t.unit} in (${inList(servingUnits)})`),
     check('off_servings_grams_check', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
   ],
+);
+
+/**
+ * The scheduled catalog sync's cursor (packages/db/scripts/sync-catalog.mjs): the end of the last OFF delta window it
+ * applied and the UTC month of its last full reconciliation. One row.
+ */
+export const catalogSyncState = catalog.table(
+  'sync_state',
+  {
+    singleton: boolean('singleton').primaryKey(),
+    throughEpoch: bigint('through_epoch', { mode: 'number' }).notNull(),
+    fullMonth: text('full_month').notNull(),
+  },
+  (t) => [check('sync_state_singleton_check', sql`${t.singleton}`)],
 );

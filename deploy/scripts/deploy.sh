@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Deploys image digests to the Dokploy production compose (task 0.12c; 06-deployment.md, "Promote, don't rebuild").
-# Renders deploy/compose.production.yaml with `ghcr.io/<owner>/enduva-<image>@<digest>` for each image, stores it as
-# the compose's raw file, starts a deploy and waits until Dokploy reports it done or failed. It talks to the same
+# Renders deploy/compose.production.yaml with `ghcr.io/<owner>/enduva-<image>@<digest>` for each image and the
+# receipt's baseline and migration set as `db-migrate`'s gate (ADR-0010 → Production gate), stores it as the compose's
+# raw file, starts a deploy and waits until Dokploy reports it done or failed. It talks to the same
 # Dokploy API the Dokploy CLI (v0.30) wraps, with curl, so it needs no npm install and reads no `.env` file.
 #
-# The pipeline runs it only from the receipt-gated deploy job, right after the migrations of the same SHA. Before any
-# change it waits until no earlier deployment of the compose is queued or running, so work a cancelled or timed-out
-# job left behind in Dokploy can't overlap this one; `--wait-idle` does only that (the deploy job runs it before
-# migrating). The enqueue is never retried, so one call queues at most one deployment.
+# The pipeline runs it only from the receipt-gated deploy job, right after the receipt gate passed for the same SHA.
+# Before any change it waits until no earlier deployment of the compose is queued or running, so work a cancelled or
+# timed-out job left behind in Dokploy can't overlap this one; `--wait-idle` does only that. The enqueue is never retried, so one call queues at most one deployment.
 #
-# Usage: DOKPLOY_URL=https://… DOKPLOY_API_KEY=… DOKPLOY_COMPOSE_ID=… DIGESTS=<json file> TITLE=<text> \
-#          deploy/scripts/deploy.sh [--render-only | --wait-idle]
+# Usage: DOKPLOY_URL=https://… DOKPLOY_API_KEY=… DOKPLOY_COMPOSE_ID=… DIGESTS=<json file> RECEIPT=<json file> \
+#          TITLE=<text> deploy/scripts/deploy.sh [--render-only | --wait-idle]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mode="${1:-deploy}"
@@ -53,7 +53,7 @@ if [ "$mode" = "--wait-idle" ]; then
   echo 'Dokploy is idle for the compose.'
   exit 0
 fi
-: "${DIGESTS:?DIGESTS is not set}"
+: "${DIGESTS:?DIGESTS is not set}" "${RECEIPT:?RECEIPT is not set}"
 registry="${IMAGE_REGISTRY:-ghcr.io/soeenplop}"
 
 # Every placeholder gets a sha256 digest, or nothing is sent.
@@ -70,8 +70,20 @@ for image in api web landing tiles; do
   sed -i.bak "s|$placeholder|$registry/enduva-$image@$digest|g" "$rendered"
 done
 rm -f "$rendered.bak"
-if grep -q "'@IMAGE_" "$rendered"; then
-  echo "::error::Unrendered image placeholder in deploy/compose.production.yaml." >&2
+
+# db-migrate's gate: the baseline and migration set the receipt was verified with, as one line of JSON.
+gate="$(jq -ce '{baseline: .baseline, migrations: .migrations} | select((.baseline | type) == "array"
+  and (.migrations | type) == "object" and (.migrations | length) > 0)' "$RECEIPT")" || {
+  echo "::error::$RECEIPT has no baseline and migration set. Refusing to deploy." >&2
+  exit 1
+}
+compose="$(cat "$rendered")"
+# Bash 5.2 would expand `&` in a replacement; the JSON has none, but nothing in it may change.
+shopt -u patsub_replacement 2>/dev/null || true
+printf '%s\n' "${compose//@MIGRATION_GATE@/$gate}" >"$rendered"
+
+if grep -q "'@IMAGE_\|@MIGRATION_GATE@" "$rendered"; then
+  echo "::error::Unrendered placeholder in deploy/compose.production.yaml." >&2
   exit 1
 fi
 if [ "$mode" = "--render-only" ]; then

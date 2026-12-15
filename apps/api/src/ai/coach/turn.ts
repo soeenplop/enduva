@@ -70,7 +70,6 @@ export interface CoachDeps {
   readonly db: Database;
   readonly models: ModelRegistry;
   readonly quota: number;
-  readonly catalog: Database | undefined;
   /** For the zones and drift of an activity; without it they are left out. */
   readonly storage: Storage | undefined;
 }
@@ -175,7 +174,6 @@ async function converse(
     // The turn's calls are only recorded at its end.
     quota: deps.quota - turn.steps,
     locale: turn.locale,
-    catalog: deps.catalog,
     storage: deps.storage,
     nutrition: turn.nutrition,
   };

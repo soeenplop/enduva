@@ -19,7 +19,7 @@ import { type AuthVerdict, rememberAuth } from '../src/auth/session-check.js';
 const USER = '0000000a-0000-4000-8000-00000000000a';
 const okVerdict: AuthVerdict = {
   kind: 'ok',
-  user: { id: USER, email: null, appMetadata: {}, appleSubject: null, banned: false },
+  user: { id: USER, email: null, appMetadata: {}, appleSubject: null, banned: false, createdAt: null },
 };
 
 /** Verified claims with the Auth verdict the guard would have remembered for them. */

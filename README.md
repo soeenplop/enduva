@@ -22,6 +22,8 @@ pnpm audit:ts         # TypeScript 7 only: lockfile + bundled-TypeScript audits,
 
 `build`, `typecheck`, `lint` and `test` run through [Turborepo](https://turborepo.com) and are cached; `pnpm turbo build typecheck lint test format:check` runs them together. Packages live in `packages/*` (apps follow in `apps/*`). Shared tsconfig, SWC, oxlint and Vitest presets are in [`packages/config`](packages/config), the formatter config is [`.oxfmtrc.json`](.oxfmtrc.json), and the audits are in [`tools/`](tools). Only TypeScript 7 is allowed ([T1](docs/plan/00-decisions.md), [ADR-0001](docs/adr/0001-typescript-7-toolchain.md)).
 
+Local data needs Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started): `pnpm --filter @enduva/db db:start` starts the application database (plain Postgres, [`db/compose.yaml`](db/compose.yaml)) with its roles, migrations and synthetic seed, and the local Supabase stack for Auth and Storage ([ADR-0010](docs/adr/0010-self-hosted-postgres.md), [`packages/db`](packages/db/README.md)).
+
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md). External contributions require signing the [Contributor License Agreement](CLA.md). The CLA is still a draft, and its automated check arrives with roadmap task 0.5, so external pull requests can't be merged yet.

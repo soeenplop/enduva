@@ -4,7 +4,6 @@ import * as z from 'zod';
 
 export const API_LOGIN = 'enduva_api_login';
 export const WORKER_LOGIN = 'enduva_worker_login';
-export const FOOD_CATALOG_ROLE = 'food_catalog_app';
 
 /**
  * Query parameters a `DATABASE_URL` may carry: TLS settings only. node-postgres (pg-connection-string) lets query
@@ -13,7 +12,7 @@ export const FOOD_CATALOG_ROLE = 'food_catalog_app';
  */
 const allowedDatabaseParams = new Set(['sslmode', 'sslrootcert', 'uselibpqcompat']);
 
-/** The login node-postgres will use: the URL's user name, with no override. `<role>.<tenant>` is Supabase's pooler. */
+/** The login node-postgres will use: the URL's user name, with no override. */
 function connectsAs(login: string, value: string): boolean {
   const url = URL.parse(value);
   if (url === null) return false;
@@ -24,7 +23,7 @@ function connectsAs(login: string, value: string): boolean {
   } catch {
     return false;
   }
-  return user === login || user.startsWith(`${login}.`);
+  return user === login;
 }
 
 /** Postgres URL of a login role (ADR-0002). */
@@ -32,7 +31,7 @@ const databaseUrl = (login: string) =>
   z
     .url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' })
     .refine((value) => connectsAs(login, value), {
-      error: `must connect as ${login} (ADR-0002), never as postgres or service_role, with no query parameters but sslmode, sslrootcert and uselibpqcompat`,
+      error: `must connect as ${login} (ADR-0002), never as postgres, with no query parameters but sslmode, sslrootcert and uselibpqcompat`,
     });
 
 /**
@@ -122,57 +121,6 @@ const supabaseSecretKey = z.string().min(1).optional();
 const supabaseTogether = (env: { SUPABASE_URL?: string | undefined; SUPABASE_SECRET_KEY?: string | undefined }) =>
   (env.SUPABASE_URL === undefined) === (env.SUPABASE_SECRET_KEY === undefined);
 const supabaseTogetherError = { error: 'must be set together with SUPABASE_URL', path: ['SUPABASE_SECRET_KEY'] };
-
-const foodCatalogUrl = z
-  .url({ protocol: /^postgres(ql)?$/ })
-  .refine((value) => {
-    const url = URL.parse(value);
-    return (
-      url !== null &&
-      url.username === FOOD_CATALOG_ROLE &&
-      url.password !== '' &&
-      url.pathname.length > 1 &&
-      [...url.searchParams.keys()].every((key) => allowedDatabaseParams.has(key))
-    );
-  }, `must connect as ${FOOD_CATALOG_ROLE} with a password and a database name, with TLS query parameters only`)
-  .optional();
-
-/**
- * Whether the privacy event log is in use (ADR-0007 → Modes). `false`: no connection to it is made, deletions and
- * consent changes proceed without being logged, nothing is bound or reconciled, and the replay refuses to run.
- */
-const privacyLogEnabled = z
-  .enum(['true', 'false'], { error: 'must be true or false' })
-  .default('true')
-  .transform((value) => value === 'true');
-
-/** Parses a `PRIVACY_LOG_ENABLED` value with the same rule as the env schemas (the replay checks it on its own). */
-export function parsePrivacyLogEnabled(value: string | undefined): boolean {
-  const result = privacyLogEnabled.safeParse(value);
-  if (!result.success) throw new InvalidEnvError('Invalid environment:\n  PRIVACY_LOG_ENABLED: must be true or false');
-  return result.data;
-}
-
-/**
- * Enabled mode fails closed (ADR-0007 → Modes), whatever the deployment around it does: a log URL without a password
- * can never work, and in production an enabled log must be configured.
- */
-const privacyLogUsable = (env: {
-  NODE_ENV: string;
-  PRIVACY_LOG_ENABLED: boolean;
-  PRIVACY_LOG_DATABASE_URL?: string | undefined;
-}) =>
-  !env.PRIVACY_LOG_ENABLED ||
-  (env.PRIVACY_LOG_DATABASE_URL === undefined
-    ? env.NODE_ENV !== 'production'
-    : (URL.parse(env.PRIVACY_LOG_DATABASE_URL)?.password ?? '') !== '');
-const privacyLogUsableError = {
-  error: 'must be set, with a password, while PRIVACY_LOG_ENABLED is true (required in production; ADR-0007 → Modes)',
-  path: ['PRIVACY_LOG_DATABASE_URL'],
-};
-
-/** The privacy event log's own Postgres (ADR-0007), outside the Supabase project. */
-const privacyLogUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
 
 /** A 10-character Apple Team or Key ID. */
 const appleId = z
@@ -283,6 +231,12 @@ const appleTogether = (env: Partial<Record<(typeof APPLE_GROUP)[number], unknown
   APPLE_GROUP.every((name) => env[name] === undefined) || APPLE_GROUP.every((name) => env[name] !== undefined);
 const appleTogetherError = { error: `must be set together: ${APPLE_GROUP.join(', ')}`, path: ['APPLE_SIGNIN_P8'] };
 
+/** An ISO time with offset, or empty: the cutover guard (ADR-0010 → Cutover). */
+const cutoverGuard = z
+  .union([z.literal(''), z.iso.datetime({ offset: true })])
+  .transform((value) => (value === '' ? undefined : Date.parse(value)))
+  .optional();
+
 /** Environment of the API process. Every value is validated at boot; the process refuses to start otherwise. */
 export const envSchema = z
   .object({
@@ -290,7 +244,7 @@ export const envSchema = z
     HOST: z.string().min(1).default('0.0.0.0'),
     PORT: port.default(3000),
     LOG_LEVEL: logLevel,
-    /** Supabase transaction-pooler URL with the `enduva_api_login` role (ADR-0002). */
+    /** URL of the application database with the `enduva_api_login` role (ADR-0002, ADR-0010). */
     DATABASE_URL: databaseUrl(API_LOGIN),
     /** Pool size per process (06-deployment → Connection budget). */
     DATABASE_POOL_MAX: positiveInt.max(100).default(10),
@@ -326,15 +280,12 @@ export const envSchema = z
      * authenticated request answers `503 auth_unavailable`. Never logged.
      */
     AUTH_SECRET_KEY: supabaseSecretKey,
-    ...appleFields,
-    /** Shared catalog Postgres, as its runtime role. When unset, use DATABASE_URL. */
-    FOOD_CATALOG_DATABASE_URL: foodCatalogUrl,
     /**
-     * The privacy event log's Postgres (ADR-0007), outside the Supabase project. Without it account deletions and
-     * consent changes answer `503 privacy_log_unavailable`. Carries a password: never logged.
+     * Cutover guard (ADR-0010 → Cutover): an ISO timestamp. Users Auth created at or before it are refused with
+     * `401 unauthorized`, so no session from before the switch writes into the new database. Unset or empty: no guard.
      */
-    PRIVACY_LOG_ENABLED: privacyLogEnabled,
-    PRIVACY_LOG_DATABASE_URL: privacyLogUrl.optional(),
+    AUTH_USERS_CREATED_AFTER: cutoverGuard,
+    ...appleFields,
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
     APPLE_WEB_CLIENT_ID: z.string().min(1).default('de.enduva.web'),
@@ -355,7 +306,6 @@ export const envSchema = z
     path: ['SUPABASE_SECRET_KEY'],
   })
   .refine(appleTogether, appleTogetherError)
-  .refine(privacyLogUsable, privacyLogUsableError)
   .refine(contactTogether, contactTogetherError)
   .refine(aiTogether, aiTogetherError);
 
@@ -366,7 +316,7 @@ export const workerEnvSchema = z
   .object({
     NODE_ENV: nodeEnv,
     LOG_LEVEL: logLevel,
-    /** Supabase session-pooler URL with the `enduva_worker_login` role (ADR-0002, 06-deployment → Connections). */
+    /** URL of the application database with the `enduva_worker_login` role (ADR-0002, ADR-0010). */
     DATABASE_URL: databaseUrl(WORKER_LOGIN),
     /** Pool size per process, pg-boss maintenance included (06-deployment → Connection budget). */
     DATABASE_POOL_MAX: positiveInt.max(100).default(5),
@@ -378,24 +328,17 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
-    /** Shared catalog Postgres, as its runtime role. When unset, use DATABASE_URL. */
-    FOOD_CATALOG_DATABASE_URL: foodCatalogUrl,
     /**
-     * The privacy event log (ADR-0007), as its runtime role: the worker records deletions that are in the log but not
-     * in the database. Unset: it doesn't. Carries a password: never logged.
+     * Cutover guard (ADR-0010 → Cutover), the API's value: while set, the worker pauses the Storage sweeps, so the old
+     * stack's objects survive until the point of no return (src/storage/sweeps.ts). Unset or empty: they run.
      */
-    PRIVACY_LOG_ENABLED: privacyLogEnabled,
-    PRIVACY_LOG_DATABASE_URL: z
-      .string()
-      .regex(/^postgres(ql)?:\/\/[^\s]+$/, 'must be a postgresql:// URL')
-      .optional(),
+    AUTH_USERS_CREATED_AFTER: cutoverGuard,
     ...appleFields,
     ...aiFields,
     ...hevyFields,
   })
   .refine(supabaseTogether, supabaseTogetherError)
   .refine(appleTogether, appleTogetherError)
-  .refine(privacyLogUsable, privacyLogUsableError)
   .refine(aiTogether, aiTogetherError);
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;
@@ -410,13 +353,6 @@ export const replayEnvSchema = z
     LOG_LEVEL: logLevel,
     API_DATABASE_URL: databaseUrl(API_LOGIN),
     WORKER_DATABASE_URL: databaseUrl(WORKER_LOGIN),
-    /** Never logged. */
-    PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
-    /**
-     * For a restored database that isn't bound to a log yet only (ADR-0007): the identity of the log to replay, which
-     * the operator read from that log and verified. Replay binds the database to it, and only if the log matches.
-     */
-    PRIVACY_LOG_EXPECTED_INSTANCE: z.uuid().optional(),
     SUPABASE_URL: supabaseUrl.unwrap(),
     /** Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey.unwrap(),

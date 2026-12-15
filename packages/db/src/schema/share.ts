@@ -17,7 +17,7 @@ import { activities } from './activity.js';
 import { app } from './app.js';
 
 // Public share links and user-defined privacy zones (task 1.10a). Row-level security, grants, triggers and the
-// narrow SECURITY DEFINER lookup function for public shares are hand-written SQL in supabase/migrations.
+// narrow SECURITY DEFINER lookup function for public shares are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 

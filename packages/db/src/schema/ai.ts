@@ -18,7 +18,7 @@ import { app } from './app.js';
 import { workouts } from './strength.js';
 
 // AI (tasks 1.8, 1.9, 3.8a, #520). Row-level security, grants and the worker's scan policy are hand-written SQL in
-// supabase/migrations.
+// db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

@@ -4,19 +4,19 @@ import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Database } from '../../src/index.js';
-import { ACTORS, attempt, isBlocked, openDatabase, rolledBack, ROUTES, USER_A, USER_B } from './support.js';
+import { ACTORS, attempt, isBlocked, openDatabase, rolledBack, USER_A, USER_B } from './support.js';
 
-/** The seeded custom exercise of each user (supabase/seed.sql). */
+/** The seeded custom exercise of each user (db/seed.sql). */
 const CUSTOM: Readonly<Record<string, string>> = {
   [USER_A]: '0000000a-0000-4000-8000-0000000000a7',
   [USER_B]: '0000000b-0000-4000-8000-0000000000b7',
 };
 
-describe.each(ROUTES)('exercise library via %s', (route) => {
+describe('exercise library', () => {
   describe.each(ACTORS)('as $role', (actor) => {
     let db: Database;
     beforeAll(() => {
-      db = openDatabase(actor.url(route));
+      db = openDatabase(actor.url());
     });
     afterAll(async () => {
       await db.$client.end();

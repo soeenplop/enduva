@@ -5,7 +5,7 @@ import { profiles } from './account.js';
 import { app } from './app.js';
 
 // Exercise library (task 2.1): global exercises seeded from an open dataset (owner_user_id null) and users' private
-// custom exercises. Row-level security, grants and the seed are hand-written SQL in supabase/migrations.
+// custom exercises. Row-level security, grants and the seed are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

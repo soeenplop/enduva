@@ -12,6 +12,8 @@ export interface AuthUser {
   readonly appleSubject: string | null;
   /** A ban that is still in force. */
   readonly banned: boolean;
+  /** When Auth created the user (epoch ms), or null if Auth didn't say. */
+  readonly createdAt: number | null;
 }
 
 /** `GET /auth/v1/user` with a user's own token. */
@@ -89,7 +91,12 @@ export function parseAuthUser(body: unknown, now = Date.now()): AuthUser | undef
     appMetadata: typeof metadata === 'object' && metadata !== null ? (metadata as Record<string, unknown>) : {},
     appleSubject,
     banned: Number.isFinite(bannedUntil) && bannedUntil > now,
+    createdAt: typeof user['created_at'] === 'string' ? nullIfNaN(Date.parse(user['created_at'])) : null,
   };
+}
+
+function nullIfNaN(value: number): number | null {
+  return Number.isNaN(value) ? null : value;
 }
 
 /** An identity's provider ID: `identity_data.sub`, as `auth.identities.provider_id` held it, else its `id`. */

@@ -10,15 +10,20 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage/storage.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: activity import e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const fit = readFileSync(new URL('fixtures/activity-import/coros-pace-trail-run.fit', import.meta.url));
 
 describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)', () => {
@@ -33,12 +38,11 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
     supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
         // Consent changes are recorded in the privacy event log first (ADR-0007).
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
@@ -51,7 +55,7 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
       await admin?.execute(sql`delete from pgboss.job where data ->> 'userId' = ${userId}`).catch(() => undefined);
       await deleteUserObjects(storage, userId).catch(() => undefined);
     }
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 

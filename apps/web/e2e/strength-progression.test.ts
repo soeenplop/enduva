@@ -7,11 +7,21 @@ import { describe, expect, it } from 'vitest';
 import { stack, strengthApp } from './strength-app';
 
 const app = strengthApp();
-const BENCH_PRESS = '227b0340-fc52-4817-8537-977b4a401c56';
+
+/** Barbell bench press (medium grip) of the exercise library, whose IDs each database assigns itself. */
+async function benchPress(user: Parameters<typeof app.call>[0]): Promise<string> {
+  const { items } = (await app.call(
+    user,
+    'GET',
+    `/exercises?q=${encodeURIComponent('Bench Press - Medium Grip')}&locale=en`,
+  )) as { items: { id: string; name: string }[] };
+  return items.find((exercise) => exercise.name === 'Barbell Bench Press - Medium Grip')!.id;
+}
 
 describe.skipIf(stack === undefined)(`progression (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
   it('keeps suggestions with their saved occurrences after a draft reorder', async () => {
     const user = await app.newUser();
+    const BENCH_PRESS = await benchPress(user);
     await app.call(user, 'PUT', '/me/consents/health_data', {
       granted: true,
       consentVersion: consentVersions.health_data,

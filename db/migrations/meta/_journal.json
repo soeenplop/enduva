@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797210749428,
+      "tag": "20261214020000_baseline_app_tables",
+      "breakpoints": true
+    }
+  ]
+}
