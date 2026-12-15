@@ -637,7 +637,7 @@
       }
     },
     "activity.chart.pace %@" : {
-      "comment" : "Activity detail chart title: pace over time, with its unit (/km, or /100 m for swims).",
+      "comment" : "Activity detail chart title: pace over time, with its unit (min/km, or min/100 m for swims).",
       "localizations" : {
         "de" : {
           "stringUnit" : {

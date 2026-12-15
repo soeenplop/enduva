@@ -62,11 +62,11 @@ private func item(_ sport: ActivitySport, start: TimeInterval, distanceM: Double
         var run = item(.run, start: 0).payload
         run.durationS = 3948
         run.distanceM = 14_200
-        #expect(ActivityFormat.pace(run, locale: en) == "4:38 /km")
+        #expect(ActivityFormat.pace(run, locale: en) == "4:38 min/km")
         var swim = item(.swim_pool, start: 0).payload
         swim.durationS = 2530
         swim.distanceM = 2200
-        #expect(ActivityFormat.pace(swim, locale: en) == "1:55 /100 m")
+        #expect(ActivityFormat.pace(swim, locale: en) == "1:55 min/100 m")
         var ride = item(.ride, start: 0).payload
         ride.avgSpeedMps = 30.4 / 3.6
         #expect(ActivityFormat.pace(ride, locale: de) == "30,4 km/h")
