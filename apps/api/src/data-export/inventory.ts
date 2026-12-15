@@ -103,6 +103,8 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   account_deletions: 'Deletion log: an account that can still export has no row in it.',
   health_data_purges:
     'Purge marker (issue #212): when health data was last purged after a withdrawn consent, no data about the user.',
+  activity_best_efforts:
+    'Lookup index of the stream best efforts (#525): the same values are exported in activity_streams.best_efforts.',
   training_load_recompute: 'A pending job marker: the day a recompute starts from, no data about the user.',
   workout_load_backfill: 'A one-off job marker: the user id alone, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',

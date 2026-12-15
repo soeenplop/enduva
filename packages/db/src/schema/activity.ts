@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -150,6 +151,33 @@ export const activityStreams = app.table(
       'activity_streams_best_efforts_check',
       sql`${t.bestEfforts} is null or jsonb_typeof(${t.bestEfforts}) = 'array'`,
     ),
+  ],
+);
+
+/**
+ * One row per best effort in `activity_streams.best_efforts` (#525), so the AI context finds a sport's record over a
+ * distance with one index lookup instead of unpacking every stream of the user's history. Kept in sync by triggers
+ * (hand-written SQL): a stream write replaces its activity's rows, and a sport change on the activity is copied.
+ */
+export const activityBestEfforts = app.table(
+  'activity_best_efforts',
+  {
+    activityId: uuid('activity_id')
+      .notNull()
+      .references(() => activityStreams.activityId, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    /** The activity's sport (checked there), copied so the lookup index can start with it. */
+    sport: text('sport', { enum: activitySports }).notNull(),
+    distanceM: doublePrecision('distance_m').notNull(),
+    elapsedS: doublePrecision('elapsed_s').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.activityId, t.distanceM] }),
+    index('activity_best_efforts_lookup_idx').on(t.userId, t.sport, t.distanceM, t.elapsedS),
+    check('activity_best_efforts_distance_check', sql`${t.distanceM} > 0`),
+    check('activity_best_efforts_elapsed_check', sql`${t.elapsedS} > 0`),
   ],
 );
 
