@@ -364,7 +364,7 @@ for what must survive a restore, because a restore of our database doesn't touch
   **Owner decision (2026-12-13, #608):** no privacy-state mirror in Auth. A restore relies on the runbook and the
   backups below, which keep the window small but not empty.
 
-**Restore procedure** (`docs/runbooks/privacy-restore.md`, delivered in PR 4; G1.4 drills it):
+**Restore procedure** ([`docs/runbooks/database.md`](../runbooks/database.md#restore), delivered in PR 4; G1.4 drills it):
 
 1. Maintenance mode: API and worker stopped (the compose profile is switched off), nothing else writes.
 2. Restore the database dump into a fresh volume; run `db-migrate` (it only bootstraps roles and checks the history).
@@ -548,6 +548,35 @@ variant where this ADR describes a more elaborate one (owner: a running product 
 - **Local development:** `db:new <name>` creates an empty migration for hand-written SQL (instead of `db:custom`);
   the local Supabase stack also excludes PostgREST and Supavisor (`db:start`), since nothing uses the Data API or the
   pooler any more.
+
+### Amendments from delivery step 4 (2026-12-15)
+
+Step 4 ([#608](https://github.com/soeenplop/enduva/issues/608)) builds the stack and the deploy as above, with these
+changes:
+
+- **Loopback port:** `postgres` publishes its port on the host's loopback interface only
+  (`127.0.0.1:${POSTGRES_HOST_PORT:-5433}`), never on the network and never with a domain. The catalog sync's host
+  cron job and an operator's restore connect through it; everything in the stack still uses the internal network.
+- **Split receipt check:** the deploy job checks the receipt's kind, SHA, image digests and migration set, and that
+  its baseline is a prefix of that set with matching checksums. It no longer compares the applied history: it can't
+  reach the database. `db-migrate` does, under its lock (above). The baseline therefore carries each file's SHA-256,
+  and the receipt records it.
+- **Smoke test:** the deploy's smoke test checks the public hosts only. The worker's `smoke` job (enqueued and
+  consumed after the start) is checked by the verifier, against the candidate's own database.
+- **Backups:** `db-backup` keeps 14 days of unencrypted dumps on the host volume `db-backups`; `age` and the
+  off-host copy stay with G1.4 (#32), as decided above. `BACKUP_ONCE=1` runs it once (the verifier reads such a
+  dump back).
+- **Cutover guard:** the owner sets `AUTH_USERS_CREATED_AFTER` in Dokploy while preparing (step 1), not the deploy:
+  the stored compose stays the same for a redeploy and a rollback. Old containers whose service left the compose
+  file (`food-catalog`, `privacy-log`) may keep running as orphans until the cleanup; nothing connects to them.
+- **Bucket check:** `tools/supabase-auth-bootstrap.mjs` creates (`--apply`) and verifies (`--verify`) the Storage
+  buckets through the Storage API, so the deploy job needs a `SUPABASE_SECRET_KEY` secret instead of
+  `SUPABASE_DB_URL`.
+- **Restore without psql in the API image:** the issued-at cutoff is written as `postgres` through `psql` in the
+  database container (`app.auth_cutoff` forces row-level security and has no write policy, so the migrator can't).
+- **Runbooks:** [`database.md`](../runbooks/database.md) (access, backups, restore including the privacy replay, the
+  catalog sync) and [`cutover.md`](../runbooks/cutover.md) (the one-time switch) instead of separate restore and
+  privacy-restore runbooks.
 
 ## Consequences
 

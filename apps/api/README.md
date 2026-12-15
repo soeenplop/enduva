@@ -38,6 +38,7 @@ process with exit code 1 and a list of the offending variable names (never their
 | `TRUST_PROXY` | empty | Comma-separated IPs/CIDRs of the ingress peers whose `X-Forwarded-For` is honoured: Traefik's own address(es), or a subnet that only trusted proxies can join. **Not** the subnet of Dokploy's `dokploy-network`, `uniquelocal` or `linklocal` (see Client IPs). Empty trusts none. No hop counts |
 | `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `100` / `60` | Requests per client IP **and endpoint** per window (see Throttling) |
 | `AUTH_ISSUER` | required | Supabase Auth issuer, compared exactly with a token's `iss`: `https://<project-ref>.supabase.co/auth/v1`, locally `http://127.0.0.1:54321/auth/v1`. https only, except on a loopback host; no trailing slash. The JWKS comes from `<issuer>/.well-known/jwks.json` |
+| `AUTH_USERS_CREATED_AFTER` | unset | Cutover guard (ADR-0010 → Cutover, [cutover runbook](../../docs/runbooks/cutover.md)): an ISO time with offset. While set, the session check refuses every Auth user created at or before it with `401 unauthorized`, so no account from before the switch writes into the new database. Empty or unset: off |
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
 | `AUTH_SECRET_KEY` | `SUPABASE_SECRET_KEY` | Secret key the API calls Supabase Auth with at `AUTH_ISSUER` (session check, revocation mirror, deletion mark, share owners; ADR-0010). One of the two is required in production; without either, every authenticated request answers `503 auth_unavailable`. Never logged |
@@ -145,7 +146,10 @@ keeps that role for its session. Locally `postgresql://enduva_worker_login:enduv
   database for `current_user` and answers `503` `database_unavailable` within 2 s unless it answers as
   `enduva_api_login`. The probe behind it always ends and gives its connection back: the checkout is bounded by
   `DATABASE_CONNECT_TIMEOUT_MS`, the query by a 2 s `query_timeout` after which its client is destroyed, and
-  concurrent readiness requests share one probe.
+  concurrent readiness requests share one probe. `GET /v1/health/migrations` (public, `no-store`, not in the
+  OpenAPI document) lists the applied migrations from the ledger, `{"applied":[{"version","name","sha256"}]}`, read
+  as `enduva_api` in a read-only transaction; the deploy pipeline takes its baseline from it (ADR-0010 → Migrations
+  and tooling). The files are public in this repository, so it reveals nothing new.
 - **Errors:** every error is RFC 9457 problem details (`application/problem+json`) with `type: about:blank`, the
   status phrase as `title`, `status` and a stable `code` from [`src/problem/problem.ts`](src/problem/problem.ts).
   Throw `ProblemException(code)` for expected errors. Messages of Nest and Express exceptions are not passed on.

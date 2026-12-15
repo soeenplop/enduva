@@ -61,7 +61,7 @@ Key points:
 | API framework | NestJS 11+ (runtime packages only, no Nest CLI) | Built with `@swc/cli` + `@swc/core` directly (`legacyDecorator`, `decoratorMetadata`). Dev: `swc --watch` + `node --watch` |
 | Validation & contracts | Zod 4 schemas in `packages/contracts` | Shared by API + web. OpenAPI generated from them |
 | ORM / migrations | Drizzle ORM + drizzle-kit | drizzle-kit generates SQL into `db/migrations/`, applied by our own runner ([ADR-0010](../adr/0010-self-hosted-postgres.md)). RLS policies in SQL |
-| Jobs | pg-boss behind a `JobQueue` interface | Runs on Supabase Postgres (session pooler). Supabase Queues/pgmq rejected (see T16) |
+| Jobs | pg-boss behind a `JobQueue` interface | Runs on the one self-hosted Postgres (schema `pgboss`, ADR-0010). Supabase Queues/pgmq rejected (see T16) |
 | AI | Vercel AI SDK (`ai`) with OpenAI provider | Structured output via Zod, tool calling for the coach. Model IDs via env |
 | Web | React 19 + TanStack Start 1.x (TanStack Router, Vite, SSR, Node server output; exact output preset pinned in 0.12a) | TanStack Query (generated API client; **a new `QueryClient` per SSR request/router instance**, never a module-level singleton, so no user's data can leak through a shared server cache), TanStack Form, TanStack Table, Paraglide JS (i18n), Tailwind CSS 4, Radix-based components (shadcn/ui pattern), MapLibre GL (`react-map-gl`), Recharts/ECharts |
 | Landing | TanStack Start with static prerendering of all routes | Same design tokens and UI package as the web app |
@@ -149,11 +149,11 @@ Swift code that runs on both iPhone and Watch (models, sync engine, HealthKit ma
 RLS is only a safety net if the API actually runs **under** it, so:
 
 - **Least-privilege roles:** `enduva_api` (request path) and `enduva_worker` (jobs) are custom roles **without** `BYPASSRLS` and not table owners. Migrations run as a separate owner role. `service_role` is never used by the running API.
-- **Transaction-local identity:** every request runs its queries in one transaction that first executes `set_config('request.jwt.claims', <verified claims>, true)` / `set local role`. Nothing is session-scoped, so this works with Supabase's **transaction pooler**. If the driver uses named prepared statements, they are disabled for the pooler.
+- **Transaction-local identity:** every request runs its queries in one transaction that first executes `set_config('request.jwt.claims', <verified claims>, true)` / `set local role`. Nothing is session-scoped, so this also works behind a **transaction pooler**, should one be added (ADR-0010: the stack connects directly).
 - **No Data API exposure:** API-only tables are not granted to `anon`/`authenticated`, and the API schema isn't exposed through PostgREST, because clients never query Supabase directly.
 - **Worker jobs** carry a `user_id`, and the worker sets the same transaction-local identity per job. Cross-user jobs (imports of global catalogs) use a dedicated catalog-writer role limited to catalog tables.
 - **Private file downloads** (exports, original activity files, meal photos, avatars, share-link media) are **never handed out as Supabase signed URLs**. Clients fetch them through API endpoints (`/v1/files/:id`, share endpoints) that run the full authorisation check on **each** request and stream the object from Storage server-side with `Cache-Control: no-store`. **All buckets are private**, with no Storage policies for `anon`/`authenticated`, so clients can't read objects directly. Only the API's server role can. A revoked device or a revoked share link is therefore blocked for **every request started after the revocation**. Streams already in flight at that moment are not cut off. They are short (bounded file sizes, no resumable downloads), which is accepted. Tests: direct Storage reads with a user JWT are denied for every bucket. Uploads still use short-lived signed **upload** URLs, and the processing job re-checks authorisation and consent before using the file. Test: a download link obtained before revocation returns 401/404 afterwards.
-- **Tests:** an integration suite runs as user A against user B's data (parent and child tables, private custom foods/exercises, storage paths) **through the real pooler connection string**, and every query must return nothing or 404.
+- **Tests:** an integration suite runs as user A against user B's data (parent and child tables, private custom foods/exercises, storage paths) **through the API's real login role**, and every query must return nothing or 404.
 
 ## Apple Health & sync
 
@@ -267,10 +267,9 @@ The food catalog is a **collective database of separately maintained datasets**.
 | **Open Food Facts** | `off_products`, `off_nutrients` | **ODbL 1.0** (database) / DbCL (contents): attribution "© Open Food Facts contributors, ODbL" in every view showing OFF data and on the data-sources page. The OFF tables stay an **independent dataset**: no mixing with BLS or user data. If we publicly use an adapted OFF dataset (normalisation, corrections), we **offer it under ODbL** (downloadable dump of the OFF-derived tables + transformation scripts, linked from the data-sources page) | (a) On-demand barcode lookup via OFF API → cached in `off_products`. (b) DACH import from the OFF dump (300,000 products by default, or all eligible products with `--limit all`), refreshed weekly. Respect API rate limits and a proper User-Agent |
 | **Custom foods** | `custom_foods` | Private per user (RLS), never merged into the OFF/BLS datasets, never exported in the ODbL offer | User-created, or "save AI estimate as food" |
 
-- **Catalog storage (#553):** local Compose and Dokploy run a dedicated Postgres for BLS and OFF. The API and worker
-  use its runtime login through `FOOD_CATALOG_DATABASE_URL`, with the main database as the fallback when the setting
-  is absent. Custom foods remain in the user database. AI recognition reads both databases and ranks the results
-  together in the worker.
+- **Catalog storage (ADR-0010, replacing #553's dedicated database):** BLS and OFF are the schema `catalog` of the one
+  database, owned by `catalog_owner`. The API and the worker read it in their normal transactions; the imports and
+  the daily sync run as `food_catalog_app`, whose privileges end at that schema. Custom foods remain in `app`.
 - **Composable search:** a search function queries each dataset separately (Postgres `tsvector` de/en + `pg_trgm`) and merges the results ranked by match quality, source quality, completeness and per-user popularity (recents/favourites). Compound tokens of five or more characters also match names with spaces or hyphens through compact search keys. `pgvector` embeddings can be added later.
 - **References:** diary entries and recipe ingredients reference `(source, source_id)` and store a **nutrient snapshot**, so history is stable and datasets can be refreshed independently.
 - **Data-sources page** (landing + in-app "About"): lists every dataset, its licence, its attribution and the ODbL offer link. Required before G1.
