@@ -3900,6 +3900,23 @@
         }
       }
     },
+    "home.consentRequired" : {
+      "comment" : "Today: a card hidden because the health-data consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nur mit deiner Einwilligung zur Verarbeitung von Gesundheitsdaten angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown only with your consent to the processing of health data."
+          }
+        }
+      }
+    },
     "home.dateLine %@ %lld" : {
       "comment" : "Today header: the weekday and date, then the ISO week number.",
       "localizations" : {
@@ -3934,87 +3951,291 @@
         }
       }
     },
-    "home.endurance.text" : {
-      "comment" : "Today: what the endurance card will offer.",
+    "home.failed" : {
+      "comment" : "Today: a card's data couldn't be loaded.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trainingspläne und der Start einer Einheit auf der Apple Watch kommen noch."
+            "value" : "Das konnte nicht geladen werden. Zum erneuten Versuch nach unten ziehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Training plans and starting a session on Apple Watch are coming."
+            "value" : "This couldn't be loaded. Pull down to try again."
           }
         }
       }
     },
-    "home.endurance.title" : {
-      "comment" : "Today: the endurance card while nothing is planned.",
+    "home.form.balanced" : {
+      "comment" : "Today: the form (TSB) is between -10 and +5.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Einheit geplant"
+            "value" : "Ausgeglichen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No session planned"
+            "value" : "Balanced"
           }
         }
       }
     },
     "home.form.empty" : {
-      "comment" : "Today: the daily form card before workouts are imported.",
+      "comment" : "Today: the form card before there is any training load.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Tagesform erscheint hier, sobald Enduva deine Trainings aus Apple Health importiert."
+            "value" : "Noch keine Trainingsdaten. Importiere Trainings aus Apple Health, um Fitness und Form zu sehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your daily form will show here once Enduva imports your workouts from Apple Health."
+            "value" : "No training data yet. Import workouts from Apple Health to see your fitness and form."
+          }
+        }
+      }
+    },
+    "home.form.fatigued" : {
+      "comment" : "Today: the form (TSB) is below -10.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ermüdet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fatigued"
+          }
+        }
+      }
+    },
+    "home.form.fitness %@" : {
+      "comment" : "Today: fitness (CTL) today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %@"
+          }
+        }
+      }
+    },
+    "home.form.fitnessChange %@ %@" : {
+      "comment" : "Today: fitness (CTL) today, then its change since the week started.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · %2$@ diese Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · %2$@ this week"
+          }
+        }
+      }
+    },
+    "home.form.fresh" : {
+      "comment" : "Today: the form (TSB) is above +5.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frisch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fresh"
           }
         }
       }
     },
     "home.form.title" : {
-      "comment" : "Today card eyebrow: the daily form (readiness).",
+      "comment" : "Today: the form and weekly goal card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform"
+            "value" : "Form & Wochenziel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daily form"
+            "value" : "Form & weekly goal"
           }
         }
       }
     },
-    "home.nutrition.text" : {
-      "comment" : "Today: what the nutrition card will offer.",
+    "home.form.tsb %@" : {
+      "comment" : "Today: VoiceOver label of the form number.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Ernährungstagebuch mit Kalorien und Makros kommt noch."
+            "value" : "Form (TSB) %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The food journal with calories and macros is coming."
+            "value" : "Form (TSB) %@"
+          }
+        }
+      }
+    },
+    "home.goal.plan %lld %lld" : {
+      "comment" : "Today: the week's planned sessions done, of all planned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld geplanten Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld planned sessions"
+          }
+        }
+      }
+    },
+    "home.momentum" : {
+      "comment" : "Today: the week's training days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen-Momentum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly momentum"
+          }
+        }
+      }
+    },
+    "home.momentum.days %lld" : {
+      "comment" : "Today: the number of days this week with training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %lld von 7 Tagen trainiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trained on %lld of 7 days"
+          }
+        }
+      }
+    },
+    "home.nutrition.empty" : {
+      "comment" : "Today: no food logged today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute noch nichts erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing logged today yet."
+          }
+        }
+      }
+    },
+    "home.nutrition.kcal %@ %@" : {
+      "comment" : "Today: kcal eaten today of the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ kcal"
+          }
+        }
+      }
+    },
+    "home.nutrition.kcalOnly %@" : {
+      "comment" : "Today: kcal eaten today, without a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal"
+          }
+        }
+      }
+    },
+    "home.nutrition.macro %@ %lld" : {
+      "comment" : "Today: grams of a macro eaten today / the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$lld g"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$lld g"
+          }
+        }
+      }
+    },
+    "home.nutrition.noTarget" : {
+      "comment" : "Today: the nutrition targets can't be computed yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege ein Ernährungsziel fest, um deine Zielwerte zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a nutrition goal to see your targets."
           }
         }
       }
@@ -4036,6 +4257,108 @@
         }
       }
     },
+    "home.plan.create" : {
+      "comment" : "Today: link from a session card without a plan to the plan calendar, where one is created.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a plan"
+          }
+        }
+      }
+    },
+    "home.plan.open" : {
+      "comment" : "Today: link from a session card to the plan calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open plan"
+          }
+        }
+      }
+    },
+    "home.recent.empty" : {
+      "comment" : "Today: no activities or strength workouts yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Einheiten. Importiere Trainings aus Apple Health oder erfasse eine Krafteinheit, dann erscheinen sie hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions yet. Import workouts from Apple Health or log a strength session to see them here."
+          }
+        }
+      }
+    },
+    "home.recent.title" : {
+      "comment" : "Today: the newest activities and strength workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent sessions"
+          }
+        }
+      }
+    },
+    "home.session.none" : {
+      "comment" : "Today: the plan has no session of this kind today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute nichts geplant."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing planned today."
+          }
+        }
+      }
+    },
+    "home.session.noPlan" : {
+      "comment" : "Today: a session card without an active plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Trainingsplan."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training plan yet."
+          }
+        }
+      }
+    },
     "home.strength.eyebrow" : {
       "comment" : "Today card eyebrow: strength training.",
       "localizations" : {
@@ -4053,36 +4376,36 @@
         }
       }
     },
-    "home.strength.text" : {
-      "comment" : "Today: what the strength card will offer.",
+    "home.sync %@" : {
+      "comment" : "Today header: when this device last synced with Apple Health (a time).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Routinen und Satz-Logging kommen noch."
+            "value" : "Apple Health synchronisiert %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Routines and set logging are coming."
+            "value" : "Apple Health synced %@"
           }
         }
       }
     },
-    "home.strength.title" : {
-      "comment" : "Today: the strength card title.",
+    "home.week.adapted" : {
+      "comment" : "Today: the weekly adaptation eased this week's plan.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Krafttraining"
+            "value" : "Woche angepasst"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strength training"
+            "value" : "Week adapted"
           }
         }
       }
