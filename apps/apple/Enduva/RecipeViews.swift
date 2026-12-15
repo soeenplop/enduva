@@ -24,7 +24,9 @@ struct IngredientEditor: View {
             }
             .accessibilityIdentifier("recipe.ingredient.add")
             .sheet(isPresented: $adding) {
-                IngredientPicker(model: model) { ingredients.add($0) }
+                IngredientPicker(model: model, room: DiaryLimits.recipeIngredients - ingredients.count) {
+                    ingredients.add($0)
+                }
             }
         }
     }

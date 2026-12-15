@@ -15,8 +15,12 @@ final class RecognitionCenter {
         case failed
     }
 
-    /// Requests not confirmed or discarded yet, oldest first: waiting for a connection, refused, or sent.
-    private(set) var requests: [RecognitionRequest] = []
+    /// Every stored request not confirmed or discarded yet, oldest first: waiting for a connection, refused, or sent.
+    private(set) var queued: [RecognitionRequest] = []
+    /// The diary's requests: one for ingredients (#649) belongs to its sheet only and is never listed or logged here.
+    var requests: [RecognitionRequest] { queued.filter { !$0.forIngredients } }
+    /// The open ingredient recognition sheet's token; requests for ingredients live only while it is open.
+    @ObservationIgnored private var ingredientSession: UUID?
 
     @ObservationIgnored let nutrition: NutritionModel
     @ObservationIgnored private let queue: RecognitionQueue
@@ -41,7 +45,26 @@ final class RecognitionCenter {
 
     private var isAllowed: Bool { access() == .allowed }
 
-    func load() async { requests = await queue.all() }
+    /// Reads the queue. Without an open ingredient sheet, requests for ingredients left over (a sheet closed while a
+    /// start was under way, or the app quit) are deleted first.
+    func load() async {
+        if ingredientSession == nil { await queue.dropIngredients() }
+        queued = await queue.all()
+    }
+
+    /// An ingredient recognition sheet opens (#649): its token for `start`.
+    func beginIngredients() -> UUID {
+        let session = UUID()
+        ingredientSession = session
+        return session
+    }
+
+    /// The ingredient sheet closed, with its items added or not: its requests are deleted, also one still starting.
+    func endIngredients(_ session: UUID) async {
+        guard ingredientSession == session else { return }
+        ingredientSession = nil
+        await load()
+    }
 
     /// Once a consent is known to be withdrawn, requests not sent yet are deleted with their photos; sent ones stay
     /// to review (their photos are gone already). While the consents are unknown (loading, or offline) they wait.
@@ -55,7 +78,7 @@ final class RecognitionCenter {
     /// Deletes the queue and its photos: the session ended.
     func close() async {
         await queue.close()
-        requests = []
+        queued = []
     }
 
     /// Sends what waits for a connection; runs on appear, on reconnect, in the foreground and when a consent changes.
@@ -67,13 +90,23 @@ final class RecognitionCenter {
         await load()
     }
 
-    /// Stores the request on the device first, then tries to send it.
-    func start(text: String?, photo: Data?, meal: DiaryMeal, date: String) async -> Start {
+    /// Stores the request on the device first, then tries to send it. `ingredients` is the token of the ingredient
+    /// sheet it is for (#649): once that sheet has closed, the request is deleted instead of kept.
+    func start(text: String?, photo: Data?, meal: DiaryMeal, date: String, ingredients: UUID? = nil) async -> Start {
         guard isAllowed else { return .consentRequired }
-        guard let request = try? await queue.enqueue(text: text, photo: photo, meal: meal, date: date) else {
+        if let ingredients, ingredients != ingredientSession { return .failed }
+        guard
+            let request = try? await queue.enqueue(
+                text: text, photo: photo, meal: meal, date: date, forIngredients: ingredients != nil)
+        else {
             return .failed
         }
         let sent = await queue.send(request.id, via: remote)
+        if let ingredients, ingredients != ingredientSession {
+            await queue.remove(request.id)
+            await load()
+            return .failed
+        }
         await load()
         return sent.map(Start.started) ?? .failed
     }

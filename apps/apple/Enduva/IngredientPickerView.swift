@@ -11,6 +11,8 @@ extension EnvironmentValues {
 /// whose reviewed items are added together. A sheet.
 struct IngredientPicker: View {
     let model: NutritionModel
+    /// How many more ingredients fit (50 at most).
+    let room: Int
     let add: ([DishIngredient]) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -86,7 +88,7 @@ struct IngredientPicker: View {
                 if let recognition {
                     RecognitionSheet(
                         center: recognition, date: model.date, request: nil,
-                        destination: .ingredients { ingredients in
+                        destination: .ingredients(room: room) { ingredients in
                             add(ingredients)
                             recognized = true
                         })

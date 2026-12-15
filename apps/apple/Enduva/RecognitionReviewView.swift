@@ -67,6 +67,10 @@ struct RecognitionReviewView: View {
             }
             .fjordCard()
             if failed { LimitsHint() }
+            if let room = tooMany {
+                Text("recognition.ingredients.tooMany \(room)").font(.footnote).foregroundStyle(Palette.danger)
+                    .accessibilityIdentifier("recognition.ingredients.tooMany")
+            }
             Section {
                 Button(confirmTitle) { Task { await confirm() } }
                     .disabled(busy || !canConfirm).accessibilityIdentifier("recognition.confirm")
@@ -165,14 +169,22 @@ struct RecognitionReviewView: View {
         dishChoices[dish.id] ?? RecognitionDraft.defaultChoice(dish)
     }
 
+    /// The room left in the recipe or dish when more items are kept than fit (50 ingredients at most), else nil.
+    private var tooMany: Int? {
+        guard case .ingredients(let room, _) = destination,
+            RecognitionDraft.kept(recognition, choices: choices).count > room
+        else { return nil }
+        return room
+    }
+
     private var confirmTitle: LocalizedStringKey {
         destination.isDiary ? "recognition.confirm" : "recognition.ingredients.confirm"
     }
 
     private var canConfirm: Bool {
-        if !destination.isDiary {
+        if case .ingredients(let room, _) = destination {
             let kept = RecognitionDraft.kept(recognition, choices: choices)
-            return !kept.isEmpty && kept.allSatisfy { DiaryLimits.isAmount($0.choice.grams) }
+            return !kept.isEmpty && kept.count <= room && kept.allSatisfy { DiaryLimits.isAmount($0.choice.grams) }
         }
         let groups = groups
         let keptDishes = groups.dishes.filter { !kept($0.items).isEmpty }
@@ -191,7 +203,7 @@ struct RecognitionReviewView: View {
     private func confirm() async {
         busy = true
         defer { busy = false }
-        if case .ingredients(let add) = destination {
+        if case .ingredients(_, let add) = destination {
             guard let ingredients = await center.ingredients(recognition, choices: choices) else {
                 failed = true
                 return

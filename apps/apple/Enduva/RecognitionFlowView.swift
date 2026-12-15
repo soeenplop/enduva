@@ -26,7 +26,7 @@ struct RecognitionFlowView: View {
             }
             .task(id: "\(request.recognitionId ?? "")/\(round)") { await poll() }
             // The queue sends it on reconnect while this is open.
-            .onChange(of: center.requests) { _, requests in
+            .onChange(of: center.queued) { _, requests in
                 if let current = requests.first(where: { $0.id == request.id }) { request = current }
             }
     }
