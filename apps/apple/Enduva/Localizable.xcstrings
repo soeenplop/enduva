@@ -10950,6 +10950,618 @@
           }
         }
       }
+    },
+    "plan.create" : {
+      "comment" : "Plan calendar toolbar: opens AI plan generation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.title" : {
+      "comment" : "Create plan (AI plan generation): sheet title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.intro" : {
+      "comment" : "Create plan (AI plan generation): intro above the choices.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI erstellt einen Plan für dein Ziel in ganzen Wochen, geprüft auf Steigerung, Ruhetage und deine verfügbare Zeit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI builds a plan for your goal in whole weeks, checked for progression, rest days and your available time."
+          }
+        }
+      }
+    },
+    "plan.create.cancel" : {
+      "comment" : "Create plan (AI plan generation): closes the sheet without generating.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "plan.create.focus" : {
+      "comment" : "Create plan (AI plan generation): label of the focus picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwerpunkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        }
+      }
+    },
+    "plan.create.focus.endurance" : {
+      "comment" : "Create plan (AI plan generation): focus choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurance"
+          }
+        }
+      }
+    },
+    "plan.create.focus.strength" : {
+      "comment" : "Create plan (AI plan generation): focus choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "plan.create.focus.hybrid" : {
+      "comment" : "Create plan (AI plan generation): focus choice: endurance and strength.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hybrid"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hybrid"
+          }
+        }
+      }
+    },
+    "plan.create.sports" : {
+      "comment" : "Create plan (AI plan generation): heading of the sport toggles.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sportarten (bis zu 3)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sports (up to 3)"
+          }
+        }
+      }
+    },
+    "plan.create.sportsRequired" : {
+      "comment" : "Create plan (AI plan generation): no sport chosen for an endurance or hybrid plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle mindestens eine Sportart."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one sport."
+          }
+        }
+      }
+    },
+    "plan.create.experience" : {
+      "comment" : "Create plan (AI plan generation): label of the experience picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfahrung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experience"
+          }
+        }
+      }
+    },
+    "plan.create.experience.beginner" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einsteiger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginner"
+          }
+        }
+      }
+    },
+    "plan.create.experience.intermediate" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortgeschritten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intermediate"
+          }
+        }
+      }
+    },
+    "plan.create.experience.advanced" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced"
+          }
+        }
+      }
+    },
+    "plan.create.start" : {
+      "comment" : "Create plan (AI plan generation): label of the start date picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startdatum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start date"
+          }
+        }
+      }
+    },
+    "plan.create.weeks %lld" : {
+      "comment" : "Create plan (AI plan generation): stepper for the plan's length in weeks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weeks: %lld"
+          }
+        }
+      }
+    },
+    "plan.create.days %lld" : {
+      "comment" : "Create plan (AI plan generation): stepper for the training days per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingstage pro Woche: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training days per week: %lld"
+          }
+        }
+      }
+    },
+    "plan.create.hours %@" : {
+      "comment" : "Create plan (AI plan generation): stepper for the training hours per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunden pro Woche: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours per week: %@"
+          }
+        }
+      }
+    },
+    "plan.create.goal" : {
+      "comment" : "Create plan (AI plan generation): placeholder of the optional goal field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel (optional)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal (optional)"
+          }
+        }
+      }
+    },
+    "plan.create.goalHint" : {
+      "comment" : "Create plan (AI plan generation): hint below the goal field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deinen Worten, z. B. „Erster Halbmarathon im April“. Es wird an den KI-Anbieter gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In your own words, e.g. “First half marathon in April”. It is sent to the AI provider."
+          }
+        }
+      }
+    },
+    "plan.create.generate" : {
+      "comment" : "Create plan (AI plan generation): button that generates the plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.pending" : {
+      "comment" : "Create plan (AI plan generation): shown while the AI generates.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan wird erstellt … das kann bis zu einer Minute dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your plan… this can take up to a minute."
+          }
+        }
+      }
+    },
+    "plan.create.week %lld" : {
+      "comment" : "Create plan (AI plan generation): title of a week in the preview.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld"
+          }
+        }
+      }
+    },
+    "plan.create.note" : {
+      "comment" : "Create plan (AI plan generation): note on the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-generiert. Prüfe die Einheiten, bevor du trainierst, und passe sie deinem Befinden an. Keine medizinische Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-generated. Check the sessions before you train and adjust them to how you feel. Not medical advice."
+          }
+        }
+      }
+    },
+    "plan.create.keep" : {
+      "comment" : "Create plan (AI plan generation): keeps the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep plan"
+          }
+        }
+      }
+    },
+    "plan.create.retry" : {
+      "comment" : "Create plan (AI plan generation): deletes the generated plan and generates a new one.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen und neu erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard and try again"
+          }
+        }
+      }
+    },
+    "plan.create.discard" : {
+      "comment" : "Create plan (AI plan generation): deletes the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "plan.create.discardFailed" : {
+      "comment" : "Create plan (AI plan generation): deleting the generated plan failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan konnte nicht verworfen werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t discard the plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.consentRequired" : {
+      "comment" : "Create plan (AI plan generation): the AI training/coach consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die KI-Planerstellung brauchst du die Einwilligung „KI-Trainingsanalyse und Coach“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating plans needs the “AI training analysis and coach” consent."
+          }
+        }
+      }
+    },
+    "plan.create.healthConsentRequired" : {
+      "comment" : "Create plan (AI plan generation): the health data consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher gibt es keine KI-Planerstellung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so AI plan creation isn’t available."
+          }
+        }
+      }
+    },
+    "plan.create.notConfigured" : {
+      "comment" : "Create plan (AI plan generation): AI is switched off on the server.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI-Planerstellung ist gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI plan creation isn’t available right now."
+          }
+        }
+      }
+    },
+    "plan.create.busy" : {
+      "comment" : "Create plan (AI plan generation): too many generations at once.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade laufen zu viele Erstellungen. Bitte versuche es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many generations are running right now. Please try again in a moment."
+          }
+        }
+      }
+    },
+    "plan.create.invalidOutput" : {
+      "comment" : "Create plan (AI plan generation): the AI's plan didn't pass the checks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI hat keinen brauchbaren Plan geliefert. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI couldn’t produce a usable plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.failed" : {
+      "comment" : "Create plan (AI plan generation): offline or another failure.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen fehlgeschlagen. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating the plan failed. Please try again later."
+          }
+        }
+      }
+    },
+    "plan.create.discarding" : {
+      "comment" : "Create plan (AI plan generation): shown while the generated plan is being deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan wird verworfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discarding the plan…"
+          }
+        }
+      }
+    },
+    "plan.create.goalCount %lld %lld" : {
+      "comment" : "Create plan (AI plan generation): characters used of the goal's limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

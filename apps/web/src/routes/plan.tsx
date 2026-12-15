@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { controlClass, secondaryButton, useHydrated } from '../components/form';
+import { controlClass, primaryButton, secondaryButton, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
@@ -44,7 +44,17 @@ function PlanPage() {
   const monday = search.week ?? (today === null ? null : mondayOf(today));
   return (
     <>
-      <PageHeader id="plan-title" title={m.plan_title()} subtitle={m.plan_subtitle()} />
+      <PageHeader
+        id="plan-title"
+        title={m.plan_title()}
+        subtitle={m.plan_subtitle()}
+        actions={
+          <Link to="/plan/new" className={`${primaryButton} min-h-11 gap-2`}>
+            <Icon name="add" size={18} />
+            {m.plan_create()}
+          </Link>
+        }
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         {monday === null ? (
           <p className="text-muted">{m.plan_loading()}</p>
