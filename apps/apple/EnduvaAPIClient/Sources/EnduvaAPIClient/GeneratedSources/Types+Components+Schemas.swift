@@ -6806,6 +6806,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinCapped`.
             public var proteinCapped: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/breakdown`.
+            public var breakdown: Components.Schemas.NutritionTargetBreakdown
             /// Creates a new `DailyNutritionTarget`.
             ///
             /// - Parameters:
@@ -6821,6 +6823,7 @@ extension Components {
             ///   - fatG:
             ///   - carbsG:
             ///   - proteinCapped: The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`
+            ///   - breakdown:
             public init(
                 totalKcal: Swift.Int,
                 medicationKcal: Swift.Int,
@@ -6833,7 +6836,8 @@ extension Components {
                 proteinG: Swift.Int,
                 fatG: Swift.Int,
                 carbsG: Swift.Int,
-                proteinCapped: Swift.Bool
+                proteinCapped: Swift.Bool,
+                breakdown: Components.Schemas.NutritionTargetBreakdown
             ) {
                 self.totalKcal = totalKcal
                 self.medicationKcal = medicationKcal
@@ -6847,6 +6851,7 @@ extension Components {
                 self.fatG = fatG
                 self.carbsG = carbsG
                 self.proteinCapped = proteinCapped
+                self.breakdown = breakdown
             }
             public enum CodingKeys: String, CodingKey {
                 case totalKcal
@@ -6861,7 +6866,238 @@ extension Components {
                 case fatG
                 case carbsG
                 case proteinCapped
+                case breakdown
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown`.
+        public struct NutritionTargetBreakdown: Codable, Hashable, Sendable {
+            /// The inputs of `bmrKcal`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr`.
+            public struct bmrPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/formula`.
+                public var formula: Components.Schemas.BmrFormula
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/sex`.
+                @frozen public enum sexPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case female = "female"
+                    case male = "male"
+                    case _empty = ""
+                }
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/sex`.
+                public var sex: Components.Schemas.NutritionTargetBreakdown.bmrPayload.sexPayload?
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/weightKg`.
+                public var weightKg: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/heightCm`.
+                public var heightCm: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/ageYears`.
+                public var ageYears: Swift.Int
+                /// Set exactly when the formula is `katch_mcardle`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/bodyFatPercent`.
+                public var bodyFatPercent: Swift.Double?
+                /// Creates a new `bmrPayload`.
+                ///
+                /// - Parameters:
+                ///   - formula:
+                ///   - sex:
+                ///   - weightKg:
+                ///   - heightCm:
+                ///   - ageYears:
+                ///   - bodyFatPercent: Set exactly when the formula is `katch_mcardle`
+                public init(
+                    formula: Components.Schemas.BmrFormula,
+                    sex: Components.Schemas.NutritionTargetBreakdown.bmrPayload.sexPayload? = nil,
+                    weightKg: Swift.Double,
+                    heightCm: Swift.Double,
+                    ageYears: Swift.Int,
+                    bodyFatPercent: Swift.Double? = nil
+                ) {
+                    self.formula = formula
+                    self.sex = sex
+                    self.weightKg = weightKg
+                    self.heightCm = heightCm
+                    self.ageYears = ageYears
+                    self.bodyFatPercent = bodyFatPercent
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case formula
+                    case sex
+                    case weightKg
+                    case heightCm
+                    case ageYears
+                    case bodyFatPercent
+                }
+            }
+            /// The inputs of `bmrKcal`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr`.
+            public var bmr: Components.Schemas.NutritionTargetBreakdown.bmrPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity`.
+            public struct activityPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/source`.
+                public var source: Components.Schemas.NutritionActivitySource
+                /// The goal’s level for `estimate`; null otherwise
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/level`.
+                @frozen public enum levelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case sedentary = "sedentary"
+                    case light = "light"
+                    case moderate = "moderate"
+                    case active = "active"
+                    case very_active = "very_active"
+                    case _empty = ""
+                }
+                /// The goal’s level for `estimate`; null otherwise
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/level`.
+                public var level: Components.Schemas.NutritionTargetBreakdown.activityPayload.levelPayload?
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/basis`.
+                public var basis: Components.Schemas.NutritionEnergyBasis
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/basisKcal`.
+                public var basisKcal: Swift.Int
+                /// The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/factor`.
+                public var factor: Swift.Double?
+                /// `tdeeKcal − basisKcal`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/addedKcal`.
+                public var addedKcal: Swift.Int
+                /// Creates a new `activityPayload`.
+                ///
+                /// - Parameters:
+                ///   - source:
+                ///   - level: The goal’s level for `estimate`; null otherwise
+                ///   - basis:
+                ///   - basisKcal:
+                ///   - factor: The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead
+                ///   - addedKcal: `tdeeKcal − basisKcal`
+                public init(
+                    source: Components.Schemas.NutritionActivitySource,
+                    level: Components.Schemas.NutritionTargetBreakdown.activityPayload.levelPayload? = nil,
+                    basis: Components.Schemas.NutritionEnergyBasis,
+                    basisKcal: Swift.Int,
+                    factor: Swift.Double? = nil,
+                    addedKcal: Swift.Int
+                ) {
+                    self.source = source
+                    self.level = level
+                    self.basis = basis
+                    self.basisKcal = basisKcal
+                    self.factor = factor
+                    self.addedKcal = addedKcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case source
+                    case level
+                    case basis
+                    case basisKcal
+                    case factor
+                    case addedKcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity`.
+            public var activity: Components.Schemas.NutritionTargetBreakdown.activityPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal`.
+            public struct goalPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/goal`.
+                public var goal: Components.Schemas.NutritionGoalType
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/paceKgPerWeek`.
+                public var paceKgPerWeek: Swift.Double
+                /// The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/kcal`.
+                public var kcal: Swift.Int
+                /// Creates a new `goalPayload`.
+                ///
+                /// - Parameters:
+                ///   - goal:
+                ///   - paceKgPerWeek:
+                ///   - kcal: The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`
+                public init(
+                    goal: Components.Schemas.NutritionGoalType,
+                    paceKgPerWeek: Swift.Double,
+                    kcal: Swift.Int
+                ) {
+                    self.goal = goal
+                    self.paceKgPerWeek = paceKgPerWeek
+                    self.kcal = kcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case goal
+                    case paceKgPerWeek
+                    case kcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal`.
+            public var goal: Components.Schemas.NutritionTargetBreakdown.goalPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor`.
+            public struct floorPayload: Codable, Hashable, Sendable {
+                /// The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor/kcal`.
+                public var kcal: Swift.Int
+                /// What the floor raised the target by before the medication adjustment; 0 when it didn’t apply
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor/addedKcal`.
+                public var addedKcal: Swift.Int
+                /// Creates a new `floorPayload`.
+                ///
+                /// - Parameters:
+                ///   - kcal: The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal
+                ///   - addedKcal: What the floor raised the target by before the medication adjustment; 0 when it didn’t apply
+                public init(
+                    kcal: Swift.Int,
+                    addedKcal: Swift.Int
+                ) {
+                    self.kcal = kcal
+                    self.addedKcal = addedKcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case kcal
+                    case addedKcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor`.
+            public var floor: Components.Schemas.NutritionTargetBreakdown.floorPayload
+            /// Creates a new `NutritionTargetBreakdown`.
+            ///
+            /// - Parameters:
+            ///   - bmr: The inputs of `bmrKcal`
+            ///   - activity:
+            ///   - goal:
+            ///   - floor:
+            public init(
+                bmr: Components.Schemas.NutritionTargetBreakdown.bmrPayload,
+                activity: Components.Schemas.NutritionTargetBreakdown.activityPayload,
+                goal: Components.Schemas.NutritionTargetBreakdown.goalPayload,
+                floor: Components.Schemas.NutritionTargetBreakdown.floorPayload
+            ) {
+                self.bmr = bmr
+                self.activity = activity
+                self.goal = goal
+                self.floor = floor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case bmr
+                case activity
+                case goal
+                case floor
+            }
+        }
+        /// `mifflin_st_jeor`: 10·kg + 6.25·cm − 5·years + 5 (male) / −161 (female) / −78 (sex unknown); `katch_mcardle` (with a plausible body fat): 370 + 21.6 · lean mass in kg
+        ///
+        /// - Remark: Generated from `#/components/schemas/BmrFormula`.
+        @frozen public enum BmrFormula: String, Codable, Hashable, Sendable, CaseIterable {
+            case mifflin_st_jeor = "mifflin_st_jeor"
+            case katch_mcardle = "katch_mcardle"
+        }
+        /// What the activity energy is added to: BMR, or Apple Health resting energy (`measure` only)
+        ///
+        /// - Remark: Generated from `#/components/schemas/NutritionEnergyBasis`.
+        @frozen public enum NutritionEnergyBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case bmr = "bmr"
+            case resting = "resting"
         }
         /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy`.
         public struct MeasuredActiveEnergy: Codable, Hashable, Sendable {

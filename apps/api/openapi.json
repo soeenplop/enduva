@@ -23710,6 +23710,9 @@
           "proteinCapped": {
             "type": "boolean",
             "description": "The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`"
+          },
+          "breakdown": {
+            "$ref": "#/components/schemas/NutritionTargetBreakdown"
           }
         },
         "required": [
@@ -23720,8 +23723,177 @@
           "proteinG",
           "fatG",
           "carbsG",
-          "proteinCapped"
+          "proteinCapped",
+          "breakdown"
         ]
+      },
+      "NutritionTargetBreakdown": {
+        "type": "object",
+        "properties": {
+          "bmr": {
+            "type": "object",
+            "properties": {
+              "formula": {
+                "$ref": "#/components/schemas/BmrFormula"
+              },
+              "sex": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "female",
+                  "male",
+                  null
+                ]
+              },
+              "weightKg": {
+                "type": "number"
+              },
+              "heightCm": {
+                "type": "number"
+              },
+              "ageYears": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bodyFatPercent": {
+                "description": "Set exactly when the formula is `katch_mcardle`",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "formula",
+              "sex",
+              "weightKg",
+              "heightCm",
+              "ageYears",
+              "bodyFatPercent"
+            ],
+            "description": "The inputs of `bmrKcal`"
+          },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/NutritionActivitySource"
+              },
+              "level": {
+                "description": "The goal’s level for `estimate`; null otherwise",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "sedentary",
+                  "light",
+                  "moderate",
+                  "active",
+                  "very_active",
+                  null
+                ]
+              },
+              "basis": {
+                "$ref": "#/components/schemas/NutritionEnergyBasis"
+              },
+              "basisKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "factor": {
+                "description": "The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "addedKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "`tdeeKcal − basisKcal`"
+              }
+            },
+            "required": [
+              "source",
+              "level",
+              "basis",
+              "basisKcal",
+              "factor",
+              "addedKcal"
+            ]
+          },
+          "goal": {
+            "type": "object",
+            "properties": {
+              "goal": {
+                "$ref": "#/components/schemas/NutritionGoalType"
+              },
+              "paceKgPerWeek": {
+                "type": "number"
+              },
+              "kcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`"
+              }
+            },
+            "required": [
+              "goal",
+              "paceKgPerWeek",
+              "kcal"
+            ]
+          },
+          "floor": {
+            "type": "object",
+            "properties": {
+              "kcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal"
+              },
+              "addedKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "What the floor raised the target by before the medication adjustment; 0 when it didn’t apply"
+              }
+            },
+            "required": [
+              "kcal",
+              "addedKcal"
+            ]
+          }
+        },
+        "required": [
+          "bmr",
+          "activity",
+          "goal",
+          "floor"
+        ]
+      },
+      "BmrFormula": {
+        "type": "string",
+        "enum": [
+          "mifflin_st_jeor",
+          "katch_mcardle"
+        ],
+        "description": "`mifflin_st_jeor`: 10·kg + 6.25·cm − 5·years + 5 (male) / −161 (female) / −78 (sex unknown); `katch_mcardle` (with a plausible body fat): 370 + 21.6 · lean mass in kg"
+      },
+      "NutritionEnergyBasis": {
+        "type": "string",
+        "enum": [
+          "bmr",
+          "resting"
+        ],
+        "description": "What the activity energy is added to: BMR, or Apple Health resting energy (`measure` only)"
       },
       "MeasuredActiveEnergy": {
         "type": "object",

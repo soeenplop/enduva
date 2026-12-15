@@ -20,7 +20,7 @@ import {
   writeErrorText,
 } from '../nutrition/DiaryUi';
 import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
-import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
+import { MeasuredActivity, MedicationAdjustment, MissingInputs, TargetBreakdown } from '../nutrition/Targets';
 import { formatAmount, formatServingCount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import type { Outcome } from '../strength/outcome';
@@ -205,6 +205,7 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
       )}
       {target !== undefined && <MedicationAdjustment kcal={target.medicationKcal} />}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
+      {target !== undefined && <TargetBreakdown target={target} share={answer?.activeEnergy?.share} />}
       {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}
       {query.isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-small">

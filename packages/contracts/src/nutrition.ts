@@ -217,6 +217,62 @@ export const MedicationPeriodList = z
   .meta({ id: 'MedicationPeriodList' });
 export type MedicationPeriodList = z.output<typeof MedicationPeriodList>;
 
+/**
+ * How the day's kcal target is computed (#654), in whole kcal that add up:
+ * `activity.basisKcal + activity.addedKcal = tdeeKcal` and
+ * `tdeeKcal + goal.kcal + floor.addedKcal + medicationKcal = totalKcal`.
+ */
+export const NutritionTargetBreakdown = z
+  .object({
+    bmr: z
+      .object({
+        formula: z.enum(['mifflin_st_jeor', 'katch_mcardle']).meta({
+          id: 'BmrFormula',
+          description:
+            '`mifflin_st_jeor`: 10·kg + 6.25·cm − 5·years + 5 (male) / −161 (female) / −78 (sex unknown); `katch_mcardle` (with a plausible body fat): 370 + 21.6 · lean mass in kg',
+        }),
+        sex: z.enum(['female', 'male']).nullable(),
+        weightKg: z.number(),
+        heightCm: z.number(),
+        ageYears: z.int(),
+        bodyFatPercent: z.number().nullable().meta({ description: 'Set exactly when the formula is `katch_mcardle`' }),
+      })
+      .meta({ description: 'The inputs of `bmrKcal`' }),
+    activity: z.object({
+      source: NutritionActivitySource,
+      // Inline, not the `NutritionActivityLevel` ref: a nullable ref becomes `anyOf`, which the Swift generator drops.
+      level: z
+        .enum(NutritionActivityLevel.options)
+        .nullable()
+        .meta({ description: 'The goal’s level for `estimate`; null otherwise' }),
+      basis: z.enum(['bmr', 'resting']).meta({
+        id: 'NutritionEnergyBasis',
+        description: 'What the activity energy is added to: BMR, or Apple Health resting energy (`measure` only)',
+      }),
+      basisKcal: z.int(),
+      factor: z.number().nullable().meta({
+        description:
+          'The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead',
+      }),
+      addedKcal: z.int().meta({ description: '`tdeeKcal − basisKcal`' }),
+    }),
+    goal: z.object({
+      goal: NutritionGoalType,
+      paceKgPerWeek: z.number(),
+      kcal: z.int().meta({
+        description: 'The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`',
+      }),
+    }),
+    floor: z.object({
+      kcal: z.int().meta({ description: 'The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal' }),
+      addedKcal: z.int().meta({
+        description: 'What the floor raised the target by before the medication adjustment; 0 when it didn’t apply',
+      }),
+    }),
+  })
+  .meta({ id: 'NutritionTargetBreakdown' });
+export type NutritionTargetBreakdown = z.output<typeof NutritionTargetBreakdown>;
+
 export const DailyNutritionTarget = z
   .object({
     totalKcal: z.int().meta({
@@ -258,6 +314,7 @@ export const DailyNutritionTarget = z
       description:
         'The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`',
     }),
+    breakdown: NutritionTargetBreakdown,
   })
   .meta({ id: 'DailyNutritionTarget' });
 export type DailyNutritionTarget = z.output<typeof DailyNutritionTarget>;

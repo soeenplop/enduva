@@ -70,8 +70,17 @@
                 return NutritionTargets(
                     date: date, missing: [],
                     target: .init(
-                        totalKcal: 2400, medicationKcal: 0, bmrKcal: 1700, tdeeKcal: 2400, proteinG: 140,
-                        fatG: 80, carbsG: 280, proteinCapped: false),
+                        totalKcal: 2400, medicationKcal: 0, bmrKcal: 1700, tdeeKcal: 2040, proteinG: 140,
+                        fatG: 80, carbsG: 280, proteinCapped: false,
+                        breakdown: .init(
+                            bmr: .init(
+                                formula: .mifflin_st_jeor, sex: .male, weightKg: 72, heightCm: 178, ageYears: 33,
+                                bodyFatPercent: nil),
+                            activity: .init(
+                                source: .estimate, level: .sedentary, basis: .bmr, basisKcal: 1700, factor: 1.2,
+                                addedKcal: 340),
+                            goal: .init(goal: .gain, paceKgPerWeek: 0.33, kcal: 360),
+                            floor: .init(kcal: 1700, addedKcal: 0))),
                     weightKg: 72)
             }
             func search(_ query: String) async throws(NutritionReadError) -> [FoodSummary] {

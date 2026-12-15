@@ -15,7 +15,7 @@ import { saveGoal } from '../nutrition/goal.functions';
 import { type GoalForm as GoalFormValues, goalForm, goalPayload } from '../nutrition/goal';
 import { goalQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { MedicationSection } from '../nutrition/MedicationSection';
-import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
+import { MeasuredActivity, MedicationAdjustment, MissingInputs, TargetBreakdown } from '../nutrition/Targets';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
 
@@ -286,15 +286,13 @@ function TodayTargets({ userId, date }: Readonly<{ userId: string; date: string 
               </div>
             ))}
           </dl>
-          <p className="text-small text-muted">
-            {m.goal_targets_basis({ bmr: kcal(target.bmrKcal), tdee: kcal(target.tdeeKcal) })}
-          </p>
           {target.restingKcal !== undefined && (
             <p className="text-small text-muted">{m.targets_resting({ rest: kcal(target.restingKcal) })}</p>
           )}
           {answer.activeEnergy !== undefined && <MeasuredActivity active={answer.activeEnergy} isToday />}
           <MedicationAdjustment kcal={target.medicationKcal} />
           {target.proteinCapped && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
+          <TargetBreakdown target={target} share={answer.activeEnergy?.share} />
         </>
       );
   }

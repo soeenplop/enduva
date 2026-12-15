@@ -140,14 +140,15 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
   if (goal === undefined || profile.birthDate === null || profile.heightCm === null || weightKg === null) return base;
 
   const goalInput = domainGoal(goal);
+  const bodyInput = {
+    sex: profile.sex,
+    weightKg,
+    heightCm: profile.heightCm,
+    ageYears: ageOn(profile.birthDate, date),
+    bodyFatFraction: bodyFatPercent === null ? null : bodyFatPercent / 100,
+  };
   const target = dailyTarget(
-    {
-      sex: profile.sex,
-      weightKg,
-      heightCm: profile.heightCm,
-      ageYears: ageOn(profile.birthDate, date),
-      bodyFatFraction: bodyFatPercent === null ? null : bodyFatPercent / 100,
-    },
+    bodyInput,
     goalInput,
     activeKcal,
     medication === undefined ? undefined : medicationEffect(medication),
@@ -156,7 +157,13 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
   // The total is rounded first and the medication change is reported against the rounded unadjusted total, so the
   // numbers add up; the macros are split from that total and rounded down, so they never exceed it either.
   const totalKcal = Math.round(target.totalKcal);
-  const medicationKcal = totalKcal - Math.round(target.totalKcal - target.medicationKcal);
+  const unadjustedKcal = Math.round(target.unadjustedKcal);
+  const medicationKcal = totalKcal - unadjustedKcal;
+  // The breakdown's parts are rounded so they add up to the rounded TDEE and the rounded unadjusted total.
+  const tdeeKcal = Math.round(target.tdeeKcal);
+  const basisKcal = Math.round(target.basisKcal);
+  const floorApplied = target.tdeeKcal + target.goalKcal < target.floorKcal;
+  const goalKcal = floorApplied ? Math.round(target.goalKcal) : unadjustedKcal - tdeeKcal;
   const macros = macroTargets(totalKcal, weightKg, goalInput.macroSplit);
   const active = target.activeEnergy;
   // Deprecated fields that installed app builds still require (#515): the credited measured energy takes the place
@@ -181,7 +188,7 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
       medicationKcal,
       bmrKcal: Math.round(target.bmrKcal),
       ...(energy?.resting === undefined ? {} : { restingKcal: Math.round(energy.resting) }),
-      tdeeKcal: Math.round(target.tdeeKcal),
+      tdeeKcal,
       baseKcal: totalKcal - trainingKcalAdded,
       trainingKcal: active === undefined ? 0 : Math.round(active.averageKcal ?? 0),
       trainingKcalAdded,
@@ -189,6 +196,30 @@ export async function nutritionTargetsOn(tx: Transaction, date: string): Promise
       fatG: Math.floor(macros.fatG),
       carbsG: Math.floor(macros.carbsG),
       proteinCapped: macros.proteinCapped,
+      breakdown: {
+        bmr: {
+          formula: target.bmrFormula,
+          sex: bodyInput.sex,
+          weightKg,
+          heightCm: bodyInput.heightCm,
+          ageYears: bodyInput.ageYears,
+          bodyFatPercent: target.bmrFormula === 'katch_mcardle' ? bodyFatPercent : null,
+        },
+        activity: {
+          source: goal.activitySource,
+          level: goal.activitySource === 'estimate' ? goal.activityLevel : null,
+          basis: energy?.resting === undefined ? 'bmr' : 'resting',
+          basisKcal,
+          factor: target.activityFactor,
+          addedKcal: tdeeKcal - basisKcal,
+        },
+        goal: {
+          goal: goal.goal,
+          paceKgPerWeek: goal.goal === 'maintain' ? 0 : goal.paceKgPerWeek,
+          kcal: goalKcal,
+        },
+        floor: { kcal: Math.round(target.floorKcal), addedKcal: unadjustedKcal - tdeeKcal - goalKcal },
+      },
     },
   };
 }
