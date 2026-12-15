@@ -94,6 +94,7 @@ order; don't start the API or the worker before step 7 succeeds.
    ```sh
    # Save as a script and run it with `bash`: any failure stops it before gate.json exists.
    set -euo pipefail
+   rm -f gate.json gate.json.tmp   # never reuse a gate from an earlier attempt
    gh run download <run id> -n production-receipt     # receipt.json
    SHA="$(jq -r .sha receipt.json)"; git checkout "$SHA"; jq .digests receipt.json >digests.json
    # Compare digests.json with the host's `dc config --images` before going on.
@@ -109,9 +110,16 @@ order; don't start the API or the worker before step 7 succeeds.
 
    If any command fails, stop: there is no `gate.json`, and `db-migrate` must not run. Never run it with an empty
    `DB_MIGRATION_GATE`.
-   Copy `gate.json` to the host and run `dc run --rm -e DB_MIGRATION_GATE="$(cat gate.json)" db-migrate`. It applies
-   the newer files under the new receipt's gate and must end with `database migrated`. Keep `restore-receipt.json`
-   with the incident's notes. The next deploy reads the history from the API as usual.
+
+   On the host, delete any `gate.json` from an earlier attempt, copy the new one over and run, in one line so an empty
+   or missing gate stops it:
+
+   ```sh
+   gate="$(jq -ce . gate.json)" && [ -n "$gate" ] && dc run --rm -e DB_MIGRATION_GATE="$gate" db-migrate
+   ```
+
+   It applies the newer files under the new receipt's gate and must end with `database migrated`. Keep
+   `restore-receipt.json` with the incident's notes. The next deploy reads the history from the API as usual.
 6. **Storage.** Where objects were lost, restore the buckets from their copies (G1.4; until then there are none).
 7. **Issued-at cutoff and replay.**
 
