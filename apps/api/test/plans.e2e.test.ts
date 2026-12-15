@@ -513,6 +513,25 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect((await linking).status).toBe(200);
   });
 
+  it('changes the title of a session whose stored targets no longer parse, keeping them (#605)', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session()] }));
+    const id = detail.sessions[0]!.id;
+    // Only a row written outside the API can hold such targets.
+    await admin.execute(sql`update app.planned_sessions set targets = '{"durationS": "long"}' where id = ${id}`);
+    const res = await send(user, 'patch', `/v1/planned-sessions/${id}`, { title: 'Easy' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ title: 'Easy' });
+    const stored = await admin.execute<{ targets: unknown }>(
+      sql`select targets from app.planned_sessions where id = ${id}`,
+    );
+    expect(stored.rows[0]!.targets).toEqual({ durationS: 'long' });
+    // New targets are checked as always.
+    expect((await send(user, 'patch', `/v1/planned-sessions/${id}`, { targets: { durationS: 'long' } })).status).toBe(
+      400,
+    );
+  });
+
   it('never fails a sync on a stored session matching can’t read, and reopens sessions a failed unlink left done', async () => {
     const user = await newUser();
     const detail = await createPlan(user, plan({ sessions: [session()] }));

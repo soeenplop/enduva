@@ -119,13 +119,16 @@ export async function updateSession(
   )
     throw new ProblemException('planned_session_completed');
   const targets = sameKind ? current.targets : kind === 'rest' ? {} : { ...current.targets, workout: null };
+  // Targets the update leaves alone are stored as they are, unchecked: a row written outside the API may hold some that
+  // no longer parse, and a title change shouldn't fail on them (#605). The checks against the kind can't change then.
+  const keepTargets = u.targets === undefined && sameKind;
   // The merged session follows the rules of a new one (kind, sport, routine, targets).
   const merged = PlannedSessionData.safeParse({
     date,
     sortOrder: u.sortOrder ?? current.sortOrder,
     title: u.title === undefined ? current.title : u.title,
     notes: u.notes === undefined ? current.notes : u.notes,
-    targets: u.targets ?? targets,
+    targets: keepTargets ? undefined : (u.targets ?? targets),
     routineId: u.routineId === undefined ? (sameKind ? current.routineId : null) : u.routineId,
     kind,
     sport,
@@ -142,10 +145,11 @@ export async function updateSession(
   const status = open ? (originalDate === null ? 'planned' : 'moved') : requested;
 
   const s = merged.data;
+  const storedTargets = keepTargets ? current.targets : s.targets;
   await tx.execute(
     sql`update app.planned_sessions
         set date = ${s.date}, original_date = ${originalDate}, sort_order = ${s.sortOrder}, title = ${s.title},
-            notes = ${s.notes}, targets = ${JSON.stringify(s.targets)}::jsonb, kind = ${s.kind}, sport = ${s.sport},
+            notes = ${s.notes}, targets = ${JSON.stringify(storedTargets)}::jsonb, kind = ${s.kind}, sport = ${s.sport},
             routine_id = ${s.routineId}, status = ${status}
         where id = ${id}`,
   );
