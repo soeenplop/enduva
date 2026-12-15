@@ -44,8 +44,11 @@ final class PlanCalendarUITests: XCTestCase {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.dateFormat = "EEEE, MMMM d"
+        // The graphical picker labels the current day "Today, Tuesday, December 15", so the target matches with or
+        // without that prefix; the day mustn't run on into another one ("December 1" vs "December 15").
+        let label = NSRegularExpression.escapedPattern(for: formatter.string(from: target))
         let dayButton = app.datePickers.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@", formatter.string(from: target))
+            NSPredicate(format: "label MATCHES %@", "^(Today, )?\(label)(\\D.*)?$")
         ).firstMatch
         XCTAssertTrue(dayButton.waitForExistence(timeout: 5))
         dayButton.tap()

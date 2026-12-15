@@ -8,6 +8,7 @@ import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { addDays, isDay, meals } from '../nutrition/diary';
 import { addWater, removeEntry, removeWater } from '../nutrition/diary.functions';
+import { EntryPicture } from '../nutrition/EntryFood';
 import {
   ConsentRequired,
   formatDay,
@@ -128,6 +129,9 @@ function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
       {meals.map((meal) => (
         <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
       ))}
+      {day.entries.some((e) => e.foodSource === 'off') && (
+        <small className="text-muted">© Open Food Facts · CC BY-SA 3.0</small>
+      )}
       <Water userId={userId} day={day} />
     </>
   );
@@ -279,6 +283,7 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
   }
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-entry={entry.id}>
+      <EntryPicture userId={userId} entry={entry} />
       <Link
         to="/nutrition/entries/$entryId"
         params={{ entryId: entry.id }}

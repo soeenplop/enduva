@@ -912,6 +912,8 @@
   "diary_water_amount": "Amount (ml)",
   "diary_water_undo": "Remove last ({ml} ml)",
   "diary_back": "Back to the diary",
+  "diary_food_details": "Food details",
+  "diary_entry_food": "Logged food",
   "diary_back_to_add": "Back",
   "diary_recents": "Recently logged",
   "diary_log_again": "Log again",

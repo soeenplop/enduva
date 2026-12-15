@@ -55,6 +55,9 @@ describe('componentValue', () => {
 });
 
 describe('parseBls', () => {
+  it('skips foods with no recorded nutrients', () => {
+    expect(parseBls([rows[0] ?? [], ['B101000', 'Brot', 'Bread']])).toEqual([]);
+  });
   it('parses names, nutrients, qualifiers and notes', () => {
     expect(foods).toHaveLength(14);
     const bread = foods.find((food) => food.code === 'B101000');

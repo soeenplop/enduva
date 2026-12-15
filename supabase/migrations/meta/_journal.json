@@ -852,6 +852,13 @@
     {
       "idx": 121,
       "version": "7",
+      "when": 1797280321868,
+      "tag": "20261214203201_require_catalog_nutrients",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
       "when": 1797282346753,
       "tag": "20261214210546_other_sport",
       "breakpoints": true
