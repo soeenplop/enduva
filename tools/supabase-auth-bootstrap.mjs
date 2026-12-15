@@ -17,7 +17,9 @@
 //       APPLE_SIGNIN_P8 (base64 of the .p8 PEM)
 //       SUPABASE_SECRET_KEY                                dry run, --apply and --verify (Storage buckets)
 //       SUPABASE_PUBLISHABLE_KEY                           --verify
+//       --buckets needs only SUPABASE_PROJECT_REF and SUPABASE_SECRET_KEY: the buckets alone, Auth untouched
 // Usage: node tools/supabase-auth-bootstrap.mjs [--apply | --verify | --rotate-apple]
+//        node tools/supabase-auth-bootstrap.mjs --buckets [--apply]
 //        node tools/supabase-auth-bootstrap.mjs --self-test
 //
 // Sign in with Apple (task 0.14, 06-deployment → Supabase): Apple's client secret is a JWT signed with the .p8 that
@@ -223,7 +225,18 @@ async function bootstrap(apply) {
   } else {
     console.log('JWT signing: ES256 key in use.');
   }
-  const buckets = apply ? await ensureBuckets(storageProject()) : await bucketDifferences(storageProject());
+  await syncBuckets(apply);
+}
+
+/**
+ * The Storage buckets only, through the Storage API (`--buckets`): never the Management API, so Auth's configuration
+ * stays as it is. The cutover prepares the buckets this way (docs/runbooks/cutover.md).
+ */
+async function syncBuckets(apply, fetchImpl = fetch) {
+  need(process.env, 'SUPABASE_PROJECT_REF', 'SUPABASE_SECRET_KEY');
+  const buckets = apply
+    ? await ensureBuckets(storageProject(), fetchImpl)
+    : await bucketDifferences(storageProject(), fetchImpl);
   if (buckets.length === 0) console.log('Storage buckets: up to date.');
   for (const { id, problem } of buckets) console.log(`  bucket ${id}: ${apply ? 'created or corrected' : problem}`);
   if (!apply && buckets.length > 0) console.log('Dry run: no bucket changed. Run again with --apply.');
@@ -336,7 +349,7 @@ function appleSecretOk() {
 // Synthetic, credential-shaped values for the self-test: error output must never echo them.
 const ECHOED_CODES = ['sb_secret_abc123XYZ', 'sbp_0123456789abcdef', 're_SMTPpass_42', 'leaked eyJ.secret']; // gitleaks:allow
 
-function selfTest() {
+async function selfTest() {
   const env = { TURNSTILE_SECRET: 't' };
   const desired = desiredConfig(env, (name) => `<p>${name}</p>`);
   const checks = [
@@ -407,13 +420,41 @@ function selfTest() {
       ]),
     ],
   ];
+  checks.push(['--buckets --apply calls the Storage API only, never the Management API', await bucketsOnlyOk()]);
   for (const [name, pass] of checks) console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}`);
   if (checks.some(([, pass]) => !pass)) process.exit(1);
   console.log('supabase-auth-bootstrap self-test passed.');
 }
 
+/** Runs the bucket-only apply against a stub: every request must go to the project's Storage API. */
+async function bucketsOnlyOk() {
+  const saved = { ref: process.env.SUPABASE_PROJECT_REF, key: process.env.SUPABASE_SECRET_KEY };
+  process.env.SUPABASE_PROJECT_REF = 'selftestref';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_selftest';
+  const urls = [];
+  const stub = async (url, init) => {
+    urls.push(String(url));
+    return new Response(init?.method === 'GET' || init?.method === undefined ? '[]' : '{}', { status: 200 });
+  };
+  const log = console.log;
+  console.log = () => {};
+  try {
+    await syncBuckets(true, stub);
+  } finally {
+    console.log = log;
+    for (const [name, value] of [
+      ['SUPABASE_PROJECT_REF', saved.ref],
+      ['SUPABASE_SECRET_KEY', saved.key],
+    ])
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
+  return urls.length > 1 && urls.every((url) => url.startsWith('https://selftestref.supabase.co/storage/v1/'));
+}
+
 const args = process.argv.slice(2);
-if (args.includes('--self-test')) selfTest();
+if (args.includes('--self-test')) await selfTest();
+else if (args.includes('--buckets')) await syncBuckets(args.includes('--apply'));
 else if (args.includes('--verify')) await verifyLock();
 else if (args.includes('--rotate-apple')) await rotateApple();
 else await bootstrap(args.includes('--apply'));
