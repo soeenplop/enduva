@@ -5,8 +5,8 @@
 -- what is missing and re-asserts role attributes, memberships and login passwords, so rotating a password is a redeploy.
 -- A role change goes here, never into a migration; packages/db/test/integration/catalog.test.ts pins the result.
 --
--- Passwords come from the session settings `enduva.password.<role>`, which the runner sets from its environment. This
--- file never contains one.
+-- Passwords come as SCRAM-SHA-256 verifiers in the session settings `enduva.verifier.<role>`, which the runner computes
+-- from its environment (scramVerifier), so no plaintext password reaches the server. This file never contains one.
 --
 --   enduva_migrator      login of the migrate phase. No superuser, no CREATEROLE, no BYPASSRLS, and no privilege of its
 --                        own beyond the migration ledger: each migration statement runs under the owner role it creates
@@ -24,8 +24,8 @@
 --   food_catalog_app     login of the catalog import jobs. Privileges in `catalog` only.
 --   enduva_backup        login of the backup job only. Reads everything (BYPASSRLS, pg_read_all_data), writes nothing.
 
--- A failing statement must not put a password into the server log. The runner turned logging off before it sent the
--- passwords (QUIET_LOGGING in packages/db/src/migrate.ts); repeated here for a run by hand.
+-- A failing statement must not put a verifier into the server log. The runner turned logging off before it sent them
+-- (QUIET_LOGGING in packages/db/src/migrate.ts); repeated here for a run by hand.
 set local log_statement = 'none';
 set local log_min_error_statement = 'panic';
 
@@ -59,9 +59,13 @@ begin
       case when wanted.bypass_rls then 'bypassrls' else 'nobypassrls' end
     );
     if wanted.can_login then
-      secret := nullif(current_setting('enduva.password.' || wanted.name, true), '');
+      secret := nullif(current_setting('enduva.verifier.' || wanted.name, true), '');
       if secret is null then
         raise exception 'No password given for %', wanted.name;
+      end if;
+      -- Only a verifier: a plaintext password here would be in the statement PostgreSQL may log.
+      if secret !~ '^SCRAM-SHA-256\$[0-9]+:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$' then
+        raise exception 'The password of % is not a SCRAM-SHA-256 verifier', wanted.name;
       end if;
       execute format('alter role %I password %L', wanted.name, secret);
     end if;
@@ -129,3 +133,32 @@ alter table enduva_migrations.applied owner to enduva_migrator;
 -- The API reports the ledger (`GET /v1/health/migrations`): what the deploy pipeline verifies a candidate against.
 grant usage on schema enduva_migrations to enduva_api;
 grant select (version, name, sha256) on enduva_migrations.applied to enduva_api;
+
+-- A migration file can't end the runner's transaction (packages/db/src/migrate.ts, runFile): the runner writes the
+-- file's ledger row before the file and marks it complete in `enduva.migration_complete` after it. A commit in
+-- between, such as a COMMIT in the file, runs this deferred check first and fails, so the file is rolled back
+-- instead of committed without its row.
+create or replace function enduva_migrations.require_complete() returns trigger
+  language plpgsql
+  set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if current_setting('enduva.migration_complete', true) is distinct from new.version then
+    raise exception 'migration % ended the runner''s transaction', new.version;
+  end if;
+  return null;
+end
+$$;
+alter function enduva_migrations.require_complete() owner to enduva_migrator;
+revoke execute on function enduva_migrations.require_complete() from public;
+do $$
+begin
+  if not exists (
+    select from pg_trigger
+    where tgname = 'require_complete' and tgrelid = 'enduva_migrations.applied'::regclass
+  ) then
+    create constraint trigger require_complete after insert on enduva_migrations.applied
+      deferrable initially deferred for each row execute function enduva_migrations.require_complete();
+  end if;
+end
+$$;

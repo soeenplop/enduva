@@ -8,7 +8,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { localPasswords } from '../../scripts/local.mjs';
-import { bootstrap, type MigrationGate, migrateDatabase, readMigrations } from '../../src/migrate.js';
+import { bootstrap, type MigrationGate, migrateDatabase, readMigrations, runFile, urlAs } from '../../src/migrate.js';
 import { scratchDatabase, type ScratchDatabase } from './scratch-database.js';
 
 const repositorySql = fileURLToPath(new URL('../../../../db', import.meta.url));
@@ -58,13 +58,52 @@ it('leaves neither objects nor a ledger row of a file that fails', async () => {
 
 it('refuses a file that ends or rolls back the transaction, before running any of it', async () => {
   const escape = join(sqlDir, 'migrations', '29990102100000_escape.sql');
-  for (const control of ['commit', 'rollback', 'end', 'begin', 'savepoint s', 'start transaction']) {
-    await writeFile(escape, `create table app.escaped (id int);\n${control};\nselect 1 / 0;`);
-    await expect(migrate()).rejects.toThrow('29990102100000_escape.sql controls the transaction');
-    expect(await scratch.query("select from pg_class where relname = 'escaped'")).toEqual([]);
-    expect(await ledger()).not.toContain('escape');
-  }
+  const controls = [
+    'commit',
+    'rollback',
+    'end',
+    'begin',
+    'savepoint s',
+    'start transaction',
+    "prepare transaction 'x'",
+  ];
+  // A `--` comment ends at a bare carriage return too, so the statement after it runs.
+  for (const control of [...controls, 'commit and chain', 'rollback and chain', 'abort and chain', 'end and chain'])
+    for (const comment of ['', ' -- note\r', ' -- note\r\n', ' /* a /* b */ c */ ']) {
+      await writeFile(escape, `create table app.escaped (id int);${comment}\n${control};\nselect 1 / 0;`);
+      await expect(migrate()).rejects.toThrow('29990102100000_escape.sql controls the transaction');
+      expect(await scratch.query("select from pg_class where relname = 'escaped'")).toEqual([]);
+      expect(await ledger()).not.toContain('escape');
+    }
   await rm(escape);
+});
+
+it('rolls back a file that ends the transaction even if the scan missed it', async () => {
+  // The scan is bypassed: runFile gets the statements as a careless split would give them.
+  const migrator = new pg.Client({
+    connectionString: urlAs(scratch.url, 'enduva_migrator', localPasswords.enduva_migrator),
+  });
+  await migrator.connect();
+  const file = { version: '29990102200000', name: 'unscanned', sha256: 'x', sql: '' };
+  try {
+    for (const control of ['commit', 'commit and chain', "prepare transaction 'x'", 'rollback', 'rollback and chain']) {
+      const statements = ['create table app.unscanned (id int)', control, 'create table app.after (id int)'];
+      await expect(
+        runFile(
+          migrator,
+          file,
+          statements.map((text) => ({ text })),
+        ),
+      ).rejects.toThrow(
+        /29990102200000_unscanned\.sql failed: (migration 29990102200000 ended the runner's transaction|the file left the runner's transaction)/,
+      );
+      expect(await scratch.query("select relname from pg_class where relname in ('unscanned', 'after')")).toEqual([]);
+      expect(await ledger()).not.toContain('unscanned');
+      expect(await scratch.query('select gid from pg_prepared_xacts')).toEqual([]);
+    }
+  } finally {
+    await migrator.end();
+  }
 });
 
 it('gives a migration no way to change roles: that is the bootstrap', async () => {
@@ -112,22 +151,32 @@ it('runs under the receipt gate only from the receipt baseline, and changes noth
   expect(await migrate()).toEqual([]);
 });
 
-it('sends the passwords only once the server logs neither statements nor their parameters', async () => {
-  // Logging everything for this database, as an operator debugging it might.
-  await scratch.query("alter database enduva_migrate_test set log_statement = 'all'");
-  await scratch.query('alter database enduva_migrate_test set log_min_duration_statement = 0');
+it('never sends a plaintext password, and logs nothing while it sends the verifiers', async () => {
+  // Logging everything for this database, as an operator debugging it might, auto_explain with parameters included.
+  const settings = {
+    log_statement: "'all'",
+    log_min_duration_statement: '0',
+    session_preload_libraries: "'auto_explain'",
+    'auto_explain.log_min_duration': '0',
+    'auto_explain.log_parameter_max_length': '-1',
+  };
+  for (const [name, value] of Object.entries(settings))
+    await scratch.query(`alter database enduva_migrate_test set ${name} = ${value}`);
   const client = new pg.Client({ connectionString: scratch.url });
   await client.connect();
+  const sent: string[] = [];
   const seen: Record<string, string>[] = [];
   const watched = {
     query: async (text: string, values?: unknown[]) => {
+      sent.push(text, ...(values ?? []).map(String));
       if (text.includes('set_config')) {
         const { rows } = await client.query<Record<string, string>>(
           `select current_setting('log_statement') as statement,
                   current_setting('log_min_duration_statement') as duration,
                   current_setting('log_min_error_statement') as error,
                   current_setting('log_parameter_max_length') as parameters,
-                  current_setting('log_parameter_max_length_on_error') as on_error`,
+                  current_setting('log_parameter_max_length_on_error') as on_error,
+                  current_setting('auto_explain.log_min_duration') as explain`,
         );
         seen.push(rows[0]!);
       }
@@ -135,13 +184,59 @@ it('sends the passwords only once the server logs neither statements nor their p
     },
   } as unknown as Pick<pg.Client, 'query'>;
   try {
+    const { rows } = await client.query<{ loaded: boolean }>(
+      "select current_setting('auto_explain.log_min_duration', true) = '0' as loaded",
+    );
+    expect(rows).toEqual([{ loaded: true }]);
     await bootstrap(watched, await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'), localPasswords);
   } finally {
     await client.end();
-    await scratch.query('alter database enduva_migrate_test reset log_statement');
-    await scratch.query('alter database enduva_migrate_test reset log_min_duration_statement');
+    for (const name of Object.keys(settings)) await scratch.query(`alter database enduva_migrate_test reset ${name}`);
   }
+  for (const password of Object.values(localPasswords))
+    expect(sent.filter((text) => text.includes(password))).toEqual([]);
   expect(seen).toHaveLength(5);
-  for (const settings of seen)
-    expect(settings).toEqual({ statement: 'none', duration: '-1', error: 'panic', parameters: '0', on_error: '0' });
+  for (const quiet of seen)
+    expect(quiet).toEqual({
+      statement: 'none',
+      duration: '-1',
+      error: 'panic',
+      parameters: '0',
+      on_error: '0',
+      explain: '-1',
+    });
+  // The verifiers are the passwords: every login still connects with its own.
+  for (const role of [
+    'enduva_migrator',
+    'enduva_api_login',
+    'enduva_worker_login',
+    'food_catalog_app',
+    'enduva_backup',
+  ] as const) {
+    const login = new pg.Client({ connectionString: urlAs(scratch.url, role, localPasswords[role]) });
+    await login.connect();
+    await login.end();
+  }
+});
+
+it('refuses a plaintext password given to bootstrap.sql by hand', async () => {
+  const client = new pg.Client({ connectionString: scratch.url });
+  await client.connect();
+  try {
+    await client.query('begin');
+    for (const role of [
+      'enduva_migrator',
+      'enduva_api_login',
+      'enduva_worker_login',
+      'food_catalog_app',
+      'enduva_backup',
+    ])
+      await client.query('select set_config($1, $2, true)', [`enduva.verifier.${role}`, 'plaintext-password-0123']);
+    await expect(client.query(await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'))).rejects.toThrow(
+      'is not a SCRAM-SHA-256 verifier',
+    );
+  } finally {
+    await client.query('rollback');
+    await client.end();
+  }
 });

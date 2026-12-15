@@ -4,7 +4,16 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { checkGate, parseGate, pendingMigrations, readMigrations, statementKeywords, urlAs } from '../src/migrate.js';
+import {
+  checkGate,
+  parseGate,
+  pendingMigrations,
+  readMigrations,
+  scramVerifier,
+  splitStatements,
+  transactionControl,
+  urlAs,
+} from '../src/migrate.js';
 
 const file = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256, sql: '' });
 const row = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256 });
@@ -77,27 +86,97 @@ describe('parseGate', () => {
   });
 });
 
-describe('statementKeywords', () => {
-  it('names the first keyword of each top-level statement only', () => {
+const firstWords = (sql: string) => splitStatements(sql).map(({ words }) => words[0]);
+
+describe('splitStatements', () => {
+  it('splits at top-level semicolons only and names each statement by its first word', () => {
     const sql = `
       -- commit; in a comment
       /* rollback; /* nested */ still a comment; */
       create table app.t (note text default 'it''s; commit;', "end;" int);
       do $$ begin perform 1; end $$;
       create function app.f() returns text language plpgsql as $body$ begin return 'x;'; end $body$;
-      select E'\\'; commit;', $1;
-      create function app.g() returns int language sql begin atomic select 1; select 2; end;
+      select E'\\'; commit;', e'it\\'s; end;', U&'a;b', $1;
+      do $é$ begin perform 1; end; $é$;
+      select a$b$c from t$1;
       COMMIT;
       End;`;
-    expect(statementKeywords(sql)).toEqual(['create', 'do', 'create', 'select', 'create', 'commit', 'end']);
+    expect(firstWords(sql)).toEqual(['create', 'do', 'create', 'select', 'do', 'select', 'commit', 'end']);
+  });
+
+  it('ends a -- comment at a carriage return as PostgreSQL does', () => {
+    expect(firstWords('create table t (id int); -- note\rcommit and chain;')).toEqual(['create', 'commit']);
+    expect(firstWords('create table t (id int); -- note\r\ncommit;')).toEqual(['create', 'commit']);
+    expect(firstWords('select 1 -- note\rfrom t;')).toEqual(['select']);
+  });
+
+  it('keeps each statement text exactly as written', () => {
+    expect(splitStatements("select ';';\n-- only a comment;\ncreate table t ();").map((s) => s.text)).toEqual([
+      "select ';'",
+      '\n-- only a comment;\ncreate table t ()',
+    ]);
+  });
+
+  it('refuses unterminated comments, strings, identifiers and dollar quotes', () => {
+    for (const sql of ['/* a', "select 'a", 'select "a', 'do $x$ begin', "select E'\\'"])
+      expect(() => splitStatements(sql)).toThrow('unterminated');
   });
 
   it('reads the baseline in well under a second', async () => {
     const started = performance.now();
     const files = await readMigrations(new URL('../../../db', import.meta.url).pathname);
-    const keywords = files.flatMap((f) => statementKeywords(f.sql));
+    const statements = files.map((f) => splitStatements(f.sql));
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(keywords.filter((k) => ['begin', 'commit', 'end', 'rollback', 'savepoint'].includes(k))).toEqual([]);
+    expect(statements.map((s) => transactionControl(s))).toEqual(files.map(() => undefined));
+  });
+});
+
+describe('transactionControl', () => {
+  const control = (sql: string) => transactionControl(splitStatements(sql));
+
+  it('names every statement that ends, starts or splits the transaction', () => {
+    const cases: Record<string, string> = {
+      commit: 'COMMIT',
+      'COMMIT AND CHAIN': 'COMMIT',
+      'commit and no chain': 'COMMIT',
+      'commit work': 'COMMIT',
+      "commit prepared 'x'": 'COMMIT',
+      'end transaction': 'END',
+      'end and chain': 'END',
+      rollback: 'ROLLBACK',
+      'rollback and chain': 'ROLLBACK',
+      'rollback to savepoint s': 'ROLLBACK',
+      "rollback prepared 'x'": 'ROLLBACK',
+      'abort and chain': 'ABORT',
+      "prepare transaction 'x'": 'PREPARE',
+      'savepoint s': 'SAVEPOINT',
+      'release savepoint s': 'RELEASE',
+      begin: 'BEGIN',
+      'start transaction': 'START',
+    };
+    for (const [statement, keyword] of Object.entries(cases))
+      expect(control(`create table t (id int); -- x\r${statement}; select 1;`)).toBe(keyword);
+  });
+
+  it('refuses SQL-standard function bodies instead of parsing them', () => {
+    expect(control('create function f() returns int language sql begin atomic select 1; end;')).toMatch('BEGIN ATOMIC');
+    // Valid SQL that merely looks like one is refused as well: the split never depends on telling them apart.
+    expect(control('select begin atomic from (values (1)) as t(begin); commit;')).toMatch('BEGIN ATOMIC');
+  });
+
+  it('lets transaction words inside bodies, strings and identifiers pass', () => {
+    expect(control(`do $$ begin commit; end $$; select 'commit', "end" from t; create table commits ();`)).toBe(
+      undefined,
+    );
+  });
+});
+
+describe('scramVerifier', () => {
+  it('has the format PostgreSQL stores', () => {
+    const verifier = scramVerifier('enduva-local-api', Buffer.alloc(16, 1));
+    expect(verifier).toMatch(/^SCRAM-SHA-256\$4096:AQEBAQEBAQEBAQEBAQEBAQ==\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$/);
+    expect(verifier).not.toContain('enduva-local-api');
+    expect(scramVerifier('enduva-local-api')).not.toBe(scramVerifier('enduva-local-api'));
   });
 });
 

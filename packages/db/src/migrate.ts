@@ -10,7 +10,7 @@
 //      never disagree. Each file starts as `enduva_owner`; one that creates another owner's objects switches itself.
 //
 // Self-contained (Node and `pg` only): packages/db/scripts/db.mjs runs this file directly, without a build.
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -212,9 +212,10 @@ async function readLedger(client: pg.Client): Promise<AppliedMigration[]> {
 }
 
 /**
- * Server logging off for the bootstrap transaction, before any password is sent: no statement, duration or sample log,
- * no failing statement, and no bind parameters (the passwords are parameters of `set_config`). Transaction-local, so
- * nothing else changes. Settings the superuser may set.
+ * Server logging off for the bootstrap transaction: no statement, duration or sample log, no failing statement, no
+ * bind parameters, and no auto_explain plans with their parameters (a placeholder setting if the module isn't
+ * loaded). Transaction-local, so nothing else changes. Settings the superuser may set. The runner never sends a
+ * plaintext password anyway (scramVerifier), so this keeps even the verifiers out of the log.
  */
 export const QUIET_LOGGING = [
   "set local log_statement = 'none'",
@@ -224,21 +225,42 @@ export const QUIET_LOGGING = [
   "set local log_min_error_statement = 'panic'",
   'set local log_parameter_max_length = 0',
   'set local log_parameter_max_length_on_error = 0',
+  'set local auto_explain.log_min_duration = -1',
+  'set local auto_explain.log_parameter_max_length = 0',
 ] as const;
 
-/** Runs bootstrap.sql in one transaction, with the passwords as transaction-local settings. */
+/**
+ * The SCRAM-SHA-256 verifier PostgreSQL stores for a password (RFC 5802, RFC 7677; the format of `pg_authid`), so
+ * `alter role … password '<verifier>'` sets the password without the password ever reaching the server. The
+ * passwords are printable ASCII, which SASLprep leaves as it is.
+ */
+export function scramVerifier(password: string, salt: Buffer = randomBytes(16), iterations = 4096): string {
+  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  const hmac = (key: Buffer, text: string) => createHmac('sha256', key).update(text).digest();
+  const storedKey = createHash('sha256').update(hmac(salted, 'Client Key')).digest();
+  const serverKey = hmac(salted, 'Server Key');
+  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+}
+
+/** Runs bootstrap.sql in one transaction, with the passwords' verifiers as transaction-local settings. */
 export async function bootstrap(
   client: Pick<pg.Client, 'query'>,
   sql: string,
   passwords: MigrateOptions['passwords'],
 ): Promise<void> {
-  for (const role of loginRoles)
+  for (const role of loginRoles) {
     if (passwords[role].length < 16) throw new MigrationError(`The password of ${role} needs at least 16 characters`);
+    if (!/^[\x20-\x7e]+$/.test(passwords[role]))
+      throw new MigrationError(`The password of ${role} may only contain printable ASCII characters`);
+  }
   await client.query('begin');
   try {
     for (const statement of QUIET_LOGGING) await client.query(statement);
     for (const role of loginRoles) {
-      await client.query('select set_config($1, $2, true)', [`enduva.password.${role}`, passwords[role]]);
+      await client.query('select set_config($1, $2, true)', [
+        `enduva.verifier.${role}`,
+        scramVerifier(passwords[role]),
+      ]);
     }
     await client.query(sql);
     await client.query('commit');
@@ -248,90 +270,162 @@ export async function bootstrap(
   }
 }
 
-const TRANSACTION_CONTROL = new Set(['begin', 'start', 'commit', 'end', 'rollback', 'abort', 'savepoint', 'release']);
+/** A top-level statement of a SQL text: its source text and its unquoted words, lower case, in order. */
+export interface SqlStatement {
+  readonly text: string;
+  readonly words: readonly string[];
+}
+
+// PostgreSQL's lexer (src/backend/parser/scan.l): identifier characters include every byte from 0x80 up; a `--`
+// comment ends at a carriage return or a line feed.
+const WORD_START = /[A-Za-z_\u0080-￿]/;
+const WORD_PART = /[A-Za-z0-9_$\u0080-￿]/;
+const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/y;
 
 /**
- * The first keyword of every top-level statement of a SQL text: comments, string literals, quoted identifiers and
- * dollar-quoted bodies are skipped, so a `BEGIN` inside a function body doesn't count. The `END` that closes a
- * `BEGIN ATOMIC` function body is not reported as a statement of its own.
+ * Splits a SQL text into its top-level statements the way PostgreSQL's lexer does: comments (`--` up to a carriage
+ * return or line feed, nested block comments), string constants (`E'…'` with backslash escapes), quoted identifiers
+ * and dollar-quoted bodies never end a statement and contribute no words. Statements without words (only comments)
+ * are dropped. An unterminated comment, string, identifier or dollar quote throws.
  */
-export function statementKeywords(sql: string): string[] {
-  const keywords: string[] = [];
-  const dollarTag = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
-  let atomic = false;
-  let statement = '';
-  const finish = () => {
-    const text = statement.trim().toLowerCase();
-    const first = text.split(/\s+/)[0] ?? '';
-    // Inside a `BEGIN ATOMIC` body the statements belong to the function, up to its `END`.
-    if (atomic) atomic = first !== 'end';
-    else if (first !== '') keywords.push(first);
-    if (/\bbegin\s+atomic\b/.test(text)) atomic = true;
-    statement = '';
+export function splitStatements(sql: string): SqlStatement[] {
+  const statements: SqlStatement[] = [];
+  let start = 0;
+  let words: string[] = [];
+  const finish = (end: number) => {
+    if (words.length > 0) statements.push({ text: sql.slice(start, end), words });
+    start = end + 1;
+    words = [];
+  };
+  const unterminated = (what: string): never => {
+    throw new MigrationError(`unterminated ${what}`);
   };
   let i = 0;
   while (i < sql.length) {
     const char = sql[i]!;
-    dollarTag.lastIndex = i;
-    const dollar = char === '$' && !/[A-Za-z0-9_]$/.test(statement) ? dollarTag.exec(sql) : null;
     if (sql.startsWith('--', i)) {
-      const end = sql.indexOf('\n', i);
-      i = end === -1 ? sql.length : end + 1;
-      statement += ' ';
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i += 1;
     } else if (sql.startsWith('/*', i)) {
       let depth = 0;
       do {
+        if (i >= sql.length) unterminated('block comment');
         const opens = sql.startsWith('/*', i);
         const closes = !opens && sql.startsWith('*/', i);
         depth += opens ? 1 : closes ? -1 : 0;
         i += opens || closes ? 2 : 1;
-      } while (depth > 0 && i < sql.length);
-      statement += ' ';
+      } while (depth > 0);
     } else if (char === "'" || char === '"') {
-      const escapes = char === "'" && /[eE]$/.test(statement);
+      // `E'…'` (a word that is exactly `e` right before the quote) is the only form with backslash escapes.
+      const escapes = char === "'" && /^e$/i.test(words.at(-1) ?? '') && /[eE]/.test(sql[i - 1] ?? '');
       i += 1;
-      while (i < sql.length) {
+      for (;;) {
+        if (i >= sql.length) unterminated(char === "'" ? 'string' : 'quoted identifier');
         if (escapes && sql[i] === '\\') i += 2;
         else if (sql[i] === char && sql[i + 1] === char) i += 2;
         else if (sql[i] === char) break;
         else i += 1;
       }
       i += 1;
-      statement += ' x ';
-    } else if (dollar !== null) {
-      const end = sql.indexOf(dollar[0], i + dollar[0].length);
-      i = end === -1 ? sql.length : end + dollar[0].length;
-      statement += ' x ';
+    } else if (char === '$') {
+      DOLLAR_TAG.lastIndex = i;
+      const tag = DOLLAR_TAG.exec(sql)?.[0];
+      if (tag === undefined) {
+        // A parameter (`$1`) or a lone dollar sign.
+        i += 1;
+        while (i < sql.length && /[0-9]/.test(sql[i]!)) i += 1;
+      } else {
+        const end = sql.indexOf(tag, i + tag.length);
+        if (end === -1) unterminated('dollar quote');
+        i = end + tag.length;
+      }
+    } else if (WORD_START.test(char)) {
+      const from = i;
+      while (i < sql.length && WORD_PART.test(sql[i]!)) i += 1;
+      words.push(sql.slice(from, i).toLowerCase());
+    } else if (/[0-9]/.test(char)) {
+      // Numbers, including `1e5` and `0x1F`, never start a word or a dollar quote.
+      while (i < sql.length && /[0-9A-Za-z_.]/.test(sql[i]!)) i += 1;
     } else if (char === ';') {
-      finish();
+      finish(i);
       i += 1;
     } else {
-      statement += char;
       i += 1;
     }
   }
-  finish();
-  return keywords;
+  finish(sql.length);
+  return statements;
+}
+
+// Statements that end, start or split the runner's transaction. PREPARE is refused as a whole (PREPARE TRANSACTION
+// ends it; a migration has no use for prepared statements either).
+const TRANSACTION_CONTROL = new Set([
+  'abort',
+  'begin',
+  'commit',
+  'end',
+  'prepare',
+  'release',
+  'rollback',
+  'savepoint',
+  'start',
+]);
+
+/** Why a migration file can't run inside the runner's transaction, or undefined. */
+export function transactionControl(statements: readonly SqlStatement[]): string | undefined {
+  for (const { words } of statements) {
+    if (TRANSACTION_CONTROL.has(words[0]!)) return words[0]!.toUpperCase();
+    // A SQL-standard body (`BEGIN ATOMIC … END`) has `;` inside it; dollar-quoted bodies don't. Refused rather than
+    // parsed, so a statement split never depends on recognising one.
+    if (words.some((word, index) => word === 'begin' && words[index + 1] === 'atomic'))
+      return 'BEGIN ATOMIC (use a dollar-quoted body)';
+  }
+  return undefined;
 }
 
 async function apply(client: pg.Client, file: MigrationFile): Promise<void> {
+  let statements: SqlStatement[];
+  try {
+    statements = splitStatements(file.sql);
+  } catch (error) {
+    throw new MigrationError(`${file.version}_${file.name}.sql: ${(error as Error).message}`);
+  }
   // A COMMIT or ROLLBACK in the file would end the runner's transaction early: what ran before it would stay without
-  // its ledger row (or the row without it). Refused before anything runs; the transaction ID check backs it up.
-  const control = statementKeywords(file.sql).find((keyword) => TRANSACTION_CONTROL.has(keyword));
+  // its ledger row. Refused before anything runs; runFile's guards back this up.
+  const control = transactionControl(statements);
   if (control !== undefined)
-    throw new MigrationError(`${file.version}_${file.name}.sql controls the transaction (${control.toUpperCase()})`);
+    throw new MigrationError(`${file.version}_${file.name}.sql controls the transaction (${control})`);
+  await runFile(client, file, statements);
+}
+
+/**
+ * Runs a file's statements in one transaction with its ledger row, guarded at run time as well:
+ *
+ * - the ledger row is written first; its deferred trigger (db/bootstrap.sql) fails any commit before the runner has
+ *   marked the file complete, so a COMMIT in the file rolls the file back instead of committing it;
+ * - the statements run one by one, and the transaction ID is compared after each, so a statement that ended the
+ *   transaction (a ROLLBACK, with or without CHAIN) stops the file before anything after it runs outside the
+ *   transaction.
+ */
+export async function runFile(
+  client: pg.Client,
+  file: MigrationFile,
+  statements: readonly Pick<SqlStatement, 'text'>[],
+): Promise<void> {
   await client.query('begin');
   try {
-    const before = await transactionId(client);
-    await client.query('set local role enduva_owner');
-    await client.query(file.sql);
-    if ((await transactionId(client)) !== before) throw new Error("the file left the runner's transaction");
-    await client.query('reset role');
     await client.query('insert into enduva_migrations.applied (version, name, sha256) values ($1, $2, $3)', [
       file.version,
       file.name,
       file.sha256,
     ]);
+    const transaction = await transactionId(client);
+    await client.query('set local role enduva_owner');
+    for (const { text } of statements) {
+      await client.query(text);
+      if ((await transactionId(client)) !== transaction) throw new Error("the file left the runner's transaction");
+    }
+    await client.query('reset role');
+    await client.query("select set_config('enduva.migration_complete', $1, true)", [file.version]);
     await client.query('commit');
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
@@ -339,8 +433,8 @@ async function apply(client: pg.Client, file: MigrationFile): Promise<void> {
   }
 }
 
-async function transactionId(client: pg.Client): Promise<string> {
-  const { rows } = await client.query<{ id: string }>('select pg_current_xact_id()::text as id');
+async function transactionId(client: pg.Client): Promise<string | null> {
+  const { rows } = await client.query<{ id: string | null }>('select pg_current_xact_id_if_assigned()::text as id');
   return rows[0]!.id;
 }
 

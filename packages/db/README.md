@@ -38,7 +38,7 @@ pnpm --filter @enduva/db db:stop        # stops both, keeps the data
 | Synthetic users | `athlete.a@example.com` / `enduva-local-a`, `athlete.b@example.com` / `enduva-local-b` (full accounts); `athlete.c@…` / `enduva-local-c` (no profile yet), `athlete.d@…` / `enduva-local-d` (profile only) |
 
 These passwords are local development values. Hosted environments pass theirs to the runner as environment variables; no
-SQL file contains one.
+SQL file contains one. Login passwords are printable ASCII; the runner sends only their SCRAM-SHA-256 verifiers.
 
 All checkouts on a machine share this database and the Supabase stack. For a database of its own, a checkout sets
 `ENDUVA_DB_PORT` and `COMPOSE_PROJECT_NAME` in the shell; the scripts and all test suites follow the port.
@@ -67,7 +67,10 @@ stays intact.
 image as the one-shot `db-migrate` container. Under one advisory lock it runs `db/bootstrap.sql` as the superuser, then,
 as `enduva_migrator`, every file of `db/migrations` that the ledger `enduva_migrations.applied` doesn't list, each in one
 transaction with its ledger row. It refuses an applied file that changed or went away, and a new file older than an
-applied one: rename it to a current timestamp. drizzle-kit only **generates** SQL. Never run `drizzle-kit push` or
+applied one: rename it to a current timestamp. A file may not control the transaction (`BEGIN`, `COMMIT`, `END`,
+`ROLLBACK`, `ABORT`, `SAVEPOINT`, `RELEASE`, `PREPARE`, `START`) or use a `BEGIN ATOMIC` body (use a dollar-quoted one);
+the runner refuses it before running anything, and at run time a deferred check on the ledger row and a transaction ID
+check after each statement roll back a file that ends the transaction anyway. drizzle-kit only **generates** SQL. Never run `drizzle-kit push` or
 `drizzle-kit migrate`.
 
 1. **Tables:** change the schema in [`src/schema`](src/schema), then run `pnpm --filter @enduva/db db:generate --name=<what>`.
