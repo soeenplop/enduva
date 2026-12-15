@@ -6,24 +6,23 @@
 #
 # The images are private on GHCR: Dokploy pulls them with its `ghcr.io` registry credentials (runbook).
 #
-# Privacy event log (ADR-0007 → Modes; runbook → Privacy event log). Enabled (the default): set
-# `COMPOSE_PROFILES=privacy-log`, `PRIVACY_LOG_DB_PASSWORD` and `PRIVACY_LOG_APP_PASSWORD` in Dokploy; the profile
-# starts the `privacy-log` Postgres and its one-shot `privacy-log-migrate`. Disabled: `PRIVACY_LOG_ENABLED=false` and
-# no profile; the stack then runs without the log container, and the API and the worker never connect to it. Compose
-# treats a failed `required: false` dependency as a warning, so the apps fail closed themselves: an enabled API or
-# worker without a usable log URL doesn't start, and API readiness is 503 until the log is provisioned and bound.
+# The database (ADR-0010): one Postgres service `postgres` with the schemas app, catalog, privacy_log and pgboss. The
+# one-shot `db-migrate` (API image) creates the roles and applies the migrations before the API and the worker start,
+# and only within the receipt the deploy renders into `@MIGRATION_GATE@` (deploy/scripts/deploy.sh). `db-backup` dumps
+# the database every night. No password may contain URL-reserved characters: each is part of a connection URL.
 
 name: enduva-production
 
 services:
   api:
-    networks: [default, catalog]
     image: '@IMAGE_API@'
     environment:
       NODE_ENV: production
-      # Transaction pooler as enduva_api_login (apps/api README, Environment).
-      DATABASE_URL: ${API_DATABASE_URL:?}
+      # The stack's own Postgres as enduva_api_login (apps/api README, Environment).
+      DATABASE_URL: postgresql://enduva_api_login:${DB_API_PASSWORD:?}@postgres:5432/enduva
       AUTH_ISSUER: ${AUTH_ISSUER:?}
+      # Cutover guard (docs/runbooks/cutover.md): users Auth created at or before this ISO time are refused. Empty: off.
+      AUTH_USERS_CREATED_AFTER: ${AUTH_USERS_CREATED_AFTER:-}
       # Traefik's own address(es) only, never the dokploy-network subnet (apps/api README, Client IPs). Required so
       # public per-IP rate limits (e.g. POST /v1/contact) bucket each visitor separately instead of Traefik's peer IP.
       TRUST_PROXY: ${TRUST_PROXY:?}
@@ -44,11 +43,6 @@ services:
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
       # Hevy sync (#293, apps/api README, Hevy sync): encrypts the stored Hevy API keys. Empty: the sync is off.
       HEVY_KEY_ENCRYPTION_KEY: ${HEVY_KEY_ENCRYPTION_KEY:-}
-      # The privacy event log below (ADR-0007), as its runtime role (INSERT and SELECT only): account deletions and
-      # consent changes are recorded there first.
-      PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
-      PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
-      FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:${FOOD_CATALOG_APP_PASSWORD:?}@food-catalog:5432/food_catalog
       # Contact form on the landing page (#281, apps/api README, Environment): Turnstile secret of the shared widget
       # and the sending-only Resend key. Never sent to a client.
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?}
@@ -60,22 +54,17 @@ services:
       AI_MODEL_SMART: ${AI_MODEL_SMART:?}
       AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
-      food-catalog-migrate:
+      db-migrate:
         condition: service_completed_successfully
-      # Only with the `privacy-log` profile (see the top of this file).
-      privacy-log-migrate:
-        condition: service_completed_successfully
-        required: false
     restart: unless-stopped
 
-  # Same image, pg-boss over the session pooler as enduva_worker_login (apps/api README, Worker).
+  # Same image, pg-boss as enduva_worker_login (apps/api README, Worker).
   worker:
-    networks: [default, catalog]
     image: '@IMAGE_API@'
     command: [--enable-source-maps, dist/worker.js]
     environment:
       NODE_ENV: production
-      DATABASE_URL: ${WORKER_DATABASE_URL:?}
+      DATABASE_URL: postgresql://enduva_worker_login:${DB_WORKER_PASSWORD:?}@postgres:5432/enduva
       GLITCHTIP_DSN: ${WORKER_GLITCHTIP_DSN:-}
       # Auth Admin API and Storage for account deletion and data export (apps/api README, Worker). Never sent to a
       # client.
@@ -88,10 +77,6 @@ services:
       APPLE_TOKEN_ENCRYPTION_KEY: ${APPLE_TOKEN_ENCRYPTION_KEY:?}
       # Hevy sync (#293, apps/api README, Hevy sync): encrypts the stored Hevy API keys. Empty: the sync is off.
       HEVY_KEY_ENCRYPTION_KEY: ${HEVY_KEY_ENCRYPTION_KEY:-}
-      # Records deletions that reached the privacy event log but not the database (ADR-0007). Runtime role only.
-      PRIVACY_LOG_ENABLED: ${PRIVACY_LOG_ENABLED:-true}
-      PRIVACY_LOG_DATABASE_URL: postgresql://privacy_log_app:${PRIVACY_LOG_APP_PASSWORD:-}@privacy-log:5432/privacy_log
-      FOOD_CATALOG_DATABASE_URL: postgresql://food_catalog_app:${FOOD_CATALOG_APP_PASSWORD:?}@food-catalog:5432/food_catalog
       # AI jobs (analyses, generation): AI provider (T17, OpenAI) and the model of each role (apps/api/.env.example). All four together; the key is
       # never logged or sent to a client.
       OPENAI_API_KEY: ${OPENAI_API_KEY:?}
@@ -99,87 +84,97 @@ services:
       AI_MODEL_SMART: ${AI_MODEL_SMART:?}
       AI_MODEL_VISION: ${AI_MODEL_VISION:?}
     depends_on:
-      food-catalog-migrate:
+      db-migrate:
         condition: service_completed_successfully
-      # Only with the `privacy-log` profile (see the top of this file).
-      privacy-log-migrate:
-        condition: service_completed_successfully
-        required: false
     healthcheck:
       disable: true
     restart: unless-stopped
 
-  # BLS and Open Food Facts on a private stack network. This database holds shared catalog data.
-  food-catalog:
+  # The one database (ADR-0010). On the stack's network without a domain; the port is published on the host's
+  # loopback interface only, for the catalog sync's cron job and an operator's restore (docs/runbooks/database.md).
+  # POSTGRES_PASSWORD is the superuser's, used only by `db-migrate`; the image sets it when the volume is new.
+  postgres:
     image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
-    networks: [catalog]
     environment:
-      POSTGRES_USER: food_catalog
-      POSTGRES_DB: food_catalog
-      POSTGRES_PASSWORD: ${FOOD_CATALOG_DB_PASSWORD:?}
+      POSTGRES_DB: enduva
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports:
+      - 127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432
     volumes:
-      - food-catalog-data:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, food_catalog, -d, food_catalog]
+      # Over TCP: the image's init server listens on the socket only, so this passes once the real server runs.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, enduva]
       interval: 5s
-      retries: 12
+      retries: 24
     restart: unless-stopped
 
-  # Applies catalog migrations and grants its runtime role before the API and worker start.
-  food-catalog-migrate:
+  # One-shot, before the API and the worker (node dist/db-migrate.js): roles, passwords and schemas (db/bootstrap.sql),
+  # then the missing migrations, each in one transaction with its ledger row. It refuses to start unless the ledger
+  # begins with the receipt's baseline and the image's files are the receipt's set; a failed deploy re-run as is
+  # continues where it stopped. Every run logs the ledger it found (docs/runbooks/deploy.md → Baseline by hand).
+  db-migrate:
     image: '@IMAGE_API@'
-    networks: [catalog]
-    command: [--enable-source-maps, dist/food-catalog-provision.js]
+    command: [--enable-source-maps, dist/db-migrate.js]
     environment:
-      FOOD_CATALOG_OWNER_URL: postgresql://food_catalog:${FOOD_CATALOG_DB_PASSWORD:?}@food-catalog:5432/food_catalog
+      DB_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/enduva
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?}
       FOOD_CATALOG_APP_PASSWORD: ${FOOD_CATALOG_APP_PASSWORD:?}
+      DB_BACKUP_PASSWORD: ${DB_BACKUP_PASSWORD:?}
+      DB_MIGRATION_GATE: '@MIGRATION_GATE@'
     depends_on:
-      food-catalog:
+      postgres:
         condition: service_healthy
     healthcheck:
       disable: true
     restart: 'no'
 
-  # Privacy event log (ADR-0007): its own Postgres and volume, outside the Supabase project, so a restore of the
-  # Supabase database or Storage can't roll it back. Only on the stack's network; no domain. Its bootstrap user is the
-  # owner and is used only by `privacy-log-migrate`; the API and the worker get the runtime role. Neither password may
-  # contain URL-reserved characters (both are part of connection URLs).
-  privacy-log:
+  # Nightly logical backup (ADR-0010 → Backups) as enduva_backup, which reads everything and writes nothing: the whole
+  # database in one consistent dump, so data and privacy log restore to the same point, and the roles without their
+  # passwords. Kept 14 days on the `db-backups` volume; the off-host copy is G1.4 (#32). Keep the script the same as
+  # in deploy/compose.yaml. Restore: docs/runbooks/database.md.
+  db-backup:
     image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
-    profiles: [privacy-log]
+    entrypoint: [sh, -euc]
+    command:
+      - |
+        # Chained with &&: `set -e` doesn't apply inside a function called as `backup || …`.
+        backup() {
+          stamp="$$(date -u +%Y%m%dT%H%M%SZ)"
+          pg_dump --format=custom --file="/backups/enduva-$$stamp.dump.partial" &&
+            pg_dumpall --roles-only --no-role-passwords --database=enduva --file="/backups/roles-$$stamp.sql" &&
+            mv "/backups/enduva-$$stamp.dump.partial" "/backups/enduva-$$stamp.dump" &&
+            echo "backup enduva-$$stamp.dump written" || return 1
+          find /backups -name 'enduva-*.dump' -mtime +"$$BACKUP_KEEP_DAYS" -delete
+          find /backups -name 'roles-*.sql' -mtime +"$$BACKUP_KEEP_DAYS" -delete
+          find /backups -name '*.partial' -mmin +360 -delete
+        }
+        if [ "$${BACKUP_ONCE:-}" = 1 ]; then backup; exit 0; fi
+        while true; do
+          now="$$(date -u +%s)"
+          next="$$(date -u -d "$$BACKUP_AT" +%s)"
+          if [ "$$next" -le "$$now" ]; then next=$$((next + 86400)); fi
+          sleep $$((next - now))
+          backup || echo 'backup FAILED' >&2
+        done
     environment:
-      POSTGRES_USER: privacy_log
-      POSTGRES_DB: privacy_log
-      # `:-`, not `:?`: Compose checks required variables of every service, also of an inactive profile. Without it
-      # the container refuses to initialise, which stops an enabled deploy just the same.
-      POSTGRES_PASSWORD: ${PRIVACY_LOG_DB_PASSWORD:-}
+      PGHOST: postgres
+      PGDATABASE: enduva
+      PGUSER: enduva_backup
+      PGPASSWORD: ${DB_BACKUP_PASSWORD:?}
+      # UTC.
+      BACKUP_AT: '02:30'
+      BACKUP_KEEP_DAYS: '14'
     volumes:
-      - privacy-log-data:/var/lib/postgresql
-    healthcheck:
-      test: [CMD, pg_isready, -U, privacy_log, -d, privacy_log]
-      interval: 5s
-      retries: 12
-    restart: unless-stopped
-
-  # One-shot, before the API and the worker: creates the log's table, its append-only trigger and the runtime role
-  # with the owner's credentials (node dist/privacy-log-provision.js). Idempotent; runs on every deploy.
-  privacy-log-migrate:
-    image: '@IMAGE_API@'
-    profiles: [privacy-log]
-    command: [--enable-source-maps, dist/privacy-log-provision.js]
-    environment:
-      PRIVACY_LOG_OWNER_URL: postgresql://privacy_log:${PRIVACY_LOG_DB_PASSWORD:-}@privacy-log:5432/privacy_log
-      # Provisioning refuses an empty or short password, which stops an enabled deploy.
-      PRIVACY_LOG_APP_PASSWORD: ${PRIVACY_LOG_APP_PASSWORD:-}
-      # The main database as the worker: binds a log this run created, and fails (stopping the deploy) if the
-      # database is bound to another log, e.g. after the log volume was lost (ADR-0007).
-      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?}
+      - db-backups:/backups
     depends_on:
-      privacy-log:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     healthcheck:
       disable: true
-    restart: 'no'
+    restart: unless-stopped
 
   web:
     image: '@IMAGE_WEB@'
@@ -212,9 +207,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  privacy-log-data:
-  food-catalog-data:
-
-networks:
-  catalog:
-    internal: true
+  postgres-data:
+  db-backups:
