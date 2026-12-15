@@ -28,7 +28,7 @@ process with exit code 1 and a list of the offending variable names (never their
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | required | Transaction-pooler URL as `enduva_api_login` (`<role>.<tenant>` through the pooler). Any other user is refused, and so is any query parameter but `sslmode`, `sslrootcert` and `uselibpqcompat` (node-postgres lets `?user=` or `?options=` override the URL). Readiness also checks `current_user` |
+| `DATABASE_URL` | required | The application database ([ADR-0010](../../docs/adr/0010-self-hosted-postgres.md)) as `enduva_api_login`, locally `postgresql://enduva_api_login:enduva-local-api@127.0.0.1:54340/enduva`. Any other user is refused, and so is any query parameter but `sslmode`, `sslrootcert` and `uselibpqcompat` (node-postgres lets `?user=` or `?options=` override the URL). Readiness also checks `current_user` |
 | `DATABASE_POOL_MAX` | `10` | Pool size per process (06-deployment → Connection budget) |
 | `DATABASE_CONNECT_TIMEOUT_MS` | `5000` | How long a checkout may wait for a connection, queued or new, before it fails |
 | `NODE_ENV` | `development` | `development`, `test` or `production` |
@@ -41,8 +41,6 @@ process with exit code 1 and a list of the offending variable names (never their
 | `GLITCHTIP_DSN` | empty | DSN of the GlitchTip `api` project. Empty or unset turns error tracking off (see Error tracking) |
 | `SUPABASE_URL` + `SUPABASE_SECRET_KEY` | unset | Supabase project URL and secret key, set together, for Storage: the API streams data exports to their owner (see Data export). Unset: downloads answer `503 storage_unavailable`. The key is never logged |
 | `AUTH_SECRET_KEY` | `SUPABASE_SECRET_KEY` | Secret key the API calls Supabase Auth with at `AUTH_ISSUER` (session check, revocation mirror, deletion mark, share owners; ADR-0010). One of the two is required in production; without either, every authenticated request answers `503 auth_unavailable`. Never logged |
-| `PRIVACY_LOG_ENABLED` | `true` | `false` turns the privacy event log off (ADR-0007 → Modes): no connection to it, deletions and consent changes proceed unlogged, the worker doesn't reconcile, readiness reports `"privacyLog": "disabled"`, and `dist/privacy-replay.js` refuses to run. API and worker |
-| `PRIVACY_LOG_DATABASE_URL` | unset | The privacy event log's own Postgres as its runtime role (see Privacy event log), for the API and the worker. Unset or unreachable: `DELETE /v1/me` and `PUT /v1/me/consents/{purpose}` answer `503 privacy_log_unavailable` and change nothing, and the worker doesn't reconcile deletions from the log. Never logged |
 | `APPLE_SIGNIN_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_P8`, `APPLE_TOKEN_ENCRYPTION_KEY` | unset | Sign in with Apple, set together (see Sign in with Apple). The `.p8` is base64 of the PEM; the token key is 32 bytes, base64. Unset: `POST /v1/me/apple/tokens` answers `503 apple_unavailable`. Never logged |
 | `APPLE_IOS_CLIENT_ID` / `APPLE_WEB_CLIENT_ID` | `de.enduva.app` / `de.enduva.web` | Apple client IDs: the bundle ID and the web Services ID |
 | `APPLE_WEB_REDIRECT_URI` | `https://app.enduva.de/auth/apple` | Return URL of the web re-auth, registered on the Services ID |
@@ -55,7 +53,8 @@ process with exit code 1 and a list of the offending variable names (never their
 | `API_PUBLIC_URL` | `https://api.enduva.de` | The API's public URL without a trailing slash: the base of Hevy webhook URLs and short-lived meal-photo upload links |
 | `AUTH_JWT_ALGORITHM` | `ES256` | The one asymmetric algorithm the project signs access tokens with: `ES256` or `RS256`. HS256 and `none` are never accepted |
 
-Locally, start the database with `pnpm --filter @enduva/db db:start` and `db:reset` ([`packages/db`](../db/README.md)).
+Locally, start the application database and the Supabase stack (Auth, Storage) with `pnpm --filter @enduva/db db:start`
+([`packages/db`](../../packages/db/README.md)).
 Never point a local process at a hosted project.
 
 ## Worker
@@ -64,12 +63,11 @@ Never point a local process at a hosted project.
 ([`src/worker.ts`](src/worker.ts)). Its environment is `DATABASE_URL`, `DATABASE_POOL_MAX` (default `5`),
 `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (see Account deletion), the four Apple variables above and `APPLE_AUTH_URL`
 (see Sign in with Apple), `HEVY_KEY_ENCRYPTION_KEY` and `HEVY_API_URL` (see Hevy sync), `GLITCHTIP_DSN` (its own `worker` project), `NODE_ENV` and `LOG_LEVEL`, validated like the API's. `DATABASE_URL`
-must connect as `enduva_worker_login` through Supabase's **session** pooler (port 5432 on the pooler host), never
-the transaction pooler: each connection switches to `enduva_worker` once and keeps that role for its session. Locally use the direct port,
-`postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres`.
+must connect to the application database as `enduva_worker_login`; each connection switches to `enduva_worker` once and
+keeps that role for its session. Locally `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54340/enduva`.
 
 - The `pgboss` schema and its queues come from a migration
-  ([`20261128121701_job_queue.sql`](../../supabase/migrations/20261128121701_job_queue.sql)). The worker starts pg-boss
+  ([`20261214020200_baseline_job_queue.sql`](../../db/migrations/20261214020200_baseline_job_queue.sql)). The worker starts pg-boss
   with `migrate: false` and only reads and writes jobs. A pg-boss upgrade that changes its schema version needs a
   new migration in the same PR.
 - At every start it enqueues one job on the `smoke` queue and consumes it. The deploy smoke test checks that a
@@ -84,35 +82,27 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   retried on the next run. It needs `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `SUPABASE_SECRET_KEY`
   (never logged), set together; without them the worker runs no deletions and says so at start. Locally:
   `SUPABASE_URL=http://127.0.0.1:54321` and the `SECRET_KEY` from `supabase status`.
-- **Privacy event log** (G1.3, [ADR-0007](../../docs/adr/0007-privacy-event-log.md),
-  [`src/privacy-log`](src/privacy-log)): account deletions, consent changes and health-data purges are appended to a Postgres of their own, outside the Supabase project, and the API waits until
-  the event is durable before it records the change, so a restore of the Supabase database or Storage can't undo
-  them. The log is provisioned by `node dist/privacy-log-provision.js` with the owner's credentials
-  (`PRIVACY_LOG_OWNER_URL`, `PRIVACY_LOG_APP_PASSWORD`); the API and the worker use the runtime role, which may only
-  insert and read. Changes of one user's purpose are serialised (a transaction advisory lock from before the log
-  write until the commit), so the log's order is the order they took effect in. A deletion has one event per user
-  (a name-based ID); if the request stops between its log write and its commit, the worker finds the event on its
-  next run, records the deletion and purges ([`src/account-deletion/reconcile.ts`](src/account-deletion/reconcile.ts)).
-  The main database remembers which log it belongs to (`app.privacy_log_binding`, bound explicitly by the provisioning
-  run that created the log); until it is bound, and for a log with another identity (lost volume, recreated empty),
-  privacy writes answer `503 privacy_log_unavailable` with an error naming the cause, and a deploy that recreated the
-  log stops at the provisioning step; recovery in ADR-0007. The e2e tests provision a database of their own on the local Supabase
-  Postgres as the stand-in, all with one local identity (`PRIVACY_LOG_INSTANCE_ID`, local stacks only).
+- **Privacy event log** (G1.3, [ADR-0007](../../docs/adr/0007-privacy-event-log.md), ADR-0010 → Privacy log,
+  [`src/privacy-log`](src/privacy-log)): account deletions, consent changes and health-data purges are appended to
+  `privacy_log.events` in the transaction that makes the change, so there is never one without the other. The table
+  is append-only for everyone (its owner included); the API and the worker roles may only insert and read. Changes
+  of one user's purpose are serialised (a transaction advisory lock), so the log's order is the order they took
+  effect in. A deletion has one event per user (a name-based ID).
 - **Health-data purge** (issue #212, G1.3, [`src/consent/health-purge.ts`](src/consent/health-purge.ts)): once a
   user's `health_data` consent has been withdrawn for 30 days without a new grant, the worker (every 15 s, with the
   account jobs) writes a `health_data_purge` event with the cutoff to the privacy log under the consent endpoint's
-  lock, then calls `app.purge_health_data(cutoff)` in the same transaction, which deletes the user's health data
+  lock, and calls `app.purge_health_data(cutoff)` in the same transaction, which deletes the user's health data
   created before the cutoff (activities, imports, VO2max, body metrics, diary and water entries, workouts, active
   energy, medication, the nutrition goal, thresholds, food recognitions, overall analyses, Hevy workout links, a height
   written before the cutoff, and the derived load series) and expires every sync cursor of the user (feed lock first;
   nothing changes on a repeat), and after the commit removes their
   objects last written before the cutoff in `activity-streams`, `activity-files` and `meal-photos`. A failed object
   removal stays pending in `app.health_data_purges` and is retried. Account, settings, consents, devices, custom
-  foods, routines and exercises stay. With the log enabled but not configured no purge runs; with the log disabled
-  purges run unlogged.
+  foods, routines and exercises stay. If the event can't be written, nothing is purged.
 - **Privacy-log replay** ([`src/privacy-replay.ts`](src/privacy-replay.ts), [`src/privacy-log/replay.ts`](src/privacy-log/replay.ts)):
-  after any restore of the Supabase database or Storage, run `node dist/privacy-replay.js` (same image) **with the
-  API and the worker stopped** and before they start. It applies the **entire** log, idempotently: every deleted
+  after any restore of the database or Storage, run `node dist/privacy-replay.js` (same image) **with the API and the
+  worker stopped** and before they start. It first reconciles deletions and revoked sessions recorded at Auth (ADR-0010:
+  the record a database restore can't roll back), then applies the **entire** log, idempotently: every deleted
   account gets its marker and is purged again (also if the restored marker says complete, since Storage may be
   older); with no worker running, restored `active` jobs of those users are stale and are deleted too. Each user's
   consent per purpose is set to its latest event, a withdrawal at its logged time (an Auth user without a profile gets
@@ -120,9 +110,8 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
   grant ended is withdrawn at that time), and each user's latest health-data purge is applied with its logged cutoff
   (`app.replay_health_data_purge`: the event is the proof, the restored consents aren't consulted), Storage checked
   separately. Needs `API_DATABASE_URL` (API
-  login), `WORKER_DATABASE_URL` (worker login, session pooler), `PRIVACY_LOG_DATABASE_URL` (runtime role),
-  `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
-  applied, the API and the worker may start. 1: it failed (an unprovisioned or replaced log, a restored database not bound to a log: name the verified log's identity in `PRIVACY_LOG_EXPECTED_INSTANCE`, Auth or Storage down, …); fix the
+  login), `WORKER_DATABASE_URL` (worker login), `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and the Apple variables (revocation). It logs counts only. Exit code 0: all
+  applied, the API and the worker may start. 1: it failed (Auth or Storage down, …); fix the
   cause and run it again, it resumes. 2: deletions are still pending; keep the system in maintenance mode, make sure
   no worker runs, and run it again.
 - **Sign in with Apple** (0.14, [`src/apple`](src/apple)): before deleting the rows, the purge revokes every stored
@@ -205,7 +194,7 @@ the transaction pooler: each connection switches to `enduva_worker` once and kee
 - **Database:** one pg pool on `DATABASE_URL` ([ADR-0002](../../docs/adr/0002-db-access-and-rls.md)). It connects
   lazily, so the API starts and stays live while the database is down. A request whose `claims` were set by the
   auth guard runs its handler in **one** `withUserTx` transaction as `enduva_api`, with the claims set
-  transaction-locally, so it works with the transaction pooler. The transaction commits before the response is sent
+  transaction-locally. The transaction commits before the response is sent
   and rolls back if the handler throws. Handlers take it with the `@RequestTx()` parameter decorator and pass it to
   services; using it on a route without verified claims fails with a `500`. Requests without claims get no
   transaction.
@@ -350,7 +339,7 @@ handlers use the same schemas: request bodies are parsed with them, and response
   unexpected and hostile errors), log redaction and throttling.
 - `test/dist.e2e.test.ts` runs the SWC build with plain `node`: it boots, serves `/v1/health`, and refuses to boot
   with an invalid environment. The worker entrypoint refuses any login but `enduva_worker_login`.
-- `test/database.e2e.test.ts` runs against the **local** Supabase stack through the transaction pooler, with access
+- `test/database.e2e.test.ts` runs against the **local** stack (the application database as the API login), with access
   tokens from real sign-ins through the local Auth server: readiness, a request transaction as `enduva_api` under
   RLS, rollback, and a failed query whose parameter stays out of the logs.
   Without a running stack its tests are reported as skipped (`SKIPPED, not running` in the suite name), as in CI.

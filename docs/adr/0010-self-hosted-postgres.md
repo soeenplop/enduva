@@ -520,6 +520,35 @@ The steps, with the **point of no return** marked:
    described under Cutover: the combined, main-targeting head is reviewed again and its required checks pass before
    the single merge.
 
+### Amendments from delivery step 3 (2026-12-15)
+
+Step 3 ([#608](https://github.com/soeenplop/enduva/issues/608)) kept the security model above and chose the simpler
+variant where this ADR describes a more elaborate one (owner: a running product over rare edge cases):
+
+- **Baseline layout:** the rewritten history is one baseline split into topic files (`db/migrations/2026121402xxxx_baseline_*.sql`:
+  tables, account, job queue, sync, activities, strength, plans, nutrition, coach, health-data purge, catalog,
+  privacy log, exercise library), not the old files edited one by one. Data-only steps of the old history (backfills,
+  one-off cleanups) are left out: a fresh database has no data. Every file runs as `enduva_owner` unless it switches
+  role itself (`set role catalog_owner`, `privacy_log_owner`, `enduva_definer`).
+- **Runner:** the ledger `enduva_migrations.applied` keeps each file's SHA-256 and the runner refuses an applied file
+  whose content changed. The receipt gate on the expected baseline and `GET /v1/health/migrations` are step 4.
+- **Passwords:** bootstrap reads the login passwords from transaction-local settings (`enduva.password.<role>`) that
+  the runner sets, not from psql variables, so no shell or psql is needed in the image.
+- **Catalog access:** the API and the worker read the catalog in their normal request or job transaction (their roles
+  have `SELECT` on `catalog`). `food_catalog_app` is the login of the import jobs and the scheduled catalog sync only;
+  it may replace the BLS rows, write OFF products through `catalog.off_import_products()`, prune OFF products and keep
+  the sync cursor in `catalog.sync_state`.
+- **Temporary objects:** `TEMP` on the database is revoked from `PUBLIC`, so no role can shadow a function's objects
+  with temporary ones.
+- **Privacy log:** `privacy_log.events` has no row-level security (only the replay reads across users; the log holds no
+  health data). A `DELETE /v1/me` whose Auth mark fails answers `503 auth_unavailable` and stores nothing, its event
+  included.
+- **JIT** is off for the application database (bootstrap): on our short RLS-filtered queries it cost more than it
+  saved.
+- **Local development:** `db:new <name>` creates an empty migration for hand-written SQL (instead of `db:custom`);
+  the local Supabase stack also excludes PostgREST and Supavisor (`db:start`), since nothing uses the Data API or the
+  pooler any more.
+
 ## Consequences
 
 - **The `auth` schema is no longer part of our trust model.** The request path depends on Supabase Auth being

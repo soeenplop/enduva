@@ -181,8 +181,8 @@ reflow in light and dark. Uncaught page errors, hydration errors included, fail 
 [`e2e/preview.ts`](e2e/preview.ts) starts `vite preview` on port 0 and uses the address its own process reports, so the
 tests can never reach another server. The landing page's reflow check lives in [`apps/landing/e2e`](../landing/e2e).
 
-[`e2e/auth.test.ts`](e2e/auth.test.ts) runs sign-in end to end against the local Supabase stack (`pnpm --filter
-@enduva/db db:start`) and the built API, which it starts itself ([`e2e/local-stack.ts`](e2e/local-stack.ts)):
+[`e2e/auth.test.ts`](e2e/auth.test.ts) runs sign-in end to end against the local stacks (`pnpm --filter
+@enduva/db db:start`: the application database, Auth and Storage) and the built API, which it starts itself ([`e2e/local-stack.ts`](e2e/local-stack.ts)):
 
 - sign up → the confirmation mail from Mailpit → confirm (typing the address) → edit the profile (saved, still there
   after a reload) → sign out → a wrong password → sign in. The login and session cookies are `HttpOnly` and

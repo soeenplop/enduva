@@ -60,7 +60,7 @@ Key points:
 | Package manager / build | pnpm workspaces + Turborepo | Remote caching optional |
 | API framework | NestJS 11+ (runtime packages only, no Nest CLI) | Built with `@swc/cli` + `@swc/core` directly (`legacyDecorator`, `decoratorMetadata`). Dev: `swc --watch` + `node --watch` |
 | Validation & contracts | Zod 4 schemas in `packages/contracts` | Shared by API + web. OpenAPI generated from them |
-| ORM / migrations | Drizzle ORM + drizzle-kit | drizzle-kit generates SQL into `supabase/migrations/`. RLS policies in SQL |
+| ORM / migrations | Drizzle ORM + drizzle-kit | drizzle-kit generates SQL into `db/migrations/`, applied by our own runner ([ADR-0010](../adr/0010-self-hosted-postgres.md)). RLS policies in SQL |
 | Jobs | pg-boss behind a `JobQueue` interface | Runs on Supabase Postgres (session pooler). Supabase Queues/pgmq rejected (see T16) |
 | AI | Vercel AI SDK (`ai`) with OpenAI provider | Structured output via Zod, tool calling for the coach. Model IDs via env |
 | Web | React 19 + TanStack Start 1.x (TanStack Router, Vite, SSR, Node server output; exact output preset pinned in 0.12a) | TanStack Query (generated API client; **a new `QueryClient` per SSR request/router instance**, never a module-level singleton, so no user's data can leak through a shared server cache), TanStack Form, TanStack Table, Paraglide JS (i18n), Tailwind CSS 4, Radix-based components (shadcn/ui pattern), MapLibre GL (`react-map-gl`), Recharts/ECharts |
