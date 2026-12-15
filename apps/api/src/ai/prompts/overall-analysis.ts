@@ -98,7 +98,8 @@ part of total expenditure. Do not infer a full energy balance or invent a target
 meals logged: the diary may be incomplete. Medication periods are context only, as the user configured them: never
 comment on the medication, its dose or whether to take it, and give no medical advice or diagnoses. If a block is
 missing, don't mention it and don't guess its content. If there is little data, say so briefly and keep the
-recommendations general.`,
+recommendations general. State a pace as e.g. 6:16 min/km (swims 1:55 min/100 m) and a ride's speed in km/h; never
+use m/s.`,
   de: `Du bist Ausdauer- und Krafttrainer. Schreibe eine Gesamtanalyse des aktuellen Zustands der Sportlerin oder des
 Sportlers, auf Deutsch, anhand der Daten unten: Ausdauer, Kraft, Trainingsbelastung, Ernährung, Medikation und Körper,
 soweit vorhanden.
@@ -117,13 +118,14 @@ ab und erfinde kein Ziel. Vergleiche keine Tage mit wenigen erfassten Mahlzeiten
 Medikationsphasen sind nur Kontext, so wie die Person sie eingetragen hat:
 kommentiere nie das Medikament, seine Dosis oder ob es genommen werden soll, und gib keine medizinischen Ratschläge
 oder Diagnosen. Fehlt ein Block, erwähne ihn nicht und rate seinen Inhalt nicht. Gibt es wenige Daten, sage das kurz
-und halte die Empfehlungen allgemein.`,
+und halte die Empfehlungen allgemein. Gib eine Pace z. B. als 6:16 min/km an (Schwimmen 1:55 min/100 m) und das Tempo
+einer Radfahrt in km/h; verwende nie m/s.`,
 } as const;
 
 /** What the blocks and units mean; the same for both languages, like the data. The coach's overview sends it too. */
-export const OVERALL_LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale. Days and weeks count back from today.
+export const OVERALL_LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the TSS scale; pace as m:ss min/km (swims min/100 m). Days and weeks count back from today.
 - trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore today; vo2max now and 8 weeks earlier;
-  thresholds (hrMax, hrRest, lthr, thresholdSpeedMps, cssMps).
+  thresholds (hrMax, hrRest, lthr, thresholdPace, css as a pace per 100 m).
 - loadBalance: rampRate (CTL change over 7 days), monotony and strain of the last 7 days, weekLoad; split of the load
   between endurance sessions and strength workouts over the last 7 and 28 days.
 - sports: endurance volume per sport, recent = the last 4 weeks, previous = the 4 weeks before; metresPerBeat is
@@ -154,7 +156,7 @@ export type OverallAnalysisOutput = z.output<typeof OverallAnalysisOutput>;
 
 export const overallAnalysisPrompt = definePrompt({
   id: 'overall-analysis',
-  version: 2,
+  version: 3,
   feature: 'overall_analysis',
   output: OverallAnalysisOutput,
   render: (input: OverallInput, locale) => ({

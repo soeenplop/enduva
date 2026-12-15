@@ -4,7 +4,11 @@ import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { thresholdsOn } from '../../training-load/thresholds.js';
+import { formatPace } from './pace.js';
 import { round } from './round.js';
+
+/** The thresholds the model gets as a pace, under their model names (`estimated` lists those names). */
+const MODEL_THRESHOLD_KEYS: Readonly<Record<string, string>> = { thresholdSpeedMps: 'thresholdPace', cssMps: 'css' };
 
 /** The days before `day` the load trend is read at. */
 export const LOAD_TREND_DAYS = [0, 7, 28] as const;
@@ -32,8 +36,10 @@ export interface TrainingLoadContext {
     readonly hrMax?: number;
     readonly hrRest?: number;
     readonly lthr?: number;
-    readonly thresholdSpeedMps?: number;
-    readonly cssMps?: number;
+    /** Threshold pace, `m:ss min/km`. */
+    readonly thresholdPace?: string;
+    /** Critical swim speed as a pace, `m:ss min/100 m`. */
+    readonly css?: string;
     /** Values estimated by the server rather than set by the user. */
     readonly estimated?: readonly string[];
   };
@@ -80,9 +86,11 @@ export async function trainingLoadContext(
     ...(t.hrMax === undefined ? {} : { hrMax: round(t.hrMax, 0)! }),
     ...(t.hrRest === undefined ? {} : { hrRest: round(t.hrRest, 0)! }),
     ...(t.lthr === undefined ? {} : { lthr: round(t.lthr, 0)! }),
-    ...(t.thresholdSpeedMps === undefined ? {} : { thresholdSpeedMps: round(t.thresholdSpeedMps, 2)! }),
-    ...(t.cssMps === undefined ? {} : { cssMps: round(t.cssMps, 2)! }),
-    ...(t.estimated === undefined || t.estimated.length === 0 ? {} : { estimated: [...t.estimated] }),
+    ...(t.thresholdSpeedMps === undefined ? {} : { thresholdPace: formatPace(t.thresholdSpeedMps)! }),
+    ...(t.cssMps === undefined ? {} : { css: formatPace(t.cssMps, true)! }),
+    ...(t.estimated === undefined || t.estimated.length === 0
+      ? {}
+      : { estimated: t.estimated.map((key) => MODEL_THRESHOLD_KEYS[key] ?? key) }),
   };
   const current = vo2[0]?.current ?? null;
   const context: TrainingLoadContext = {

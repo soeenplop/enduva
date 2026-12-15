@@ -277,7 +277,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
     expect(card.plan!.weeks[3]).toEqual({ startDate: addDays(monday, 21), sessions: 3, durationS: 8100 });
     expect(result).toMatchObject({ planId: card.plan!.planId, sessionCount: 15 });
     const created = await plan(user, card.plan!.planId);
-    expect(created).toMatchObject({ source: 'ai', aiPrompt: 'coach-chat@4', aiModel: 'fixture-model' });
+    expect(created).toMatchObject({ source: 'ai', aiPrompt: 'coach-chat@5', aiModel: 'fixture-model' });
     expect(created.sessions).toHaveLength(15 + 5 * 5);
     expect(created.sessions.filter((s) => s.date === addDays(monday, 1))).toMatchObject([
       { kind: 'endurance', sortOrder: 0 },
