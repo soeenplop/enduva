@@ -363,53 +363,57 @@ describe.skipIf(stack === undefined)(
       await close();
     });
 
-    it('adds nothing when the dialog closes while the chosen foods are still loading (#649)', async () => {
-      const user = await newUser();
-      await app.call(
-        user,
-        'POST',
-        '/custom-foods',
-        {
-          name: 'Pasta bake',
-          basis: 'g',
-          nutrients: { energyKcal: 150, protein: 7, fat: 5, carbohydrate: 18 },
-          origin: 'manual',
-        },
-        201,
-      );
-      const { page, errors, close } = await app.open(user);
-      await page.goto(`${app.origin()}/nutrition/dishes/new?date=${DATE}&meal=dinner`);
-      await page.getByRole('heading', { level: 1, name: 'Dish without a recipe' }).waitFor();
-      await page.getByRole('button', { name: 'Recognise with AI' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Recognise a meal' });
-      await dialog.getByLabel('What did you eat?').fill('Pasta bake with salad');
-      await dialog.getByRole('button', { name: 'Recognise' }).click();
-      await dialog.getByRole('button', { name: 'Skip' }).click({ timeout: 30_000 });
-      await dialog.getByRole('heading', { name: 'Check the items' }).waitFor();
-      for (const name of ['Mixed salad', 'Salad dressing (vinaigrette)'])
-        await dialog.getByRole('group', { name, exact: true }).getByLabel('Add this item').uncheck();
-      const bakeFood = dialog.getByRole('group', { name: 'Pasta bake', exact: true }).getByLabel('Food');
-      const custom = bakeFood.locator('option', { hasText: 'Pasta bake · 150 kcal per 100 g' });
-      await bakeFood.selectOption({ value: (await custom.getAttribute('value'))! });
+    it.each(['close button', 'Escape key'] as const)(
+      'adds nothing when the dialog closes (%s) while the chosen foods are still loading (#649)',
+      async (closing) => {
+        const user = await newUser();
+        await app.call(
+          user,
+          'POST',
+          '/custom-foods',
+          {
+            name: 'Pasta bake',
+            basis: 'g',
+            nutrients: { energyKcal: 150, protein: 7, fat: 5, carbohydrate: 18 },
+            origin: 'manual',
+          },
+          201,
+        );
+        const { page, errors, close } = await app.open(user);
+        await page.goto(`${app.origin()}/nutrition/dishes/new?date=${DATE}&meal=dinner`);
+        await page.getByRole('heading', { level: 1, name: 'Dish without a recipe' }).waitFor();
+        await page.getByRole('button', { name: 'Recognise with AI' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Recognise a meal' });
+        await dialog.getByLabel('What did you eat?').fill('Pasta bake with salad');
+        await dialog.getByRole('button', { name: 'Recognise' }).click();
+        await dialog.getByRole('button', { name: 'Skip' }).click({ timeout: 30_000 });
+        await dialog.getByRole('heading', { name: 'Check the items' }).waitFor();
+        for (const name of ['Mixed salad', 'Salad dressing (vinaigrette)'])
+          await dialog.getByRole('group', { name, exact: true }).getByLabel('Add this item').uncheck();
+        const bakeFood = dialog.getByRole('group', { name: 'Pasta bake', exact: true }).getByLabel('Food');
+        const custom = bakeFood.locator('option', { hasText: 'Pasta bake · 150 kcal per 100 g' });
+        await bakeFood.selectOption({ value: (await custom.getAttribute('value'))! });
 
-      // The custom food's lookup is held back; the dialog closes before it answers.
-      let held = 0;
-      await page.route('**/_serverFn/**', async (route) => {
-        held++;
-        await new Promise((resolve) => setTimeout(resolve, 3_000));
-        await route.continue().catch(() => undefined);
-      });
-      await dialog.getByRole('button', { name: 'Add as ingredients' }).click();
-      await expect.poll(() => held).toBeGreaterThan(0);
-      await dialog.getByRole('button', { name: 'Close' }).click();
-      await dialog.waitFor({ state: 'detached' });
-      await page.waitForTimeout(4_000);
-      await page.unroute('**/_serverFn/**');
-      expect(await page.getByLabel('Amount of Pasta bake').count()).toBe(0);
-      await page.getByText('No ingredients yet.', { exact: false }).waitFor();
-      expect(errors).toEqual([]);
-      await close();
-    });
+        // The custom food's lookup is held back; the dialog closes before it answers.
+        let held = 0;
+        await page.route('**/_serverFn/**', async (route) => {
+          held++;
+          await new Promise((resolve) => setTimeout(resolve, 3_000));
+          await route.continue().catch(() => undefined);
+        });
+        await dialog.getByRole('button', { name: 'Add as ingredients' }).click();
+        await expect.poll(() => held).toBeGreaterThan(0);
+        if (closing === 'close button') await dialog.getByRole('button', { name: 'Close' }).click();
+        else await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        await page.waitForTimeout(4_000);
+        await page.unroute('**/_serverFn/**');
+        expect(await page.getByLabel('Amount of Pasta bake').count()).toBe(0);
+        await page.getByText('No ingredients yet.', { exact: false }).waitFor();
+        expect(errors).toEqual([]);
+        await close();
+      },
+    );
 
     it('says how many items fit when the recipe is nearly full (#649)', async () => {
       const user = await newUser();

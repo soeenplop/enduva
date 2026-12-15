@@ -60,6 +60,15 @@ function RecognitionDialog({
 }: Readonly<{ userId: string; room: number; onClose: () => void; onAdd: (ingredients: DishIngredient[]) => void }>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [id, setId] = useState<string>();
+  // Set the moment the dialog starts closing (its close button, Escape), before the native close event and React's
+  // unmount: a confirmation still looking up its foods then adds nothing.
+  const closed = useRef(false);
+  const shut = () => {
+    closed.current = true;
+  };
+  const add = (ingredients: DishIngredient[]) => {
+    if (!closed.current) onAdd(ingredients);
+  };
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal();
   }, []);
@@ -68,7 +77,11 @@ function RecognitionDialog({
       ref={dialog}
       aria-labelledby="ingredient-recognition-title"
       className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-lg bg-background p-0 text-text backdrop:bg-black/40"
-      onClose={onClose}
+      onCancel={shut}
+      onClose={() => {
+        shut();
+        onClose();
+      }}
     >
       <div className="flex flex-col gap-4 p-4 sm:p-6">
         <div className="flex items-start justify-between gap-3">
@@ -82,7 +95,10 @@ function RecognitionDialog({
             type="button"
             className={`${secondaryButton} size-11 shrink-0 p-0`}
             aria-label={m.recipe_ingredient_recognise_close()}
-            onClick={() => dialog.current?.close()}
+            onClick={() => {
+              shut();
+              dialog.current?.close();
+            }}
           >
             <Icon name="close" size={18} />
           </button>
@@ -101,7 +117,8 @@ function RecognitionDialog({
                 userId={userId}
                 recognition={recognition}
                 room={room}
-                onAdd={onAdd}
+                closed={() => closed.current}
+                onAdd={add}
               />
             )}
           />
@@ -120,21 +137,16 @@ function IngredientReview({
   userId,
   recognition,
   room,
+  closed,
   onAdd,
 }: Readonly<{
   userId: string;
   recognition: AiRecognition;
   room: number;
+  /** Whether the dialog started closing: a confirmation stops looking up its foods then. */
+  closed: () => boolean;
   onAdd: (ingredients: DishIngredient[]) => void;
 }>) {
-  // False once the dialog closed: a confirmation still looking up its foods then adds nothing.
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<ItemDraft[]>(() => initialDrafts(recognition.items));
@@ -158,11 +170,11 @@ function IngredientReview({
     const ingredients: DishIngredient[] = [];
     for (const { item, draft } of kept) {
       const food = await recognisedFood(queryClient, userId, item, draft.choice).catch(() => undefined);
-      if (!open.current) return;
+      if (closed()) return;
       if (food === undefined) return setState({ error: m.recognition_food_error() });
       ingredients.push(ingredientFor(recognition, item, parseAmount(draft.amount)!, food));
     }
-    if (open.current) onAdd(ingredients);
+    onAdd(ingredients);
   }
 
   return (
