@@ -17,6 +17,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { labelPhotoPath } from '../src/ai/nutrition/label.js';
 import {
+  labelScanLock,
+  MEAL_PHOTO_RETENTION_HOURS,
   MEAL_PHOTO_BUCKET,
   RECOGNITION_SUBMIT_DEADLINE_MINUTES,
   recognize,
@@ -770,6 +772,57 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(await sweepMealPhotos(worker, storage)).toBeGreaterThanOrEqual(1);
     expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
     expect(await view(user, recognition.id)).toMatchObject({ status: 'failed', error: 'photo_missing' });
+  });
+
+  it('fails a first call still queued at the retention limit and removes its photo, unless a run holds it (#590)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const queued = await submittedPhoto(user);
+    const claimed = await submittedPhoto(user);
+    const overAge = sql`now() - make_interval(hours => ${MEAL_PHOTO_RETENTION_HOURS}, mins => 1)`;
+    await admin.execute(
+      sql`update app.ai_recognitions set created_at = ${overAge} where id in (${queued.id}, ${claimed.id})`,
+    );
+    // A run claimed this one within its lease: it deletes the photo itself.
+    await admin.execute(sql`update app.ai_recognitions set claimed_at = now() where id = ${claimed.id}`);
+
+    await sweepMealPhotos(worker, storage);
+
+    expect(await storage.download(MEAL_PHOTO_BUCKET, queued.path)).toBeUndefined();
+    expect(await view(user, queued.id)).toMatchObject({ status: 'failed', error: 'photo_missing' });
+    expect(await storage.download(MEAL_PHOTO_BUCKET, claimed.path)).toEqual(TEST_PHOTO);
+    expect(await view(user, claimed.id)).toMatchObject({ status: 'pending' });
+    // A late worker finds nothing to send for the failed one.
+    expect((await work(user, queued.id, 'nutrition-recognition-photo-de')).outcome).toBe('gone');
+  });
+
+  it('leaves a label photo a read holds to the next sweep (#590)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const scanId = crypto.randomUUID();
+    const path = labelPhotoPath(user.userId, scanId);
+    await storage.upload(MEAL_PHOTO_BUCKET, path, TEST_PHOTO, 'image/jpeg');
+    // Pending deletion: the sweep removes the account's label photos whatever their age.
+    const del = await http(app).delete('/v1/me').set('authorization', bearer(user)).send({ confirmation: 'DELETE' });
+    expect(del.status).toBe(202);
+
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    const reader = admin.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${labelScanLock(user.userId, scanId)})`);
+      locked();
+      await released;
+    });
+    await holding;
+    try {
+      await sweepMealPhotos(worker, storage);
+      expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toEqual(TEST_PHOTO);
+    } finally {
+      release();
+      await reader;
+    }
+    await sweepMealPhotos(worker, storage);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
   });
 
   it('releases an abandoned upload’s quota reservation at the submission deadline', async () => {

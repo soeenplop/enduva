@@ -2,6 +2,8 @@
 // the user's language, the answers refine the grams, a photo is sent as an image; and the server's repair of the
 // model's output, the photo sniffing and the photo sweep.
 import type { Database } from '@enduva/db';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -379,26 +381,29 @@ describe('meal photos', () => {
     const oldLabel = `${activeUser}/labels/00000000-0000-4000-8000-000000000021`;
     const deletedLabel = `${deletedUser}/labels/00000000-0000-4000-8000-000000000022`;
 
-    workerDb.run = async (_db, userId, fn) => {
-      let step = 0;
-      return fn({
-        execute: async () => {
-          step++;
-          if (step === 1) return { rows: [{ active: userId === activeUser }] };
-          // Step 2 fails expired `awaiting_upload` rows under their locks; step 3 lists the photos still needed.
-          if (step === 2) return { rows: [] };
-          return { rows: userId === activeUser ? [{ id: keptId }] : [] };
+    const heldLabel = `${activeUser}/labels/00000000-0000-4000-8000-000000000023`;
+    workerDb.run = async (_db, userId, fn) =>
+      fn({
+        execute: async (query: SQL) => {
+          const { sql: text, params } = new PgDialect().sqlToQuery(query);
+          if (text.includes('app.account_deletions')) return { rows: [{ active: userId === activeUser }] };
+          // A read holds the lock of one old label photo (#590): the sweep leaves it for the next run.
+          if (text.includes('pg_try_advisory_xact_lock'))
+            return { rows: [{ locked: !params.includes(heldLabel.split('/')[2]) }] };
+          if (text.startsWith('select id from app.ai_recognitions'))
+            return { rows: userId === activeUser ? [{ id: keptId }] : [] };
+          return { rows: [] };
         },
       });
-    };
 
     const removed: string[] = [];
     const storage = {
       listAll: async () => [
-        // A label photo past the 3-hour retention ceiling: removed without querying the DB.
+        // Label photos past the 3-hour retention ceiling: removed, unless a read holds one.
         { path: oldLabel, updatedAt: new Date('2026-12-08T08:59:00Z') },
-        // Active user: a queued first call keeps its photo past 3 hours (worker outage), a finished/expired
-        // recognition's photo is removed, a fresh label is kept.
+        { path: heldLabel, updatedAt: new Date('2026-12-08T08:59:00Z') },
+        // Active user: a queued first call the database still lists keeps its photo (its lifetime is decided
+        // there), a finished/expired recognition's photo is removed, a fresh label is kept.
         { path: `${activeUser}/${keptId}`, updatedAt: new Date('2026-12-08T08:00:00Z') },
         { path: `${activeUser}/${finishedId}`, updatedAt: new Date('2026-12-08T11:55:00Z') },
         { path: freshLabel, updatedAt: new Date('2026-12-08T11:30:00Z') },

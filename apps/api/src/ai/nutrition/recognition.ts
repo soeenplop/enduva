@@ -9,8 +9,9 @@
 // sent once without its metadata in the first call, and deleted right after it, whatever the outcome; the refinement
 // doesn't need it. The sweep (`sweepMealPhotos`, every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`) removes any recognition
 // photo whose recognition is no longer awaiting a photo or its first call (or whose account is deleted/deleting), and
-// any other object older than `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, unknown paths). A photo a queued first call still needs is
-// kept however old, so a worker outage doesn't turn into `photo_missing`.
+// any other object older than `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, unknown paths). A queued first
+// call keeps its photo through a short worker outage, but only up to `MEAL_PHOTO_RETENTION_HOURS` after the
+// recognition was created: then it fails with `photo_missing` and the photo goes, so the policy's 4 hours hold (#590).
 //
 // Dishes (#612): the model groups a dish's ingredients. A recognition created with `dishes` stores the groups
 // (`dishes`, `refined_dishes`) over its flat items; one created without (older builds) gets each dish as one item, the
@@ -524,24 +525,34 @@ const LABEL_PHOTO_PATH = new RegExp(`^(${UUID_PATTERN})/labels/(${UUID_PATTERN})
 const UNKNOWN_PHOTO_GRACE_MS = 10 * 60 * 1000;
 
 /**
+ * The advisory lock a label read holds while it reads its photo (`label-scans.controller.ts`); the sweep removes a
+ * label photo only while it holds this lock itself, so it never deletes one a read has accepted.
+ */
+export const labelScanLock = (userId: string, scanId: string) =>
+  sql`hashtextextended('nutrition_label_scan:' || ${userId}::uuid::text || ':' || ${scanId}::uuid::text, 0)`;
+
+/**
  * Removes meal photos that should no longer be in `meal-photos`:
  * - any recognition photo (`<user_id>/<id>`) whose recognition is no longer awaiting its photo or first call (`ready`,
- *   `failed`, refining, past the submit deadline, missing, or whose account is deleted/deleting); one a queued first
- *   call still needs is kept whatever its age,
+ *   `failed`, refining, past the submit deadline, missing, or whose account is deleted/deleting). A first call still
+ *   queued `MEAL_PHOTO_RETENTION_HOURS` after its recognition was created (a worker outage or backlog) is failed with
+ *   `photo_missing` first and its photo removed, so no photo outlives the privacy policy's promise (#590),
  * - any label photo (`<user_id>/labels/<id>`) older than `MEAL_PHOTO_RETENTION_HOURS`, or whose account is deleted
- *   or pending deletion,
+ *   or pending deletion, unless a read holds it (`labelScanLock`): the next run takes it,
  * - any unknown path older than `UNKNOWN_PHOTO_GRACE_MS`.
  *
- * Each user's rows are checked in a worker transaction for that user (`own_rows`). A recognition still
- * `awaiting_upload` past the submit deadline is failed with `upload_missing` there first, under its row lock, so a
- * submit that holds the row finishes first and one that comes later finds it failed: the sweep never removes a photo
- * a submit has just queued. Returns how many were removed.
+ * Each user's rows are checked, and their photos removed, in a worker transaction for that user (`own_rows`). A
+ * recognition still `awaiting_upload` past the submit deadline is failed with `upload_missing` there first, under its
+ * row lock, so a submit that holds the row finishes first and one that comes later finds it failed: the sweep never
+ * removes a photo a submit has just queued. An over-age first call claimed by a run within its lease is left to that
+ * run, which deletes the photo itself; the claim fails it once the sweep did. Returns how many were removed.
  */
 export async function sweepMealPhotos(db: Database, storage: Storage, now = new Date()): Promise<number> {
   const retentionCutoff = now.getTime() - MEAL_PHOTO_RETENTION_HOURS * 3_600_000;
   const unknownCutoff = now.getTime() - UNKNOWN_PHOTO_GRACE_MS;
   const stale: string[] = [];
-  const byUser = new Map<string, { recognitions: { path: string; id: string }[]; labels: string[] }>();
+  type Label = { path: string; id: string; old: boolean };
+  const byUser = new Map<string, { recognitions: { path: string; id: string }[]; labels: Label[] }>();
   const userEntry = (userId: string) => {
     let entry = byUser.get(userId);
     if (entry === undefined) {
@@ -552,35 +563,54 @@ export async function sweepMealPhotos(db: Database, storage: Storage, now = new 
   };
   for (const { path, updatedAt } of await storage.listAll(MEAL_PHOTO_BUCKET)) {
     const recognition = RECOGNITION_PHOTO_PATH.exec(path);
-    if (recognition !== null) {
-      userEntry(recognition[1]!).recognitions.push({ path, id: recognition[2]! });
-      continue;
-    }
     const label = LABEL_PHOTO_PATH.exec(path);
-    if (label !== null && updatedAt.getTime() >= retentionCutoff) userEntry(label[1]!).labels.push(path);
-    else if (label !== null || updatedAt.getTime() < unknownCutoff) stale.push(path);
+    if (recognition !== null) userEntry(recognition[1]!).recognitions.push({ path, id: recognition[2]! });
+    else if (label !== null)
+      userEntry(label[1]!).labels.push({ path, id: label[2]!, old: updatedAt.getTime() < retentionCutoff });
+    else if (updatedAt.getTime() < unknownCutoff) stale.push(path);
   }
+  let removed = 0;
   for (const [userId, { recognitions, labels }] of byUser) {
-    const { active, kept } = await withWorkerTx(db, userId, async (tx) => {
-      if (!(await isAccountActive(tx))) return { active: false, kept: new Set<string>() };
-      if (recognitions.length === 0) return { active: true, kept: new Set<string>() };
-      const ids = `{${recognitions.map((r) => r.id).join(',')}}`;
-      // Waits for a submit or an upload holding the row; the row it then sees decides.
-      await tx.execute(
-        sql`update app.ai_recognitions set status = 'failed', error = 'upload_missing', completed_at = now()
-            where id = any(${ids}::uuid[]) and status = 'awaiting_upload'
-              and created_at <= clock_timestamp() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES})`,
-      );
-      const { rows } = await tx.execute<{ id: string }>(
-        sql`select id from app.ai_recognitions
-            where id = any(${ids}::uuid[]) and photo
-              and (status = 'awaiting_upload' or status = 'pending' and answers is null)`,
-      );
-      return { active: true, kept: new Set(rows.map((row) => row.id)) };
+    removed += await withWorkerTx(db, userId, async (tx) => {
+      const active = await isAccountActive(tx);
+      const remove: string[] = [];
+      if (!active) remove.push(...recognitions.map((r) => r.path));
+      else if (recognitions.length > 0) {
+        const ids = `{${recognitions.map((r) => r.id).join(',')}}`;
+        // Waits for a submit or an upload holding the row; the row it then sees decides.
+        await tx.execute(
+          sql`update app.ai_recognitions set status = 'failed', error = 'upload_missing', completed_at = now()
+              where id = any(${ids}::uuid[]) and status = 'awaiting_upload'
+                and created_at <= clock_timestamp() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES})`,
+        );
+        // A first call still queued at the retention limit won't get its photo; one a run holds is left to it.
+        await tx.execute(
+          sql`update app.ai_recognitions set status = 'failed', error = 'photo_missing', completed_at = now()
+              where id = any(${ids}::uuid[]) and status = 'pending' and answers is null and photo
+                and created_at <= clock_timestamp() - make_interval(hours => ${MEAL_PHOTO_RETENTION_HOURS})
+                and (claimed_at is null
+                  or claimed_at < clock_timestamp() - make_interval(mins => ${RECOGNITION_CLAIM_LEASE_MINUTES}))`,
+        );
+        const { rows } = await tx.execute<{ id: string }>(
+          sql`select id from app.ai_recognitions
+              where id = any(${ids}::uuid[]) and photo
+                and (status = 'awaiting_upload' or status = 'pending' and answers is null)`,
+        );
+        const kept = new Set(rows.map((row) => row.id));
+        for (const r of recognitions) if (!kept.has(r.id)) remove.push(r.path);
+      }
+      for (const label of labels) {
+        if (active && !label.old) continue;
+        const { rows } = await tx.execute<{ locked: boolean }>(
+          sql`select pg_try_advisory_xact_lock(${labelScanLock(userId, label.id)}) as locked`,
+        );
+        if (rows[0]!.locked) remove.push(label.path);
+      }
+      // Still holding the rows and the label locks, so no read or submit takes a photo while it goes.
+      if (remove.length > 0) await storage.remove(MEAL_PHOTO_BUCKET, remove);
+      return remove.length;
     });
-    if (!active) stale.push(...recognitions.map((r) => r.path), ...labels);
-    else for (const r of recognitions) if (!kept.has(r.id)) stale.push(r.path);
   }
   if (stale.length > 0) await storage.remove(MEAL_PHOTO_BUCKET, stale);
-  return stale.length;
+  return removed + stale.length;
 }
