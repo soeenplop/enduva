@@ -14,11 +14,12 @@ import { ItemRow, recognisedFood } from './RecognitionReview';
 // the items) in a dialog, whose kept items become ingredients with their amounts instead of diary entries. The API
 // asks for the same consents (health data and AI nutrition) as in the diary.
 
-/** "Recognise with AI" and its dialog; `onAdd` gets the reviewed items as ingredients. */
+/** "Recognise with AI" and its dialog; `onAdd` gets the reviewed items as ingredients, at most `room` of them. */
 export function IngredientRecognition({
   userId,
+  room,
   onAdd,
-}: Readonly<{ userId: string; onAdd: (ingredients: DishIngredient[]) => void }>) {
+}: Readonly<{ userId: string; room: number; onAdd: (ingredients: DishIngredient[]) => void }>) {
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   return (
@@ -35,6 +36,7 @@ export function IngredientRecognition({
       {open && (
         <RecognitionDialog
           userId={userId}
+          room={room}
           onClose={() => setOpen(false)}
           onAdd={(ingredients) => {
             onAdd(ingredients);
@@ -52,9 +54,10 @@ export function IngredientRecognition({
  */
 function RecognitionDialog({
   userId,
+  room,
   onClose,
   onAdd,
-}: Readonly<{ userId: string; onClose: () => void; onAdd: (ingredients: DishIngredient[]) => void }>) {
+}: Readonly<{ userId: string; room: number; onClose: () => void; onAdd: (ingredients: DishIngredient[]) => void }>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [id, setId] = useState<string>();
   useEffect(() => {
@@ -97,6 +100,7 @@ function RecognitionDialog({
                 key={`${recognition.id}:${String(recognition.refined)}`}
                 userId={userId}
                 recognition={recognition}
+                room={room}
                 onAdd={onAdd}
               />
             )}
@@ -115,8 +119,22 @@ function RecognitionDialog({
 function IngredientReview({
   userId,
   recognition,
+  room,
   onAdd,
-}: Readonly<{ userId: string; recognition: AiRecognition; onAdd: (ingredients: DishIngredient[]) => void }>) {
+}: Readonly<{
+  userId: string;
+  recognition: AiRecognition;
+  room: number;
+  onAdd: (ingredients: DishIngredient[]) => void;
+}>) {
+  // False once the dialog closed: a confirmation still looking up its foods then adds nothing.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<ItemDraft[]>(() => initialDrafts(recognition.items));
@@ -133,16 +151,18 @@ function IngredientReview({
 
   async function confirm() {
     if (kept.length === 0) return setState({ error: m.recognition_nothing() });
+    if (kept.length > room) return setState({ error: m.recipe_ingredient_too_many({ room }) });
     if (kept.some(({ draft }) => parseAmount(draft.amount) === undefined))
       return setState({ error: m.recognition_invalid_amount() });
     setState('pending');
     const ingredients: DishIngredient[] = [];
     for (const { item, draft } of kept) {
       const food = await recognisedFood(queryClient, userId, item, draft.choice).catch(() => undefined);
+      if (!open.current) return;
       if (food === undefined) return setState({ error: m.recognition_food_error() });
       ingredients.push(ingredientFor(recognition, item, parseAmount(draft.amount)!, food));
     }
-    onAdd(ingredients);
+    if (open.current) onAdd(ingredients);
   }
 
   return (

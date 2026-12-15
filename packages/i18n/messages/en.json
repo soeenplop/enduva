@@ -1212,6 +1212,7 @@
   "recipe_ingredient_review_text": "Pick the matching food or keep the AI estimate, and adjust the amounts. The items you keep become ingredients.",
   "recipe_ingredient_recognise_confirm": "Add as ingredients",
   "recipe_ingredient_recognise_close": "Close",
+  "recipe_ingredient_too_many": "Only {room} more ingredients fit. Leave out some items.",
   "recipe_total": "Total",
   "recipe_per_serving": "Per serving",
   "recipe_macros": "{protein} protein · {carbs} carbs · {fat} fat",

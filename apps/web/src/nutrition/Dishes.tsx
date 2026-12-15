@@ -2,7 +2,7 @@ import type { DiaryMeal, Dish, DishIngredient } from '@enduva/api-client';
 import { dishNutrients, type DishNutrients, scaleDishNutrients } from '@enduva/domain';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
@@ -166,7 +166,12 @@ export function IngredientEditor({
   onChange: (rows: IngredientRow[]) => void;
   redirectTo: string;
 }>) {
-  const add = (...ingredients: DishIngredient[]) => onChange(withIngredients(rows, ingredients));
+  // The rows as they are when an addition lands: a recognition's lookups take a while, and the rows may change meanwhile.
+  const current = useRef(rows);
+  useEffect(() => {
+    current.current = rows;
+  }, [rows]);
+  const add = (...ingredients: DishIngredient[]) => onChange(withIngredients(current.current, ingredients));
   return (
     <section aria-labelledby="ingredients-title" className={`${card} flex flex-col gap-3`}>
       <h2 id="ingredients-title" className="text-lead font-bold">
@@ -207,7 +212,11 @@ export function IngredientEditor({
       {rows.length < MAX_INGREDIENTS && (
         <>
           <IngredientPicker userId={userId} onAdd={add} redirectTo={redirectTo} />
-          <IngredientRecognition userId={userId} onAdd={(ingredients) => add(...ingredients)} />
+          <IngredientRecognition
+            userId={userId}
+            room={MAX_INGREDIENTS - rows.length}
+            onAdd={(ingredients) => add(...ingredients)}
+          />
         </>
       )}
     </section>
