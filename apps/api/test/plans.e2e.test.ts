@@ -549,7 +549,8 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
       ).rows[0];
     expect(await stored()).toEqual({ status: 'done', completed_activity_id: activityId });
 
-    // A sync batch of the user holds the feed lock and the orphaned session's row: reads still answer at once.
+    // A sync batch of the user holds the feed lock, and only that (not the orphaned session's row), so a waiting edit
+    // can only be waiting for the feed lock (#597). Reads still answer at once.
     let release!: () => void;
     const released = new Promise<void>((resolve) => (release = resolve));
     let locked!: () => void;
@@ -557,7 +558,6 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     const holder = admin.transaction(async (tx) => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
       await tx.execute(sql`select app.sync_begin()`);
-      await tx.execute(sql`select 1 from app.planned_sessions where id = ${linkedId} for update`);
       locked();
       await released;
     });
