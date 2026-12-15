@@ -1,5 +1,5 @@
 # Local start of the images (task 0.12a) against the LOCAL stacks (`pnpm --filter @enduva/db db:start`: the
-# application database on the host's port ENDUVA_DB_PORT, default 54340, and Supabase Auth and Storage), never a hosted
+# application database on its compose network, and Supabase Auth and Storage on the host), never a hosted
 # project. The production stack is Dokploy's (0.12c). Usage: deploy/README.md.
 #
 #   docker compose -f deploy/compose.yaml up --build --wait
@@ -21,11 +21,16 @@ x-host-gateway: &host-gateway
   extra_hosts:
     - host.docker.internal:host-gateway
 
-# The local application database (db/compose.yaml) and its public development passwords (packages/db/scripts/local.mjs).
+# The local application database (db/compose.yaml), reached on its compose network as `postgres:5432`, and its public
+# development passwords (packages/db/scripts/local.mjs). Not through the host: the database publishes its port on the
+# host's loopback only, which a container can't reach through `host-gateway` on Linux.
+x-database: &database
+  networks: [default, database]
+
 x-api-env: &api-env
   NODE_ENV: production
   # The API login with its local development password. Not a secret.
-  DATABASE_URL: postgresql://enduva_api_login:enduva-local-api@host.docker.internal:${ENDUVA_DB_PORT:-54340}/enduva
+  DATABASE_URL: postgresql://enduva_api_login:enduva-local-api@postgres:5432/enduva
   # Must equal the `iss` of local tokens. The API fetches the JWKS from this loopback URL, which `auth-forward`
   # relays to the host's Supabase.
   AUTH_ISSUER: http://127.0.0.1:54321/auth/v1
@@ -38,7 +43,7 @@ services:
   api:
     build: { <<: *build, target: api }
     image: ${API_IMAGE:-enduva-api:local}
-    <<: *host-gateway
+    <<: [*host-gateway, *database]
     environment: *api-env
     ports:
       - 127.0.0.1:3000:3000
@@ -51,10 +56,10 @@ services:
   # migrations, within DB_MIGRATION_GATE if set.
   db-migrate:
     image: ${API_IMAGE:-enduva-api:local}
-    <<: *host-gateway
+    <<: [*host-gateway, *database]
     command: [--enable-source-maps, dist/db-migrate.js]
     environment:
-      DB_ADMIN_URL: postgresql://postgres:enduva-local-postgres@host.docker.internal:${ENDUVA_DB_PORT:-54340}/enduva
+      DB_ADMIN_URL: postgresql://postgres:enduva-local-postgres@postgres:5432/enduva
       DB_MIGRATOR_PASSWORD: enduva-local-migrator
       DB_API_PASSWORD: enduva-local-api
       DB_WORKER_PASSWORD: enduva-local-worker
@@ -70,7 +75,7 @@ services:
   db-backup:
     image: 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
     profiles: [backup]
-    <<: *host-gateway
+    <<: [*host-gateway, *database]
     entrypoint: [sh, -euc]
     command:
       - |
@@ -94,8 +99,8 @@ services:
           backup || echo 'backup FAILED' >&2
         done
     environment:
-      PGHOST: host.docker.internal
-      PGPORT: ${ENDUVA_DB_PORT:-54340}
+      PGHOST: postgres
+      PGPORT: '5432'
       PGDATABASE: enduva
       PGUSER: enduva_backup
       PGPASSWORD: enduva-local-backup
@@ -136,11 +141,11 @@ services:
         condition: service_completed_successfully
       api:
         condition: service_started
-    <<: *host-gateway
+    <<: [*host-gateway, *database]
     environment:
       NODE_ENV: production
       # The worker login with its local development password. Not a secret.
-      DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@host.docker.internal:${ENDUVA_DB_PORT:-54340}/enduva
+      DATABASE_URL: postgresql://enduva_worker_login:enduva-local-worker@postgres:5432/enduva
     command: [--enable-source-maps, dist/worker.js]
     healthcheck:
       disable: true
@@ -183,3 +188,10 @@ services:
     ports:
       - 127.0.0.1:3003:8080
     restart: unless-stopped
+
+networks:
+  default: {}
+  # db/compose.yaml's network (its project `enduva-db`); `pnpm --filter @enduva/db db:start` creates it.
+  database:
+    external: true
+    name: ${ENDUVA_DB_NETWORK:-enduva-db_default}

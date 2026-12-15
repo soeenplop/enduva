@@ -82,11 +82,13 @@ AUTH_SECRET_KEY="$(supabase status -o json | jq -r .SECRET_KEY)" docker compose 
 | `landing` | http://127.0.0.1:3002/de/, `/en/` |
 | `tiles` | http://127.0.0.1:3003/styles/liberty (the real OpenFreeMap behind it) |
 
-- `db-migrate` (the API image's `dist/db-migrate.js`) bootstraps and migrates the local Postgres (port 54340) before
+- `db-migrate` (the API image's `dist/db-migrate.js`) bootstraps and migrates the local Postgres before
   the API and the worker start, with the development passwords; on a database `db:reset` built it finds nothing to
   do. Set `DB_MIGRATION_GATE` to try the production gate (`tools/receipt-gate.mjs --gate`).
-- The API reaches the local Postgres and Auth through `host.docker.internal` (on Linux via the `host-gateway` entry).
-  Its issuer stays `http://127.0.0.1:54321/auth/v1`, the `iss` of local tokens, so `auth-forward` relays that
+- The API, the worker, `db-migrate` and `db-backup` join the local database's compose network (`enduva-db_default`,
+  `ENDUVA_DB_NETWORK` for another one) and reach it as `postgres:5432`: its port is published on the host's loopback
+  only, which containers on Linux can't reach. They reach Auth through `host.docker.internal` (on Linux via the
+  `host-gateway` entry). The API's issuer stays `http://127.0.0.1:54321/auth/v1`, the `iss` of local tokens, so `auth-forward` relays that
   loopback port inside the API's network namespace to the host.
 - Sign-in on `web` talks to the local Auth through `host.docker.internal`. Export the local publishable key first
   (`export ENDUVA_AUTH_PUBLISHABLE_KEY=$(supabase status -o json | jq -r .PUBLISHABLE_KEY)`); without it only
