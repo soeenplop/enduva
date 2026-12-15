@@ -7,16 +7,10 @@
 // whose hits rank after all others. The catalog's text score is lowered by how far a food's energy density is from the
 // model's estimate (cooked vs. raw rice, crisps vs. fries); a candidate fits from `FIT` on.
 import { AI_RECOGNITION_MAX_MATCHES, type AiRecognitionItem, type AiRecognitionMatch } from '@enduva/contracts';
-import type { Database, Transaction } from '@enduva/db';
+import type { Transaction } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
 
-import {
-  type ScoredFood,
-  type SearchTerm,
-  searchScoredFoods,
-  searchScoredQuery,
-  searchTermOf,
-} from '../../foods/datasets.js';
+import { type ScoredFood, type SearchTerm, searchScoredFoods, searchTermOf } from '../../foods/datasets.js';
 
 /** A recognised item before matching. */
 export type UnmatchedItem = Omit<AiRecognitionItem, 'matches'>;

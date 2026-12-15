@@ -1,6 +1,6 @@
-// Health-data purge after a withdrawn consent (issue #212, task G1.3) against the LOCAL Supabase stack and the
-// privacy log's local stand-in: the worker purges only after 30 days without a grant, logs the purge before it
-// deletes, and fails closed without the log; the privacy-log replay brings a restored database and Storage back to the
+// Health-data purge after a withdrawn consent (issue #212, task G1.3) against the LOCAL stack: the worker purges
+// only after 30 days without a grant, logs the purge in the transaction that deletes, and purges nothing if it can't
+// log; the privacy-log replay brings a restored database and Storage back to the
 // purged state, also when the purge's event predates the backup, and keeps what a later grant brought in.
 import { randomUUID } from 'node:crypto';
 
@@ -13,12 +13,11 @@ import { STREAM_BUCKET } from '../src/activities/streams.js';
 import { IMPORT_BUCKET } from '../src/activity-import/activity-imports.controller.js';
 import { MEAL_PHOTO_BUCKET } from '../src/ai/nutrition/recognition.js';
 import { HEALTH_DATA_BUCKETS, replayHealthDataPurge, runHealthDataPurges } from '../src/consent/health-purge.js';
-import { type PrivacyLog, postgresPrivacyLog } from '../src/privacy-log/log.js';
 import { replayPrivacyLog } from '../src/privacy-log/replay.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { seedActivity, seedDiary, seedStrength, seedThresholds } from './activity-fixtures.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, WORKER_URL } from './local-supabase.js';
-import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, WORKER_URL } from './local-supabase.js';
+import { appendEvent, clearPrivacyLog, loggedEvents } from './privacy-log-fixtures.js';
 
 const auth = localAuth();
 if (auth === undefined) console.warn('[skipped] local Supabase is not running: health purge e2e tests need `db:start`');
@@ -32,8 +31,6 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
   let api: Database;
   let worker: Database;
   let storage: Storage;
-  let standIn: StandIn;
-  let log: PrivacyLog;
   const users: string[] = [];
 
   beforeAll(async () => {
@@ -45,24 +42,20 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
   });
 
   beforeEach(async () => {
-    await log?.close();
-    await standIn?.drop();
-    standIn = await privacyLogStandIn();
-    log = postgresPrivacyLog(standIn.url);
+    // The replay applies the whole log: an empty one per case.
+    await clearPrivacyLog(admin);
   });
 
   afterAll(async () => {
-    await log?.close();
-    await standIn?.drop();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.allSettled(users.map((userId) => deleteUserObjects(storage, userId)));
     await Promise.all([admin.$client.end(), api.$client.end(), worker.$client.end()]);
   });
 
   const deps = () => ({ db: worker, storage });
-  const run = (overrides: { log?: PrivacyLog | 'disabled' } = {}) =>
+  const run = () =>
     runHealthDataPurges(
-      { ...deps(), log: overrides.log ?? log },
+      deps(),
       (error) => {
         throw error;
       },
@@ -163,12 +156,12 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
 
   const purgeEvents = async (userId: string) => {
     const events: string[] = [];
-    for await (const event of log.events())
-      if (event.type === 'health_data_purge' && event.userId === userId) events.push(event.before);
+    for (const event of await loggedEvents(worker, userId))
+      if (event.type === 'health_data_purge') events.push(event.before);
     return events;
   };
 
-  it('purges health data 30 days after the withdrawal, logged first, once', async () => {
+  it('purges health data 30 days after the withdrawal, logged, once', async () => {
     const userId = await withdrawnUser(31);
     await seedHealthData(userId);
     const { rows: feed } = await admin.execute<{ last_seq: string }>(
@@ -218,9 +211,14 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     await seedHealthData(unlogged);
     const kept = [await counts(regranted), await counts(unlogged)];
 
-    const failing: PrivacyLog = { ...log, append: () => Promise.reject(new Error('log down')) };
+    // The worker can't write the purge's event: the transaction that would delete rolls back with it.
     const errors: unknown[] = [];
-    await runHealthDataPurges({ ...deps(), log: failing }, (error) => errors.push(error), 1000);
+    await admin.execute(sql`revoke insert on privacy_log.events from enduva_worker`);
+    try {
+      await runHealthDataPurges(deps(), (error) => errors.push(error), 1000);
+    } finally {
+      await admin.execute(sql`grant insert (id, type, user_id, payload) on privacy_log.events to enduva_worker`);
+    }
     expect(errors.length).toBeGreaterThanOrEqual(1);
     expect([await counts(regranted), await counts(unlogged)]).toEqual(kept);
     expect(await purgeEvents(unlogged)).toEqual([]);
@@ -239,7 +237,7 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     ).rows[0]!.at;
 
   const replay = () =>
-    replayPrivacyLog(log, {
+    replayPrivacyLog({
       api,
       purge: {
         db: worker,
@@ -248,6 +246,7 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
         revokeAppleToken: () => Promise.resolve(),
       },
       purgeHealthData: (id, before) => replayHealthDataPurge(deps(), id, before),
+      userExists: () => Promise.resolve(true),
     });
 
   /** What a second replay must leave unchanged: the change feed, the purge record, the load series and the consents. */
@@ -275,7 +274,7 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     await seedHealthData(userId);
     // The worker logged the purge, then stopped before its transaction committed; the backup is taken now, with the
     // data and objects still there. Replay of the restored system completes the purge.
-    await log.append({ type: 'health_data_purge', userId, before: await now() });
+    await appendEvent(worker, { type: 'health_data_purge', userId, before: await now() });
 
     expect(await replay()).toMatchObject({ purges: 1 });
     expect(await counts(userId)).toEqual(PURGED);
@@ -294,7 +293,7 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     const userId = await withdrawnUser(null);
     await seedHealthData(userId);
     // After the backup, only in the log: the withdrawal, the purge 30 days later, and a re-grant of the same version.
-    await log.append({
+    await appendEvent(worker, {
       type: 'consent_change',
       userId,
       purpose: 'health_data',
@@ -302,8 +301,8 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
       consentVersion: null,
       source: 'web',
     });
-    await log.append({ type: 'health_data_purge', userId, before: await now() });
-    await log.append({
+    await appendEvent(worker, { type: 'health_data_purge', userId, before: await now() });
+    await appendEvent(worker, {
       type: 'consent_change',
       userId,
       purpose: 'health_data',
@@ -330,8 +329,8 @@ describe.skipIf(auth === undefined)('health-data purge (e2e, local Supabase)', (
     // Restored from a backup taken after the re-grant (or PITR): the old health data and objects...
     await seedHealthData(userId);
     // ...the purge, which ran in between (its event is all that's left of it)...
-    await log.append({ type: 'health_data_purge', userId, before: await now() });
-    await log.append({
+    await appendEvent(worker, { type: 'health_data_purge', userId, before: await now() });
+    await appendEvent(worker, {
       type: 'consent_change',
       userId,
       purpose: 'health_data',

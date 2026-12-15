@@ -12,7 +12,7 @@ import { encryptApiKey, hevyConfig } from '../src/hevy/hevy-config.js';
 import { handleHevySyncJob, HevySyncAttemptFailed, runHevySync } from '../src/hevy/sync.js';
 import { tombstoneChildren } from '../src/strength/entities.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
-import { ADMIN_URL, deleteUser, localAuth, newUser, WORKER_URL } from './local-supabase.js';
+import { ADMIN_URL, localAuth, newUser, removeTestUser, WORKER_URL } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -58,7 +58,7 @@ describe.skipIf(auth === undefined)('Hevy sync job (e2e, local Supabase, fake He
 
   afterAll(async () => {
     await hevy?.close();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

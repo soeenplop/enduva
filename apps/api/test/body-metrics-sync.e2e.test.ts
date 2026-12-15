@@ -21,9 +21,9 @@ import { purgeUser } from '../src/sync/purge.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -74,7 +74,7 @@ describe.skipIf(auth === undefined)('body metrics sync (e2e, local Supabase)', (
   afterAll(async () => {
     await app?.close();
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;

@@ -13,9 +13,9 @@ import { testSummaryPrompt } from './ai-test-prompt.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -47,7 +47,7 @@ describe.skipIf(auth === undefined)('AI egress gate (e2e, local Supabase)', () =
     await app?.close();
     if (users.length > 0)
       await admin?.execute(sql`delete from app.account_deletions where user_id in (${sql.join(users, sql`, `)})`);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

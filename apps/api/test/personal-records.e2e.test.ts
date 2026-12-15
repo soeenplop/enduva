@@ -22,7 +22,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PREVIEW_POINTS } from '../src/activities/streams.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -115,7 +122,7 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     await app?.close();
     await appNoStorage?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 

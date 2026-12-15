@@ -39,9 +39,9 @@ import { activityData, runStream } from './activity-fixtures.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -80,7 +80,7 @@ describe.skipIf(auth === undefined)('activity streams (e2e, local Supabase)', ()
   afterAll(async () => {
     await app?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end(), api?.$client.end()]);
   });
 

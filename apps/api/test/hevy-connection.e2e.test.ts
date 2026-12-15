@@ -12,7 +12,7 @@ import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-co
 import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
 import { handleHevySyncJob, type HevySyncJobData, queueDueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -54,7 +54,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
       await admin.execute(
         sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = any(${`{${users.join(',')}}`})`,
       );
-      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+      await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     }
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });

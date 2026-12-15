@@ -13,7 +13,14 @@ import { MEAL_PHOTO_BUCKET, mealPhotoPath } from '../src/ai/nutrition/recognitio
 import { nutritionLabelPrompt } from '../src/ai/prompts/nutrition-label.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { LABEL_PHOTO_DE } from './nutrition-label-fixtures.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -50,7 +57,7 @@ describe.skipIf(auth === undefined)('nutrition label scans (e2e, local Supabase)
     await secondApp?.close();
     await app?.close();
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 

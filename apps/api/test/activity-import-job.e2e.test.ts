@@ -28,9 +28,9 @@ import { purgeUser } from '../src/sync/purge.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -102,7 +102,7 @@ describe.skipIf(auth === undefined)('activity import job (e2e, local Supabase)',
       await admin?.execute(sql`delete from pgboss.job where data ->> 'userId' = ${userId}`).catch(() => undefined);
       await deleteUserObjects(storage, userId).catch(() => undefined);
     }
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

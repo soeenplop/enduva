@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { decodeJwt } from 'jose';
+import pg from 'pg';
 
 import { localUrl } from '../../../packages/db/scripts/local.mjs';
 
@@ -129,6 +130,41 @@ export const deleteUser = (auth: LocalAuth, userId: string, soft = false) =>
     admin: true,
     body: JSON.stringify({ should_soft_delete: soft }),
   });
+
+/**
+ * Removes a synthetic user after a test: the Auth user (if Auth still has it) and their rows in the application
+ * database, which no foreign key to Auth cascades any more (ADR-0010). Without the second step a later Auth
+ * reconciliation would find these profiles and count them as deleted accounts.
+ */
+export async function removeTestUser(auth: LocalAuth, userId: string): Promise<void> {
+  await deleteUser(auth, userId).catch(() => undefined);
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    await client.query(`delete from pgboss.job where data ->> 'userId' = $1`, [userId]);
+    await client.query('delete from app.account_deletions where user_id = $1', [userId]);
+    await client.query('delete from app.account_suspensions where user_id = $1', [userId]);
+    await client.query('delete from app.profiles where user_id = $1', [userId]);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The ID of a library exercise, which each database assigns itself: look it up by the library's stable slug. */
+export async function libraryExerciseId(slug: string): Promise<string> {
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>(
+      'select id from app.exercises where slug = $1 and owner_user_id is null',
+      [slug],
+    );
+    if (rows[0] === undefined) throw new Error(`No library exercise ${slug}`);
+    return rows[0].id;
+  } finally {
+    await client.end();
+  }
+}
 
 export const banUser = (auth: LocalAuth, userId: string) =>
   call(auth, `/admin/users/${userId}`, { method: 'PUT', admin: true, body: JSON.stringify({ ban_duration: '24h' }) });

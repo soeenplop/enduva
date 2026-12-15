@@ -14,7 +14,7 @@ import { type ExportDeps, ORPHAN_GRACE_MS, runExports, sweepOrphans } from '../s
 import { EXPORT_BUCKET, EXPORTED_TABLES, exportObjectPath } from '../src/data-export/inventory.js';
 import { deleteUserObjects, supabaseStorage } from '../src/storage/storage.js';
 import { seedActivity, seedDiary, seedStrength, seedThresholds } from './activity-fixtures.js';
-import { ADMIN_URL, deleteUser, localAuth, newUser, WORKER_URL } from './local-supabase.js';
+import { ADMIN_URL, localAuth, newUser, removeTestUser, WORKER_URL } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -51,7 +51,7 @@ describe.skipIf(auth === undefined)('data export (e2e, local Supabase)', () => {
 
   afterAll(async () => {
     for (const userId of users) await deleteUserObjects(deps.storage, userId).catch(() => undefined);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), deps?.db.$client.end()]);
   });
 

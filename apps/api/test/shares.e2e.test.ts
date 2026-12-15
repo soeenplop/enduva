@@ -23,7 +23,15 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
-import { banUser, deleteUser, API_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  API_URL,
+  banUser,
+  deleteUser,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { PUBLIC_SHARE_LIMIT } from '../src/shares/public-shares.controller.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -67,7 +75,7 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;

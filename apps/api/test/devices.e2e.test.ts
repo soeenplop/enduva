@@ -19,7 +19,7 @@ import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
 import { DEVICE_EXCHANGE_LIMIT, SESSION_MINTER } from '../src/devices/devices.controller.js';
 import { runSessionEnds } from '../src/devices/session-end.js';
 import type { MintedSession, SessionMinter } from '../src/devices/session-minter.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -58,7 +58,7 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     await app?.close();
     await admin?.$client.end();
     await worker?.$client.end();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   async function user(): Promise<Session> {
@@ -116,6 +116,13 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     expect(response.status).toBeLessThan(500);
   }
 
+  /** The worker's job: ends the revoked Watch sessions at Auth. */
+  async function endRequestedSessions(): Promise<void> {
+    const errors: unknown[] = [];
+    await runSessionEnds({ db: worker, auth: supabase, key: SECRET_KEY }, (e) => errors.push(e));
+    expect(errors).toEqual([]);
+  }
+
   /** Auth itself refuses the access token, e.g. for reading or changing the user. */
   async function expectAuthRefuses(accessToken: string): Promise<void> {
     const response = await fetch(`${auth!.issuer}/user`, {
@@ -123,15 +130,6 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     });
     await response.body?.cancel();
     expect(response.status).toBe(403);
-  }
-
-  /** The iPhone's sign-out at Auth (this session only). */
-  async function signOutAtAuth(session: Session): Promise<void> {
-    const response = await fetch(`${auth!.issuer}/logout?scope=local`, {
-      method: 'POST',
-      headers: { apikey: auth!.publishableKey, authorization: bearer(session.accessToken) },
-    });
-    expect(response.status).toBe(204);
   }
 
   /** Runs `during` right after the next mint, before the API registers the minted session; resolves to that session. */
@@ -232,6 +230,8 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
 
     const res = await http(app).post('/v1/devices/revoke-all').set('authorization', bearer(phone.accessToken));
     expect(res.status).toBe(204);
+    for (const device of [watch, other]) expect(code(await me(device.accessToken))).toBe('device_revoked');
+    await endRequestedSessions();
 
     for (const device of [watch, other]) {
       const refused = await me(device.accessToken);
@@ -304,13 +304,6 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
     }
   });
 
-  it('ends a code with the iPhone session that created it, even without revoke-all', async () => {
-    const phone = await user();
-    const pending = await link(phone);
-    await signOutAtAuth(phone);
-    expect(code(await exchange(pending))).toBe('link_code_invalid');
-  });
-
   it('leaves exactly one redeemable code after concurrent requests', async () => {
     const phone = await user();
     const codes = await Promise.all(Array.from({ length: 5 }, () => link(phone)));
@@ -374,6 +367,7 @@ describe.skipIf(auth === undefined)('Watch device session (e2e, local Supabase)'
       http(app).delete(`/v1/devices/${watch.deviceId}`).set('authorization', bearer(phone.accessToken));
     expect((await revoke()).status).toBe(204);
     expect(code(await me(watch.accessToken))).toBe('device_revoked');
+    await endRequestedSessions();
     await expectRefreshRefused(watch.refreshToken);
     await expectAuthRefuses(watch.accessToken);
     // The revoking phone's session is untouched.

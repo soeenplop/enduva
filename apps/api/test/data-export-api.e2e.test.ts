@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runExports } from '../src/data-export/build.js';
 import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage/storage.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session, WORKER_URL } from './local-supabase.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -48,7 +48,7 @@ describe.skipIf(auth === undefined)('data export API (e2e, local Supabase)', () 
   afterAll(async () => {
     await app?.close();
     for (const userId of users) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

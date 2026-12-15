@@ -6,7 +6,14 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fixtureModels } from './ai-fixtures.js';
-import { deleteUser, API_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  API_URL,
+  libraryExerciseId,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -14,7 +21,8 @@ if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: routine generation e2e tests need `db:start` + `db:reset`');
 
 const QUOTA = 2;
-const BENCH_PRESS = '227b0340-fc52-4817-8537-977b4a401c56';
+/** Barbell bench press (medium grip) of the exercise library. */
+let BENCH_PRESS = '';
 const CHOICES = { goal: 'strength', daysPerWeek: 1, experience: 'beginner', equipment: ['barbell'] };
 const ANSWER = {
   name: 'Strength Basics',
@@ -44,6 +52,7 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
 
   beforeAll(async () => {
     if (auth === undefined) return;
+    BENCH_PRESS = await libraryExerciseId('barbell-bench-press-medium-grip');
     const env = testEnv({
       DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
@@ -73,7 +82,7 @@ describe.skipIf(auth === undefined)('AI routine generation (e2e, local Supabase)
 
   afterAll(async () => {
     await Promise.all([app?.close(), other?.close(), unconfigured?.close()]);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;

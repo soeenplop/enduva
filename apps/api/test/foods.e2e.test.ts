@@ -2,7 +2,7 @@
 // "Vollkornbrot" and "whole grain bread" find BLS foods, brands find OFF products, every result carries its dataset's
 // attribution, and an OFF barcode lookup caches what a stand-in for the OFF API returns.
 import { consentVersions, Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
-import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
+import { createDatabase, withWorkerTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,9 +11,9 @@ import {
   ADMIN_URL,
   API_URL,
   CATALOG_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -148,7 +148,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
   afterAll(async () => {
     await purgeTestBarcodes();
     await app?.close();
-    if (user) await deleteUser(auth!, user.userId);
+    if (user) await removeTestUser(auth!, user.userId);
   });
 
   const get = (path: string) => http(app).get(path).set('authorization', `Bearer ${user.accessToken}`);
@@ -514,7 +514,7 @@ describe.skipIf(auth === undefined)('food catalog search and imports (e2e, local
     await owner?.query('delete from catalog.off_products where barcode = any($1)', [barcodes]);
     await owner?.query(`delete from catalog.bls_foods where code in ('Z999991', 'Z999992')`);
     await owner?.end();
-    if (user) await deleteUser(auth!, user.userId);
+    if (user) await removeTestUser(auth!, user.userId);
   });
 
   const get = (path: string) => http(app).get(path).set('authorization', `Bearer ${user.accessToken}`);
@@ -600,7 +600,7 @@ describe.skipIf(auth === undefined)('food catalog search and imports (e2e, local
       expect(await first()).toBe('2999100000504');
       expect((await search('rankingprobe'))[0]).toBe('2999100000504');
     } finally {
-      await deleteUser(auth!, other.userId);
+      await removeTestUser(auth!, other.userId);
     }
   });
 
@@ -631,10 +631,10 @@ describe.skipIf(auth === undefined)('food catalog search and imports (e2e, local
       expect(await find('DE', ['REWE', 'ALDI'])).toEqual(['2999100000160']);
       expect(await find('AT', ['ALDI'])).toEqual(['2999100000162']);
       expect(await find('CH', [])).toEqual([]);
-      expect(await find('CH', [], 'Haferflocken')).toEqual(['Z999991']);
+      expect(await find('CH', [], 'Obstpüree')).toEqual(['Z999992']);
       expect((await search('Testmilch'))[0]).toBe('2999000000000');
     } finally {
-      await deleteUser(auth!, shopper.userId);
+      await removeTestUser(auth!, shopper.userId);
     }
   });
 
@@ -682,7 +682,7 @@ describe.skipIf(auth === undefined)('food catalog search and imports (e2e, local
         expect(Problem.parse(response.body).code).toBe('unauthorized');
       }
     } finally {
-      await deleteUser(auth!, signedOut.userId);
+      await removeTestUser(auth!, signedOut.userId);
     }
   });
 

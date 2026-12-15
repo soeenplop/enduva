@@ -22,7 +22,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type * as z from 'zod';
 
-import { deleteUser, API_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import { API_URL, localAuth, newUser as createUser, removeTestUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -71,7 +71,7 @@ describe.skipIf(auth === undefined)('recipes and dishes API (e2e, local Supabase
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const as = (user: Session) => ({ authorization: `Bearer ${user.accessToken}` });

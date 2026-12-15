@@ -1,27 +1,21 @@
-// Readiness and the privacy event log (ADR-0007 → Modes) against the LOCAL Supabase stack: in enabled mode the API is
-// ready only while its log answers, is provisioned and is the one the database is bound to, so a failed provisioning
-// or a replaced log shows in readiness, whatever the deployment around the API did.
-import { randomUUID } from 'node:crypto';
-
+// Readiness and the privacy event log (ADR-0007, ADR-0010 → Privacy log) against the local stack: the API is ready
+// only while its database answers and the API role may write privacy events, so a database whose log isn't migrated
+// shows in readiness.
+import { createDatabase } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { afterAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 
-import { API_URL, localAuth } from './local-supabase.js';
-import { privacyLogStandIn, type StandIn } from './privacy-log-standin.js';
+import { ADMIN_URL, API_URL, localAuth } from './local-supabase.js';
 import { createTestApp, http, testEnv, UNREACHABLE_DATABASE_URL } from './support.js';
 
 const auth = localAuth();
-if (auth === undefined) console.warn('[skipped] local Supabase is not running: the readiness tests need `db:start`');
+if (auth === undefined) console.warn('[skipped] local stack is not running: the readiness tests need `db:start`');
 
-describe.skipIf(auth === undefined)('readiness with the privacy event log (e2e, local Supabase)', () => {
-  const standIns: StandIn[] = [];
-  afterAll(async () => {
-    await Promise.allSettled(standIns.map((standIn) => standIn.drop()));
-  });
-
-  async function readiness(env: Record<string, string>) {
+describe.skipIf(auth === undefined)('readiness with the privacy event log (e2e, local stack)', () => {
+  async function readiness(databaseUrl = API_URL) {
     const app: NestExpressApplication = await createTestApp(
-      testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth!.issuer, ...env }),
+      testEnv({ DATABASE_URL: databaseUrl, AUTH_ISSUER: auth!.issuer }),
     );
     try {
       return (await http(app).get('/v1/health/ready')).body as Record<string, unknown>;
@@ -30,25 +24,22 @@ describe.skipIf(auth === undefined)('readiness with the privacy event log (e2e, 
     }
   }
 
-  it('is ready with the bound log', async () => {
-    const standIn = await privacyLogStandIn();
-    standIns.push(standIn);
-    expect(await readiness({ PRIVACY_LOG_DATABASE_URL: standIn.url })).toEqual({ status: 'ok', privacyLog: 'enabled' });
+  it('is ready with the migrated log', async () => {
+    expect(await readiness()).toEqual({ status: 'ok', privacyLog: 'enabled' });
   });
 
-  it('is not ready while the log is unreachable, unprovisioned or another log', async () => {
-    const replaced = await privacyLogStandIn({ instanceId: randomUUID() });
-    const empty = await privacyLogStandIn({ provisioned: false });
-    standIns.push(replaced, empty);
-    for (const url of [UNREACHABLE_DATABASE_URL, empty.url, replaced.url])
-      expect(await readiness({ PRIVACY_LOG_DATABASE_URL: url })).toMatchObject({
-        status: 503,
-        code: 'privacy_log_unavailable',
-      });
+  it('is not ready while the API role may not write privacy events', async () => {
+    const admin = createDatabase({ connectionString: ADMIN_URL, max: 1 });
+    try {
+      await admin.execute(sql`revoke insert on privacy_log.events from enduva_api`);
+      expect(await readiness()).toMatchObject({ status: 503, code: 'privacy_log_unavailable' });
+    } finally {
+      await admin.execute(sql`grant insert (id, type, user_id, payload) on privacy_log.events to enduva_api`);
+      await admin.$client.end();
+    }
   });
 
-  it('says so when the log is enabled but not configured (outside production) or disabled', async () => {
-    expect(await readiness({})).toEqual({ status: 'ok', privacyLog: 'unconfigured' });
-    expect(await readiness({ PRIVACY_LOG_ENABLED: 'false' })).toEqual({ status: 'ok', privacyLog: 'disabled' });
+  it('is not ready while the database is unreachable', async () => {
+    expect(await readiness(UNREACHABLE_DATABASE_URL)).toMatchObject({ status: 503, code: 'database_unavailable' });
   });
 });

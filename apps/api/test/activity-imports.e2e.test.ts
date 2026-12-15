@@ -10,7 +10,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, supabaseStorage, type Storage } from '../src/storage/storage.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -48,7 +55,7 @@ describe.skipIf(auth === undefined)('activity imports API (e2e, local Supabase)'
       await admin?.execute(sql`delete from pgboss.job where data ->> 'userId' = ${userId}`).catch(() => undefined);
       await deleteUserObjects(storage, userId).catch(() => undefined);
     }
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 

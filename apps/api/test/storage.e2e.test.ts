@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
-import { deleteUser, localAuth, newUser } from './local-supabase.js';
+import { localAuth, newUser, removeTestUser } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined) console.warn('[skipped] local Supabase is not running: Storage e2e tests need `db:start`');
@@ -93,7 +93,7 @@ describe.skipIf(auth === undefined)('Storage (e2e, local Supabase)', () => {
         await deleteUserObjects(storage, session.userId);
       }
     } finally {
-      await deleteUser(auth!, session.userId);
+      await removeTestUser(auth!, session.userId);
     }
   });
 });

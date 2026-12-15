@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { matchItems } from '../src/ai/nutrition/matching.js';
 import { recognitionItems } from '../src/ai/nutrition/recognition.js';
 import { ModelItem } from '../src/ai/prompts/nutrition-recognition.js';
-import { ADMIN_URL, deleteUser, localAuth, newUser, type Session } from './local-supabase.js';
+import { ADMIN_URL, localAuth, newUser, removeTestUser, type Session } from './local-supabase.js';
 
 const auth = localAuth();
 if (auth === undefined)
@@ -64,7 +64,7 @@ describe.skipIf(auth === undefined)('AI catalog matching (e2e, local Supabase)',
   });
 
   afterAll(async () => {
-    await Promise.allSettled([user, other].filter(Boolean).map((session) => deleteUser(auth!, session.userId)));
+    await Promise.allSettled([user, other].filter(Boolean).map((session) => removeTestUser(auth!, session.userId)));
     await admin?.$client.end();
   });
 

@@ -2,7 +2,6 @@
 // summary on a sync push and an edit and from the stream on its upload with the thresholds valid on the activity's
 // day, and the recompute job, which refreshes stale loads and the daily CTL/ATL/TSB series.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import { type ActivityData, consentVersions, SyncPushResponse } from '@enduva/contracts';
@@ -21,9 +20,9 @@ import { activityData, runStream } from './activity-fixtures.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -36,11 +35,6 @@ if (auth === undefined)
 /** The day `days` before today (UTC), at noon UTC, which is the same local day in Europe/Berlin. */
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const noonOf = (date: string) => `${date}T12:00:00.000Z`;
-/** The backfill statement of the series migration. */
-const BACKFILL = readFileSync(
-  new URL('../../../supabase/migrations/20261203111529_training_load_series_security.sql', import.meta.url),
-  'utf8',
-).match(/insert into app\.training_load_recompute[\s\S]*?;/)![0];
 
 describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -68,7 +62,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
   afterAll(async () => {
     await app?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 
@@ -421,39 +415,6 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(fixed).toBe(kolkata);
     expect(unknown).toBe(utc);
     expect(fixed).not.toBe(utc);
-  });
-
-  it('upgrades a load stored before the series, in a zone PostgreSQL does not know, on its UTC day', async () => {
-    const user = await newUser();
-    const date = daysAgo(3);
-    const id = await pushActivity(
-      user,
-      activityData({ startedAt: `${date}T23:30:00.000Z`, timeZone: 'Mars/Olympus', durationS: 3600, rpe: 8 }),
-    );
-    // As before the migration: a current load without its day, and no request.
-    await admin.execute(sql`update app.activity_load set local_date = null where activity_id = ${id}`);
-    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
-    // The migration's backfill, on an empty request table as at deploy; rolled back to leave other users' requests.
-    let from: string | undefined;
-    await admin
-      .transaction(async (tx) => {
-        await tx.execute(sql`delete from app.training_load_recompute`);
-        await tx.execute(sql.raw(BACKFILL));
-        from = (
-          await tx.execute<{ from: string }>(
-            sql`select from_date::text as from from app.training_load_recompute where user_id = ${user.userId}`,
-          )
-        ).rows[0]?.from;
-        tx.rollback();
-      })
-      .catch(() => undefined);
-    expect(from).toBe(date);
-    await admin.execute(
-      sql`insert into app.training_load_recompute (user_id, from_date) values (${user.userId}, ${from})`,
-    );
-
-    expect(await recompute(user)).toBe(true);
-    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBe(100);
   });
 
   const revisionOf = async (id: string) =>

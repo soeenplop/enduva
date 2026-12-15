@@ -12,8 +12,8 @@ import { RequestTx } from '../src/db/request-transaction.js';
 import { API_URL, localAuth, signIn } from './local-supabase.js';
 import { createTestApp, http, logCapture, testEnv } from './support.js';
 
-// Local Supabase only (`pnpm --filter @enduva/db db:start` + `db:reset`): the transaction pooler and the API login
-// with its local development password from db/seed.sql, and real sign-ins through the local Auth server.
+// The local stack only (`pnpm --filter @enduva/db db:start` + `db:reset`): the application database as the API login
+// with its local development password (db/bootstrap.sql), and real sign-ins through the local Auth server.
 // Never a hosted project.
 const USER_A = '0000000a-0000-4000-8000-00000000000a';
 
@@ -91,19 +91,19 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
     await app?.close();
   });
 
-  it('is ready when the database answers through the transaction pooler', async () => {
+  it('is ready when the database answers', async () => {
     const res = await http(app).get('/v1/health/ready');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', privacyLog: 'unconfigured' });
+    expect(res.body).toEqual({ status: 'ok', privacyLog: 'enabled' });
   });
 
   it('is not ready when the pool logs in as another role', async () => {
-    // The env check refuses such a URL; this stands in for a login node-postgres or the pooler changed anyway.
+    // The env check refuses such a URL; this stands in for a login node-postgres changed anyway.
     const other = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: API_URL }));
     try {
       other.get<Database>(DATABASE).$client.options.connectionString = API_URL.replace(
-        'enduva_api_login.pooler-dev:enduva-local-api',
-        'enduva_worker_login.pooler-dev:enduva-local-worker',
+        'enduva_api_login:enduva-local-api',
+        'enduva_worker_login:enduva-local-worker',
       );
       const res = await http(other).get('/v1/health/ready');
       expect(res.status).toBe(503);
@@ -147,7 +147,7 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
   });
 });
 
-// Straight to Postgres, where terminating a backend closes the API's connection (the pooler would keep it open).
+// Straight to Postgres, where terminating a backend closes the API's connection.
 
 /** Same login, outside any transaction: allowed to terminate its own role's backends. */
 const killer = available ? createDatabase({ connectionString: API_URL, max: 1 }) : undefined;

@@ -4,7 +4,7 @@
 // rows it touched, with their state before, so it can be undone. Each phase (nutrition, strength, endurance) adds its
 // tools to `COACH_TOOLS` and its card kinds to the contract; nothing else changes.
 import type { CoachCard } from '@enduva/contracts';
-import type { Database, Transaction } from '@enduva/db';
+import type { Transaction } from '@enduva/db';
 import type * as z from 'zod';
 
 import type { AiConsentPurpose } from '../features.js';

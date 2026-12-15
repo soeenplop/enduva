@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser, type Session } from './local-supabase.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, type Session } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -52,7 +52,7 @@ describe.skipIf(auth === undefined)('Hevy routine import (e2e, local Supabase, f
       await admin.execute(
         sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = any(${`{${users.join(',')}}`})`,
       );
-      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+      await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     }
     await admin?.$client.end();
   });

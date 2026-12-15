@@ -22,7 +22,14 @@ import { COACH_TOOLS } from '../src/ai/coach/turn.js';
 
 import { fixtureModels } from './ai-fixtures.js';
 import { type CoachStep, scriptedCoachModel } from './coach-model.js';
-import { ADMIN_URL, API_URL, deleteUser, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -57,7 +64,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
   afterAll(async () => {
     await Promise.all(senders.map((s) => s.close()));
     await admin?.$client.end();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   beforeEach(() => {

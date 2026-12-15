@@ -20,9 +20,9 @@ import { fixtureModels } from './ai-fixtures.js';
 import {
   ADMIN_URL,
   API_URL,
-  deleteUser,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   WORKER_URL,
 } from './local-supabase.js';
@@ -91,7 +91,7 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
 
   afterAll(async () => {
     await Promise.all([app?.close(), unconfigured?.close()]);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 

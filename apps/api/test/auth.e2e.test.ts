@@ -8,11 +8,12 @@ import { createFirstProfile } from '../src/auth/account-status.js';
 import { DATABASE } from '../src/db/database.js';
 import { RequestTx } from '../src/db/request-transaction.js';
 import {
+  API_URL,
   banUser,
   deleteUser,
-  API_URL,
   localAuth,
   newUser as createUser,
+  removeTestUser,
   type Session,
   signIn,
   signOut,
@@ -59,7 +60,7 @@ describe.skipIf(auth === undefined)(`auth (e2e, local Supabase${auth ? '' : ': S
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const me = (session: Session) => http(app).get('/v1/me').set('authorization', bearer(session));
