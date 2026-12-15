@@ -101,6 +101,8 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
             public var goals: [Components.Schemas.ProfileGoal]?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/foodSearch`.
+            public var foodSearch: Components.Schemas.FoodSearchPreferences?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -122,6 +124,7 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
             ///   - onboardingCompleted:
@@ -131,6 +134,7 @@ extension Components {
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal]? = nil,
+                foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
                 onboardingCompleted: Swift.Bool? = nil
@@ -140,6 +144,7 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
                 self.onboardingCompleted = onboardingCompleted
@@ -150,6 +155,7 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case foodSearch
                 case locale
                 case timeZone
                 case onboardingCompleted
@@ -176,6 +182,10 @@ extension Components {
                     [Components.Schemas.ProfileGoal].self,
                     forKey: .goals
                 )
+                self.foodSearch = try container.decodeIfPresent(
+                    Components.Schemas.FoodSearchPreferences.self,
+                    forKey: .foodSearch
+                )
                 self.locale = try container.decodeIfPresent(
                     Components.Schemas.MeUpdate.localePayload.self,
                     forKey: .locale
@@ -194,6 +204,7 @@ extension Components {
                     "sex",
                     "heightCm",
                     "goals",
+                    "foodSearch",
                     "locale",
                     "timeZone",
                     "onboardingCompleted"
@@ -206,6 +217,44 @@ extension Components {
             case strength = "strength"
             case weight_loss = "weight_loss"
             case general_fitness = "general_fitness"
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences`.
+        public struct FoodSearchPreferences: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences/country`.
+            public var country: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences/retailers`.
+            public var retailers: [Swift.String]
+            /// Creates a new `FoodSearchPreferences`.
+            ///
+            /// - Parameters:
+            ///   - country:
+            ///   - retailers:
+            public init(
+                country: Swift.String,
+                retailers: [Swift.String]
+            ) {
+                self.country = country
+                self.retailers = retailers
+            }
+            public enum CodingKeys: String, CodingKey {
+                case country
+                case retailers
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.country = try container.decode(
+                    Swift.String.self,
+                    forKey: .country
+                )
+                self.retailers = try container.decode(
+                    [Swift.String].self,
+                    forKey: .retailers
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "country",
+                    "retailers"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -602,7 +651,7 @@ extension Components {
             case maintain = "maintain"
             case gain = "gain"
         }
-        /// Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`
+        /// Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: resting energy (BMR fallback) plus `activeEnergyShare` of its average over `activeEnergyWindowDays`
         ///
         /// - Remark: Generated from `#/components/schemas/NutritionActivitySource`.
         @frozen public enum NutritionActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
@@ -893,6 +942,7 @@ extension Components {
                 case hike = "hike"
                 case swim_pool = "swim_pool"
                 case swim_open_water = "swim_open_water"
+                case other = "other"
                 case _empty = ""
             }
             /// The sport of an endurance session; null otherwise
@@ -1770,6 +1820,7 @@ extension Components {
             case hike = "hike"
             case swim_pool = "swim_pool"
             case swim_open_water = "swim_open_water"
+            case other = "other"
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSessionCompletion`.
         public struct PlannedSessionCompletion: Codable, Hashable, Sendable {
@@ -1818,22 +1869,36 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/date`.
                 public var date: Swift.String
                 /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/kcal`.
-                public var kcal: Swift.Double
+                public var kcal: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/clearResting`.
+                public var clearResting: Swift.Bool?
+                /// Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
+                ///
+                /// - Remark: Generated from `#/components/schemas/DailyActiveEnergyUpload/daysPayload/restingKcal`.
+                public var restingKcal: Swift.Double?
                 /// Creates a new `daysPayloadPayload`.
                 ///
                 /// - Parameters:
                 ///   - date: The local day on the device, from 2000-01-01 to tomorrow (UTC)
                 ///   - kcal:
+                ///   - clearResting:
+                ///   - restingKcal: Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.
                 public init(
                     date: Swift.String,
-                    kcal: Swift.Double
+                    kcal: Swift.Double? = nil,
+                    clearResting: Swift.Bool? = nil,
+                    restingKcal: Swift.Double? = nil
                 ) {
                     self.date = date
                     self.kcal = kcal
+                    self.clearResting = clearResting
+                    self.restingKcal = restingKcal
                 }
                 public enum CodingKeys: String, CodingKey {
                     case date
                     case kcal
+                    case clearResting
+                    case restingKcal
                 }
                 public init(from decoder: any Swift.Decoder) throws {
                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1841,13 +1906,23 @@ extension Components {
                         Swift.String.self,
                         forKey: .date
                     )
-                    self.kcal = try container.decode(
+                    self.kcal = try container.decodeIfPresent(
                         Swift.Double.self,
                         forKey: .kcal
                     )
+                    self.clearResting = try container.decodeIfPresent(
+                        Swift.Bool.self,
+                        forKey: .clearResting
+                    )
+                    self.restingKcal = try container.decodeIfPresent(
+                        Swift.Double.self,
+                        forKey: .restingKcal
+                    )
                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                         "date",
-                        "kcal"
+                        "kcal",
+                        "clearResting",
+                        "restingKcal"
                     ])
                 }
             }
@@ -4847,6 +4922,8 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/Me/goals`.
             public var goals: [Components.Schemas.ProfileGoal]
+            /// - Remark: Generated from `#/components/schemas/Me/foodSearch`.
+            public var foodSearch: Components.Schemas.FoodSearchPreferencesOutput?
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
             @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case de = "de"
@@ -4882,6 +4959,7 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - foodSearch:
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
@@ -4895,6 +4973,7 @@ extension Components {
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal],
+                foodSearch: Components.Schemas.FoodSearchPreferencesOutput? = nil,
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
@@ -4908,6 +4987,7 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.foodSearch = foodSearch
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
@@ -4922,6 +5002,7 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case foodSearch
                 case locale
                 case localeChosen
                 case timeZone
@@ -6692,7 +6773,11 @@ extension Components {
             public var medicationKcal: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/bmrKcal`.
             public var bmrKcal: Swift.Int
-            /// BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            /// Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/restingKcal`.
+            public var restingKcal: Swift.Int?
+            /// Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
             public var tdeeKcal: Swift.Int
@@ -6721,13 +6806,16 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinCapped`.
             public var proteinCapped: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/breakdown`.
+            public var breakdown: Components.Schemas.NutritionTargetBreakdown
             /// Creates a new `DailyNutritionTarget`.
             ///
             /// - Parameters:
             ///   - totalKcal: The day’s target: TDEE plus the goal’s daily delta plus the medication adjustment, never below BMR or the minimum intake
             ///   - medicationKcal: What the active medication period’s effect changed in `totalKcal`, after the minimum intake; 0 without one
             ///   - bmrKcal:
-            ///   - tdeeKcal: BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)
+            ///   - restingKcal: Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
+            ///   - tdeeKcal: Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
             ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
@@ -6735,10 +6823,12 @@ extension Components {
             ///   - fatG:
             ///   - carbsG:
             ///   - proteinCapped: The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`
+            ///   - breakdown:
             public init(
                 totalKcal: Swift.Int,
                 medicationKcal: Swift.Int,
                 bmrKcal: Swift.Int,
+                restingKcal: Swift.Int? = nil,
                 tdeeKcal: Swift.Int,
                 baseKcal: Swift.Int? = nil,
                 trainingKcal: Swift.Int? = nil,
@@ -6746,11 +6836,13 @@ extension Components {
                 proteinG: Swift.Int,
                 fatG: Swift.Int,
                 carbsG: Swift.Int,
-                proteinCapped: Swift.Bool
+                proteinCapped: Swift.Bool,
+                breakdown: Components.Schemas.NutritionTargetBreakdown
             ) {
                 self.totalKcal = totalKcal
                 self.medicationKcal = medicationKcal
                 self.bmrKcal = bmrKcal
+                self.restingKcal = restingKcal
                 self.tdeeKcal = tdeeKcal
                 self.baseKcal = baseKcal
                 self.trainingKcal = trainingKcal
@@ -6759,11 +6851,13 @@ extension Components {
                 self.fatG = fatG
                 self.carbsG = carbsG
                 self.proteinCapped = proteinCapped
+                self.breakdown = breakdown
             }
             public enum CodingKeys: String, CodingKey {
                 case totalKcal
                 case medicationKcal
                 case bmrKcal
+                case restingKcal
                 case tdeeKcal
                 case baseKcal
                 case trainingKcal
@@ -6772,7 +6866,238 @@ extension Components {
                 case fatG
                 case carbsG
                 case proteinCapped
+                case breakdown
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown`.
+        public struct NutritionTargetBreakdown: Codable, Hashable, Sendable {
+            /// The inputs of `bmrKcal`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr`.
+            public struct bmrPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/formula`.
+                public var formula: Components.Schemas.BmrFormula
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/sex`.
+                @frozen public enum sexPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case female = "female"
+                    case male = "male"
+                    case _empty = ""
+                }
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/sex`.
+                public var sex: Components.Schemas.NutritionTargetBreakdown.bmrPayload.sexPayload?
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/weightKg`.
+                public var weightKg: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/heightCm`.
+                public var heightCm: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/ageYears`.
+                public var ageYears: Swift.Int
+                /// Set exactly when the formula is `katch_mcardle`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr/bodyFatPercent`.
+                public var bodyFatPercent: Swift.Double?
+                /// Creates a new `bmrPayload`.
+                ///
+                /// - Parameters:
+                ///   - formula:
+                ///   - sex:
+                ///   - weightKg:
+                ///   - heightCm:
+                ///   - ageYears:
+                ///   - bodyFatPercent: Set exactly when the formula is `katch_mcardle`
+                public init(
+                    formula: Components.Schemas.BmrFormula,
+                    sex: Components.Schemas.NutritionTargetBreakdown.bmrPayload.sexPayload? = nil,
+                    weightKg: Swift.Double,
+                    heightCm: Swift.Double,
+                    ageYears: Swift.Int,
+                    bodyFatPercent: Swift.Double? = nil
+                ) {
+                    self.formula = formula
+                    self.sex = sex
+                    self.weightKg = weightKg
+                    self.heightCm = heightCm
+                    self.ageYears = ageYears
+                    self.bodyFatPercent = bodyFatPercent
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case formula
+                    case sex
+                    case weightKg
+                    case heightCm
+                    case ageYears
+                    case bodyFatPercent
+                }
+            }
+            /// The inputs of `bmrKcal`
+            ///
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/bmr`.
+            public var bmr: Components.Schemas.NutritionTargetBreakdown.bmrPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity`.
+            public struct activityPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/source`.
+                public var source: Components.Schemas.NutritionActivitySource
+                /// The goal’s level for `estimate`; null otherwise
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/level`.
+                @frozen public enum levelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case sedentary = "sedentary"
+                    case light = "light"
+                    case moderate = "moderate"
+                    case active = "active"
+                    case very_active = "very_active"
+                    case _empty = ""
+                }
+                /// The goal’s level for `estimate`; null otherwise
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/level`.
+                public var level: Components.Schemas.NutritionTargetBreakdown.activityPayload.levelPayload?
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/basis`.
+                public var basis: Components.Schemas.NutritionEnergyBasis
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/basisKcal`.
+                public var basisKcal: Swift.Int
+                /// The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/factor`.
+                public var factor: Swift.Double?
+                /// `tdeeKcal − basisKcal`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity/addedKcal`.
+                public var addedKcal: Swift.Int
+                /// Creates a new `activityPayload`.
+                ///
+                /// - Parameters:
+                ///   - source:
+                ///   - level: The goal’s level for `estimate`; null otherwise
+                ///   - basis:
+                ///   - basisKcal:
+                ///   - factor: The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead
+                ///   - addedKcal: `tdeeKcal − basisKcal`
+                public init(
+                    source: Components.Schemas.NutritionActivitySource,
+                    level: Components.Schemas.NutritionTargetBreakdown.activityPayload.levelPayload? = nil,
+                    basis: Components.Schemas.NutritionEnergyBasis,
+                    basisKcal: Swift.Int,
+                    factor: Swift.Double? = nil,
+                    addedKcal: Swift.Int
+                ) {
+                    self.source = source
+                    self.level = level
+                    self.basis = basis
+                    self.basisKcal = basisKcal
+                    self.factor = factor
+                    self.addedKcal = addedKcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case source
+                    case level
+                    case basis
+                    case basisKcal
+                    case factor
+                    case addedKcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/activity`.
+            public var activity: Components.Schemas.NutritionTargetBreakdown.activityPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal`.
+            public struct goalPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/goal`.
+                public var goal: Components.Schemas.NutritionGoalType
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/paceKgPerWeek`.
+                public var paceKgPerWeek: Swift.Double
+                /// The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal/kcal`.
+                public var kcal: Swift.Int
+                /// Creates a new `goalPayload`.
+                ///
+                /// - Parameters:
+                ///   - goal:
+                ///   - paceKgPerWeek:
+                ///   - kcal: The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`
+                public init(
+                    goal: Components.Schemas.NutritionGoalType,
+                    paceKgPerWeek: Swift.Double,
+                    kcal: Swift.Int
+                ) {
+                    self.goal = goal
+                    self.paceKgPerWeek = paceKgPerWeek
+                    self.kcal = kcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case goal
+                    case paceKgPerWeek
+                    case kcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/goal`.
+            public var goal: Components.Schemas.NutritionTargetBreakdown.goalPayload
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor`.
+            public struct floorPayload: Codable, Hashable, Sendable {
+                /// The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor/kcal`.
+                public var kcal: Swift.Int
+                /// What the floor raised the target by before the medication adjustment; 0 when it didn’t apply
+                ///
+                /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor/addedKcal`.
+                public var addedKcal: Swift.Int
+                /// Creates a new `floorPayload`.
+                ///
+                /// - Parameters:
+                ///   - kcal: The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal
+                ///   - addedKcal: What the floor raised the target by before the medication adjustment; 0 when it didn’t apply
+                public init(
+                    kcal: Swift.Int,
+                    addedKcal: Swift.Int
+                ) {
+                    self.kcal = kcal
+                    self.addedKcal = addedKcal
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case kcal
+                    case addedKcal
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/NutritionTargetBreakdown/floor`.
+            public var floor: Components.Schemas.NutritionTargetBreakdown.floorPayload
+            /// Creates a new `NutritionTargetBreakdown`.
+            ///
+            /// - Parameters:
+            ///   - bmr: The inputs of `bmrKcal`
+            ///   - activity:
+            ///   - goal:
+            ///   - floor:
+            public init(
+                bmr: Components.Schemas.NutritionTargetBreakdown.bmrPayload,
+                activity: Components.Schemas.NutritionTargetBreakdown.activityPayload,
+                goal: Components.Schemas.NutritionTargetBreakdown.goalPayload,
+                floor: Components.Schemas.NutritionTargetBreakdown.floorPayload
+            ) {
+                self.bmr = bmr
+                self.activity = activity
+                self.goal = goal
+                self.floor = floor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case bmr
+                case activity
+                case goal
+                case floor
+            }
+        }
+        /// `mifflin_st_jeor`: 10·kg + 6.25·cm − 5·years + 5 (male) / −161 (female) / −78 (sex unknown); `katch_mcardle` (with a plausible body fat): 370 + 21.6 · lean mass in kg
+        ///
+        /// - Remark: Generated from `#/components/schemas/BmrFormula`.
+        @frozen public enum BmrFormula: String, Codable, Hashable, Sendable, CaseIterable {
+            case mifflin_st_jeor = "mifflin_st_jeor"
+            case katch_mcardle = "katch_mcardle"
+        }
+        /// What the activity energy is added to: BMR, or Apple Health resting energy (`measure` only)
+        ///
+        /// - Remark: Generated from `#/components/schemas/NutritionEnergyBasis`.
+        @frozen public enum NutritionEnergyBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case bmr = "bmr"
+            case resting = "resting"
         }
         /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy`.
         public struct MeasuredActiveEnergy: Codable, Hashable, Sendable {
@@ -6794,7 +7119,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/share`.
             public var share: Swift.Double
-            /// The part of the average added to BMR; 0 when no day has data
+            /// The part of the average added to the resting basis; 0 when no day has data
             ///
             /// - Remark: Generated from `#/components/schemas/MeasuredActiveEnergy/creditedKcal`.
             public var creditedKcal: Swift.Int
@@ -6806,7 +7131,7 @@ extension Components {
             ///   - todayKcal: The running total of the target’s day; null without data
             ///   - averageKcal: Average per day over the window; null when no day has data
             ///   - share: The goal’s credit share, 0–1
-            ///   - creditedKcal: The part of the average added to BMR; 0 when no day has data
+            ///   - creditedKcal: The part of the average added to the resting basis; 0 when no day has data
             public init(
                 windowDays: Swift.Int,
                 daysWithData: Swift.Int,
@@ -8040,6 +8365,14 @@ extension Components {
             public var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/FoodSummary/brand`.
             public var brand: Swift.String?
+            /// First-party thumbnail of the Open Food Facts front image.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/imageUrl`.
+            public var imageUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/designation`.
+            public var designation: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FoodSummary/quantity`.
+            public var quantity: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FoodSummary/basis`.
             public var basis: Components.Schemas.FoodBasis
             /// - Remark: Generated from `#/components/schemas/FoodSummary/energyKcal`.
@@ -8058,6 +8391,9 @@ extension Components {
             ///   - locale:
             ///   - name:
             ///   - brand:
+            ///   - imageUrl: First-party thumbnail of the Open Food Facts front image.
+            ///   - designation:
+            ///   - quantity:
             ///   - basis:
             ///   - energyKcal:
             ///   - protein:
@@ -8069,6 +8405,9 @@ extension Components {
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
                 brand: Swift.String? = nil,
+                imageUrl: Swift.String? = nil,
+                designation: Swift.String? = nil,
+                quantity: Swift.String? = nil,
                 basis: Components.Schemas.FoodBasis,
                 energyKcal: Swift.Double? = nil,
                 protein: Swift.Double? = nil,
@@ -8080,6 +8419,9 @@ extension Components {
                 self.locale = locale
                 self.name = name
                 self.brand = brand
+                self.imageUrl = imageUrl
+                self.designation = designation
+                self.quantity = quantity
                 self.basis = basis
                 self.energyKcal = energyKcal
                 self.protein = protein
@@ -8092,6 +8434,9 @@ extension Components {
                 case locale
                 case name
                 case brand
+                case imageUrl
+                case designation
+                case quantity
                 case basis
                 case energyKcal
                 case protein
@@ -8183,6 +8528,12 @@ extension Components {
             public var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/Food/brand`.
             public var brand: Swift.String?
+            /// First-party thumbnail of the Open Food Facts front image.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Food/imageUrl`.
+            public var imageUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Food/designation`.
+            public var designation: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Food/quantity`.
             public var quantity: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Food/note`.
@@ -8203,6 +8554,8 @@ extension Components {
             ///   - locale:
             ///   - name:
             ///   - brand:
+            ///   - imageUrl: First-party thumbnail of the Open Food Facts front image.
+            ///   - designation:
             ///   - quantity:
             ///   - note:
             ///   - basis:
@@ -8215,6 +8568,8 @@ extension Components {
                 locale: Components.Schemas.FoodLocale,
                 name: Swift.String,
                 brand: Swift.String? = nil,
+                imageUrl: Swift.String? = nil,
+                designation: Swift.String? = nil,
                 quantity: Swift.String? = nil,
                 note: Swift.String? = nil,
                 basis: Components.Schemas.FoodBasis,
@@ -8227,6 +8582,8 @@ extension Components {
                 self.locale = locale
                 self.name = name
                 self.brand = brand
+                self.imageUrl = imageUrl
+                self.designation = designation
                 self.quantity = quantity
                 self.note = note
                 self.basis = basis
@@ -8240,6 +8597,8 @@ extension Components {
                 case locale
                 case name
                 case brand
+                case imageUrl
+                case designation
                 case quantity
                 case note
                 case basis
@@ -13306,6 +13665,29 @@ extension Components {
                 case records
                 case nextPage
                 case cursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput`.
+        public struct FoodSearchPreferencesOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput/country`.
+            public var country: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput/retailers`.
+            public var retailers: [Swift.String]
+            /// Creates a new `FoodSearchPreferencesOutput`.
+            ///
+            /// - Parameters:
+            ///   - country:
+            ///   - retailers:
+            public init(
+                country: Swift.String,
+                retailers: [Swift.String]
+            ) {
+                self.country = country
+                self.retailers = retailers
+            }
+            public enum CodingKeys: String, CodingKey {
+                case country
+                case retailers
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiaryNutrientsOutput`.

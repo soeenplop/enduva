@@ -9,21 +9,46 @@ struct RecognitionLaunch: Identifiable {
     let request: RecognitionRequest?
 }
 
+/// Where a recognition's confirmed items go.
+enum RecognitionDestination {
+    /// Logged to a meal of the day.
+    case diary
+    /// Added to the ingredients of a recipe or dish being edited (#649), which has `room` for that many more.
+    case ingredients(room: Int, add: ([DishIngredient]) -> Void)
+
+    var isDiary: Bool {
+        if case .diary = self { true } else { false }
+    }
+}
+
 /// The recognition sheet: the capture form for a new meal, then the request's flow (waiting, questions, review).
 struct RecognitionSheet: View {
     let center: RecognitionCenter
     let date: String
     @State var request: RecognitionRequest?
+    var destination: RecognitionDestination = .diary
+    /// The ingredient session this sheet holds while open (#649): its requests never reach the diary's queue and are
+    /// deleted when it closes, also one whose start is still under way.
+    @State private var ingredientSession: UUID?
 
     var body: some View {
         NavigationStack {
             if let request {
-                RecognitionFlowView(center: center, request: request)
+                RecognitionFlowView(center: center, request: request, destination: destination)
             } else {
-                RecognitionCaptureView(center: center, date: date) { request = $0 }
+                RecognitionCaptureView(
+                    center: center, date: date, showsMeal: destination.isDiary, ingredientSession: ingredientSession
+                ) { request = $0 }
             }
         }
         .fjordDefaults()
+        .onAppear {
+            if !destination.isDiary, ingredientSession == nil { ingredientSession = center.beginIngredients() }
+        }
+        .onDisappear {
+            guard let ingredientSession else { return }
+            Task { await center.endIngredients(ingredientSession) }
+        }
     }
 
     /// The meal a new recognition goes to by default, from the time of day.
@@ -42,6 +67,10 @@ struct RecognitionSheet: View {
 struct RecognitionCaptureView: View {
     let center: RecognitionCenter
     let date: String
+    /// The meal picker; not for ingredients, which go to no meal.
+    var showsMeal = true
+    /// For ingredients (#649): the sheet's session, which the request belongs to.
+    var ingredientSession: UUID?
     let started: (RecognitionRequest) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -83,8 +112,10 @@ struct RecognitionCaptureView: View {
             Section {
                 TextField("recognition.text", text: $text, axis: .vertical).lineLimit(2...5)
                     .accessibilityIdentifier("recognition.text")
-                Picker("nutrition.meal", selection: $meal) {
-                    ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                if showsMeal {
+                    Picker("nutrition.meal", selection: $meal) {
+                        ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                    }
                 }
             }
             .fjordCard()
@@ -130,7 +161,10 @@ struct RecognitionCaptureView: View {
             failed = true
             return
         }
-        switch await center.start(text: trimmed.isEmpty ? nil : trimmed, photo: photo, meal: meal, date: date) {
+        switch await center.start(
+            text: trimmed.isEmpty ? nil : trimmed, photo: photo, meal: meal, date: date,
+            ingredients: ingredientSession)
+        {
         case .started(let request): started(request)
         case .consentRequired: consentMissing = true
         case .failed: failed = true

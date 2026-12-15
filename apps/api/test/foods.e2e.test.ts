@@ -1,12 +1,7 @@
 // Food catalog (tasks 3.1, 3.2) against the LOCAL Supabase stack, with the BLS and OFF fixtures of db/seeds:
 // "Vollkornbrot" and "whole grain bread" find BLS foods, brands find OFF products, every result carries its dataset's
 // attribution, and an OFF barcode lookup caches what a stand-in for the OFF API returns.
-import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
-
-import { Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
+import { consentVersions, Food, FOOD_ATTRIBUTIONS, FoodSearchResult, Problem } from '@enduva/contracts';
 import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
@@ -15,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ADMIN_URL,
   API_URL,
+  CATALOG_URL,
   deleteUser,
   localAuth,
   newUser as createUser,
@@ -22,8 +18,6 @@ import {
   WORKER_URL,
 } from './local-supabase.js';
 import { matchItem } from '../src/ai/nutrition/matching.js';
-import { FOOD_CATALOG_DATABASE } from '../src/foods/catalog-database.js';
-import { provisionFoodCatalog } from '../src/foods/provision.js';
 import { OffRateLimitedError, OffUnavailableError, type OffProducts } from '../src/foods/off-api.js';
 import { createTestApp, http, testEnv } from './support.js';
 
@@ -43,11 +37,14 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
     this.calls.push(barcode);
     if (this.down || barcode === UNREACHABLE) throw new OffUnavailableError('down');
     if (barcode === RATE_LIMITED) throw new OffRateLimitedError('user rate limit');
+    if (barcode === '2999100000980') return { product_name: 'Empty barcode', nutriments: {} };
     if (barcode === SCANNED)
       return {
         code: SCANNED,
         lang: 'de',
         product_name: 'Testmüsli Knusper',
+        generic_name_de: 'Knuspermüsli',
+        images: { front_de: { rev: '42' } },
         brands: 'Testmarke',
         quantity: '750 g',
         serving_quantity: 40,
@@ -59,6 +56,7 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         code: UPC,
         lang: 'en',
         product_name: 'Test cola',
+        nutriments: { 'energy-kcal_100g': 0 },
         quantity: '330 ml',
         product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
@@ -163,7 +161,13 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
 
   it('finds Vollkornbrot in German, exact match first, with the BLS attribution', async () => {
     const result = await search('q=Vollkornbrot&locale=de');
-    expect(result.items[0]).toMatchObject({ source: 'bls', ref: 'B101000', locale: 'de', name: 'Vollkornbrot' });
+    expect(result.items[0]).toMatchObject({
+      source: 'bls',
+      ref: 'B101000',
+      locale: 'de',
+      name: 'Vollkornbrot',
+      quantity: '1 Scheibe · 45 g',
+    });
     expect(result.items[0]?.energyKcal).toBeGreaterThan(150);
     expect(result.items.map((item) => item.ref)).toEqual(expect.arrayContaining(['B106000', 'B107300']));
     expect(result.attributions).toEqual([FOOD_ATTRIBUTIONS.bls]);
@@ -247,6 +251,7 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         ref: '3017620422003',
         name: 'Nutella',
         brand: 'Ferrero',
+        quantity: '400 g e',
         basis: 'g',
         energyKcal: 539,
       });
@@ -298,6 +303,8 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
         locale: 'de',
         name: 'Testmüsli Knusper',
         brand: 'Testmarke',
+        designation: 'Knuspermüsli',
+        imageUrl: expect.stringContaining('/front_de.42.200.jpg'),
         servings: [
           { unit: 'portion', grams: 40 },
           { unit: 'package', grams: 750 },
@@ -306,6 +313,14 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
       expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
       expect(offApi.calls).toEqual([SCANNED]);
       expect((await search('q=testmusli')).items[0]).toMatchObject({ source: 'off', ref: SCANNED });
+    });
+
+    it('does not cache a barcode with no nutrients', async () => {
+      expect((await get('/v1/foods/off/2999100000980')).status).toBe(404);
+      const stored = await withAdmin((client) =>
+        client.query("select from catalog.off_products where barcode='2999100000980'"),
+      );
+      expect(stored.rowCount).toBe(0);
     });
 
     it('stores UPC-A zero-padded to EAN-13', async () => {
@@ -450,94 +465,56 @@ function purgeTestBarcodes() {
   return withAdmin((client) => client.query(`delete from catalog.off_products where barcode like '%29991%'`));
 }
 
-const docker = promisify(execFile);
-const CATALOG_IMAGE = 'postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 const REGRESSION_PRODUCTS = [
+  // Earlier barcodes would fill the OFF candidate window before either preference is applied.
+  ...Array.from({ length: 200 }, (_, i) => ({
+    code: String(2999000000000 + i),
+    product_name_de: 'Testmilch',
+    display: { market_DE: '1' },
+  })),
+  { code: '2999100000160', product_name_de: 'Testmilch', display: { market_DE: '1', store_rewe: '1' } },
+  { code: '2999100000161', product_name_de: 'Testmilch', display: { market_DE: '1', store_aldi: '1' } },
+  { code: '2999100000162', product_name_de: 'Testmilch', display: { market_AT: '1' } },
+
+  { code: '2999100000504', product_name_de: 'Rankingprobe A' },
+  { code: '2999100000511', product_name_de: 'Rankingprobe B' },
   { code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', brands: 'Bresso' },
   { code: '40594620', product_name_de: 'Tafel Meerrettich - naturscharf', brands: 'KOCHs' },
   { code: '2999100000108', product_name_de: 'Tafel-Meerrettich' },
   { code: '2999100000115', product_name_de: 'Rote Ingwer' },
 ];
 
-describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres and local Supabase)', () => {
-  const container = `enduva-e2e-food-catalog-${randomUUID()}`;
-  let started = false;
+describe.skipIf(auth === undefined)('food catalog search and imports (e2e, local Supabase)', () => {
+  const barcodes = REGRESSION_PRODUCTS.map(({ code }) => code);
   let owner: pg.Pool | undefined;
   let app: NestExpressApplication;
   let user: Session;
-  let catalog: Database;
 
   beforeAll(async () => {
     if (auth === undefined) return;
-    const ownerPassword = randomUUID();
-    const appPassword = randomUUID();
-    await docker(
-      'docker',
-      [
-        'run',
-        '--detach',
-        '--rm',
-        '--name',
-        container,
-        '--publish',
-        '127.0.0.1::5432',
-        '--env',
-        'POSTGRES_USER=food_catalog',
-        '--env',
-        'POSTGRES_DB=food_catalog',
-        '--env',
-        'POSTGRES_PASSWORD',
-        CATALOG_IMAGE,
-      ],
-      { env: { ...process.env, POSTGRES_PASSWORD: ownerPassword } },
-    );
-    started = true;
-    const { stdout } = await docker('docker', ['port', container, '5432/tcp']);
-    const host = stdout.trim();
-    const ownerUrl = `postgresql://food_catalog:${ownerPassword}@${host}/food_catalog`;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await docker('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'food_catalog']);
-        break;
-      } catch (error) {
-        if (attempt === 30) throw error;
-        await delay(500);
-      }
-    }
-    await provisionFoodCatalog({ ownerUrl, appPassword });
-    owner = new pg.Pool({ connectionString: ownerUrl, max: 1 });
-    await owner.query('select catalog.off_import_products($1::jsonb, false)', [JSON.stringify(REGRESSION_PRODUCTS)]);
+    // As the import jobs write: the catalog import login, whose rights end at the catalog schema.
+    owner = new pg.Pool({ connectionString: CATALOG_URL, max: 1 });
+    await owner.query('select catalog.off_import_products($1::jsonb, false)', [
+      JSON.stringify(REGRESSION_PRODUCTS.map((product) => ({ ...product, nutriments: { fat_100g: 0 } }))),
+    ]);
     await owner.query(`
-      insert into catalog.bls_foods (code) values ('Z999991'), ('Z999992');
-      insert into catalog.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{}');
+      insert into catalog.bls_foods (code) values ('Z999991'), ('Z999992') on conflict do nothing;
+      insert into catalog.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{"ENERCC": 35}')
+        on conflict do nothing;
       insert into catalog.bls_translations (bls_code, locale, name, aliases) values
         ('Z999991', 'de', 'Hafer Flocken', '{}'), ('Z999991', 'en', 'Oat flakes', '{}'),
-        ('Z999992', 'de', 'Obstpüree', '{"Apfel Mus"}');
+        ('Z999992', 'de', 'Obstpüree', '{"Apfel Mus"}') on conflict do nothing;
     `);
-    // Reprovisioning an existing catalog preserves imported rows and refreshes the runtime credentials.
-    await provisionFoodCatalog({ ownerUrl, appPassword });
-
-    app = await createTestApp(
-      testEnv({
-        DATABASE_URL: API_URL,
-        FOOD_CATALOG_DATABASE_URL: `postgresql://food_catalog_app:${appPassword}@${host}/food_catalog`,
-        AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_ENABLED: 'false',
-      }),
-      { offProducts: offApi },
-    );
-    catalog = app.get<Database>(FOOD_CATALOG_DATABASE);
+    app = await createTestApp(testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth.issuer }), { offProducts: offApi });
     user = await createUser(auth);
   }, 120_000);
 
   afterAll(async () => {
-    try {
-      await app?.close();
-      await owner?.end();
-      if (user) await deleteUser(auth!, user.userId);
-    } finally {
-      if (started) await docker('docker', ['rm', '-f', container]);
-    }
+    await app?.close();
+    await owner?.query('delete from catalog.off_products where barcode = any($1)', [barcodes]);
+    await owner?.query(`delete from catalog.bls_foods where code in ('Z999991', 'Z999992')`);
+    await owner?.end();
+    if (user) await deleteUser(auth!, user.userId);
   });
 
   const get = (path: string) => http(app).get(path).set('authorization', `Bearer ${user.accessToken}`);
@@ -553,8 +530,78 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     ['Tafelmeerrettich', '2999100000108'],
     ['Haferflocken', 'Z999991'],
     ['Apfelmus', 'Z999992'],
-  ])('finds %s in the dedicated catalog', async (query, ref) => {
+  ])('finds %s', async (query, ref) => {
     expect(await search(query)).toContain(ref);
+  });
+
+  it('promotes only the consenting owner’s favourite before the page limit', async () => {
+    const other = await createUser(auth!);
+    try {
+      const bearer = 'Bearer ' + other.accessToken;
+      const first = async () =>
+        FoodSearchResult.parse(
+          (await http(app).get('/v1/foods?q=rankingprobe&locale=de&limit=1').set('authorization', bearer)).body,
+        ).items[0]?.ref;
+      expect(await first()).toBe('2999100000504');
+      const consent = await http(app)
+        .put('/v1/me/consents/health_data')
+        .set('authorization', bearer)
+        .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' });
+      expect(consent.status).toBe(200);
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', 'Bearer ' + user.accessToken)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
+      const logged = await http(app)
+        .post('/v1/diary/entries')
+        .set('authorization', bearer)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          meal: 'breakfast',
+          foodSource: 'off',
+          foodRef: '2999100000511',
+          name: 'Rankingprobe B',
+          amount: 100,
+          amountUnit: 'g',
+          servingUnit: null,
+          servingCount: null,
+          nutrients: { energyKcal: 100 },
+          source: 'manual',
+        });
+      expect(logged.status).toBe(201);
+      expect(await first()).toBe('2999100000511');
+      expect((await search('rankingprobe'))[0]).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: false, source: 'web' })
+        ).status,
+      ).toBe(200);
+      expect(await first()).toBe('2999100000504');
+      expect(
+        (
+          await http(app)
+            .put('/v1/me/consents/health_data')
+            .set('authorization', bearer)
+            .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
+        ).status,
+      ).toBe(200);
+      const favourite = await http(app)
+        .post('/v1/favourite-foods')
+        .set('authorization', bearer)
+        .send({ foodSource: 'off', foodRef: '2999100000504', name: 'Rankingprobe A' });
+      expect(favourite.status).toBe(201);
+      expect(await first()).toBe('2999100000504');
+      expect((await search('rankingprobe'))[0]).toBe('2999100000504');
+    } finally {
+      await deleteUser(auth!, other.userId);
+    }
   });
 
   it('does not compact two-letter tokens across a word boundary', async () => {
@@ -562,8 +609,37 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     expect(await search('ei')).not.toContain('2999100000115');
   });
 
+  it('filters OFF by market and orders retailers before limiting results', async () => {
+    const shopper = await createUser(auth!);
+    try {
+      const token = 'Bearer ' + shopper.accessToken;
+      const find = async (country: string, retailers: string[], q = 'Testmilch') => {
+        const profile = await http(app).get('/v1/me').set('authorization', token);
+        const saved = await http(app)
+          .patch('/v1/me')
+          .set('authorization', token)
+          .set('if-match', profile.headers.etag!)
+          .send({ foodSearch: { country, retailers } });
+        expect(saved.status).toBe(200);
+        const response = await http(app)
+          .get('/v1/foods')
+          .query({ q, locale: 'de', limit: 1 })
+          .set('authorization', token);
+        return FoodSearchResult.parse(response.body).items.map((x) => x.ref);
+      };
+      expect(await find('DE', ['ALDI', 'REWE'])).toEqual(['2999100000161']);
+      expect(await find('DE', ['REWE', 'ALDI'])).toEqual(['2999100000160']);
+      expect(await find('AT', ['ALDI'])).toEqual(['2999100000162']);
+      expect(await find('CH', [])).toEqual([]);
+      expect(await find('CH', [], 'Haferflocken')).toEqual(['Z999991']);
+      expect((await search('Testmilch'))[0]).toBe('2999000000000');
+    } finally {
+      await deleteUser(auth!, shopper.userId);
+    }
+  });
+
   it('uses the profile locale and reads detail from the catalog', async () => {
-    // First request creates the profile. Set its locale on Supabase, where the dedicated catalog has no profiles.
+    // The first request creates the profile.
     await get('/v1/foods/bls/Z999991?locale=en');
     await withAdmin((client) =>
       client.query("update app.profiles set locale = 'de' where user_id = $1", [user.userId]),
@@ -574,16 +650,19 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     expect((await get('/v1/health/ready')).status).toBe(200);
   });
 
-  it('writes barcode lookups through the runtime role in the dedicated catalog', async () => {
-    offApi.calls.length = 0;
-    expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
-    expect((await get(`/v1/foods/off/${SCANNED}`)).status).toBe(200);
-    expect(offApi.calls).toEqual([SCANNED]);
-    expect(await search('Testmüsli Knusper')).toContain(SCANNED);
-    const stored = await withAdmin((client) =>
-      client.query('select from catalog.off_products where barcode = $1', [SCANNED]),
+  it('normalizes malformed timestamps and keeps display metadata on the winning version', async () => {
+    const products = [
+      { code: '2999100000160', product_name_de: 'Test A', last_modified_t: 'unknown', display: { de: 'A' } },
+      { code: '2999100000177', product_name_de: 'Test B', last_modified_t: 1700000000, display: { de: 'B' } },
+      { code: '2999100000177', product_name_de: 'Older', last_modified_t: 'unknown', display: { de: 'Older' } },
+    ];
+    await owner!.query('select catalog.off_import_products($1::jsonb, false)', [
+      JSON.stringify(products.map((product) => ({ ...product, nutriments: { fat_100g: 0 } }))),
+    ]);
+    const result = await owner!.query(
+      "select display->>'de' as label from catalog.off_products where barcode in ('2999100000160','2999100000177') order by barcode",
     );
-    expect(stored.rowCount).toBe(0);
+    expect(result.rows).toEqual([{ label: 'A' }, { label: 'B' }]);
   });
 
   it('refuses search and detail with an explicit locale once the session is signed out', async () => {
@@ -607,28 +686,28 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     }
   });
 
-  it('does not grant direct writes, importer execution, or ownership to the runtime role', async () => {
-    const { rows } = await catalog.$client.query<{ proname: string }>(`
-      select proname from pg_proc where pronamespace = 'app'::regnamespace
-      and has_function_privilege(current_user, oid, 'execute') order by proname
-    `);
-    expect(rows.map(({ proname }) => proname)).toEqual([
-      'food_search_compact',
-      'food_search_key',
-      'off_upsert_products',
-    ]);
-    for (const statement of [
-      'delete from catalog.off_products',
-      "select catalog.off_import_products('[]', false)",
-      "select catalog.off_normalise('{}')",
-      'set role enduva_owner',
-      'create table app.owner_only (id integer)',
-    ]) {
-      await expect(catalog.$client.query(statement)).rejects.toMatchObject({ code: '42501' });
+  it('does not grant direct writes, importer execution, or ownership to the API role', async () => {
+    const client = new pg.Client({ connectionString: API_URL });
+    await client.connect();
+    try {
+      for (const statement of [
+        'delete from catalog.off_products',
+        "select catalog.off_import_products('[]', false)",
+        "select catalog.off_normalise('{}')",
+        'set role enduva_owner',
+        'create table catalog.owner_only (id integer)',
+      ]) {
+        await client.query('begin');
+        await client.query('set local role enduva_api');
+        await expect(client.query(statement)).rejects.toMatchObject({ code: '42501' });
+        await client.query('rollback');
+      }
+    } finally {
+      await client.end();
     }
   });
 
-  it('ranks catalog hits with the matching user’s custom foods on Supabase', async () => {
+  it('ranks catalog hits with the matching user’s custom foods', async () => {
     const worker = createDatabase({
       connectionString: WORKER_URL,
       max: 1,
@@ -671,7 +750,6 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
             },
           },
           'de',
-          catalog,
         ),
       );
       expect(results.findIndex(({ source }) => source === 'custom')).toBe(0);

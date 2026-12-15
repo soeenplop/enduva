@@ -3,11 +3,13 @@ import SwiftUI
 
 /// The recognised items to confirm: per item one of its top-3 catalog matches or the AI estimate, the amount, and
 /// whether to keep it. A recognised dish (#612) shows its ingredients under it, with the share eaten and whether to
-/// keep it as a recipe. Confirming logs the kept items, and each dish with the share eaten, to the chosen meal.
+/// keep it as a recipe. Confirming logs the kept items, and each dish with the share eaten, to the chosen meal. For the
+/// ingredients of a recipe or dish (#649) every item is listed on its own, a dish's too, and the kept ones are added.
 struct RecognitionReviewView: View {
     let center: RecognitionCenter
     let request: RecognitionRequest
     let recognition: AiRecognition
+    let destination: RecognitionDestination
     let done: () -> Void
 
     @State private var choices: [String: RecognitionChoice]
@@ -16,11 +18,14 @@ struct RecognitionReviewView: View {
     @State private var busy = false
     @State private var failed = false
 
-    init(center: RecognitionCenter, request: RecognitionRequest, recognition: AiRecognition, done: @escaping () -> Void)
-    {
+    init(
+        center: RecognitionCenter, request: RecognitionRequest, recognition: AiRecognition,
+        destination: RecognitionDestination = .diary, done: @escaping () -> Void
+    ) {
         self.center = center
         self.request = request
         self.recognition = recognition
+        self.destination = destination
         self.done = done
         _choices = State(
             initialValue: Dictionary(
@@ -38,14 +43,20 @@ struct RecognitionReviewView: View {
             if recognition.items.isEmpty {
                 Text("recognition.empty").foregroundStyle(Palette.muted).accessibilityIdentifier("recognition.empty")
             }
-            ForEach(Array(groups.dishes.enumerated()), id: \.element.dish.id) { dishIndex, group in
-                dishSection(group.dish, index: dishIndex)
-                ForEach(group.items, id: \.id) { item in itemSection(item, index: index(of: item)) }
+            if destination.isDiary {
+                ForEach(Array(groups.dishes.enumerated()), id: \.element.dish.id) { dishIndex, group in
+                    dishSection(group.dish, index: dishIndex)
+                    ForEach(group.items, id: \.id) { item in itemSection(item, index: index(of: item)) }
+                }
+                ForEach(groups.loose, id: \.id) { item in itemSection(item, index: index(of: item)) }
+            } else {
+                ForEach(recognition.items, id: \.id) { item in itemSection(item, index: index(of: item)) }
             }
-            ForEach(groups.loose, id: \.id) { item in itemSection(item, index: index(of: item)) }
             Section {
-                Picker("nutrition.meal", selection: $meal) {
-                    ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                if destination.isDiary {
+                    Picker("nutrition.meal", selection: $meal) {
+                        ForEach(NutritionFormat.meals, id: \.self) { Text(NutritionFormat.meal($0)).tag($0) }
+                    }
                 }
                 LabeledContent("recognition.total") {
                     Text("nutrition.kcal \(NutritionFormat.kcal(totalKcal))")
@@ -56,8 +67,12 @@ struct RecognitionReviewView: View {
             }
             .fjordCard()
             if failed { LimitsHint() }
+            if let room = tooMany {
+                Text("recognition.ingredients.tooMany \(room)").font(.footnote).foregroundStyle(Palette.danger)
+                    .accessibilityIdentifier("recognition.ingredients.tooMany")
+            }
             Section {
-                Button("recognition.confirm") { Task { await confirm() } }
+                Button(confirmTitle) { Task { await confirm() } }
                     .disabled(busy || !canConfirm).accessibilityIdentifier("recognition.confirm")
             }
             .fjordCard()
@@ -154,7 +169,23 @@ struct RecognitionReviewView: View {
         dishChoices[dish.id] ?? RecognitionDraft.defaultChoice(dish)
     }
 
+    /// The room left in the recipe or dish when more items are kept than fit (50 ingredients at most), else nil.
+    private var tooMany: Int? {
+        guard case .ingredients(let room, _) = destination,
+            RecognitionDraft.kept(recognition, choices: choices).count > room
+        else { return nil }
+        return room
+    }
+
+    private var confirmTitle: LocalizedStringKey {
+        destination.isDiary ? "recognition.confirm" : "recognition.ingredients.confirm"
+    }
+
     private var canConfirm: Bool {
+        if case .ingredients(let room, _) = destination {
+            let kept = RecognitionDraft.kept(recognition, choices: choices)
+            return !kept.isEmpty && kept.count <= room && kept.allSatisfy { DiaryLimits.isAmount($0.choice.grams) }
+        }
         let groups = groups
         let keptDishes = groups.dishes.filter { !kept($0.items).isEmpty }
         let keptItems = kept(groups.loose) + keptDishes.flatMap { kept($0.items) }
@@ -164,6 +195,7 @@ struct RecognitionReviewView: View {
 
     /// The loose items, and each dish times the share eaten.
     private var totalKcal: Double {
+        if !destination.isDiary { return kcal(recognition.items) }
         let groups = groups
         return kcal(groups.loose) + groups.dishes.reduce(0) { $0 + kcal($1.items) * dishChoice($1.dish).share }
     }
@@ -171,6 +203,15 @@ struct RecognitionReviewView: View {
     private func confirm() async {
         busy = true
         defer { busy = false }
+        if case .ingredients(_, let add) = destination {
+            guard let ingredients = await center.ingredients(recognition, choices: choices) else {
+                failed = true
+                return
+            }
+            add(ingredients)
+            done()
+            return
+        }
         if await center.confirm(request, recognition, choices: choices, dishChoices: dishChoices, meal: meal) {
             done()
         } else {

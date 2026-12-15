@@ -31,7 +31,7 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     await search.getByLabel('Food').fill('whole grain bread');
     await search.getByRole('button', { name: 'Search' }).click();
     const first = page.getByRole('region', { name: 'Foods' }).getByRole('link').first();
-    await expect.poll(() => first.textContent()).toMatch(/^Wholemeal bread/);
+    await expect.poll(() => first.textContent()).toMatch(/Wholemeal bread\s*BLS · 1 slice · 45 g/);
     await first.click();
     await page.getByRole('heading', { level: 1, name: 'Wholemeal bread' }).waitFor();
 
@@ -61,6 +61,15 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     expect(day.entries[0]!.nutrients.energyKcal).toBeGreaterThan(0);
     const totals = page.getByRole('region', { name: 'Day totals' });
     await totals.getByText(`${day.totals.energyKcal} kcal`).waitFor();
+
+    // The row has the food's illustration (BLS foods have no photo); the entry shows the food above its form.
+    expect(await breakfast.locator('li[data-entry] > span[aria-hidden="true"]').textContent()).toBe('🍞');
+    await breakfast.getByRole('link', { name: /Wholemeal bread/ }).click();
+    const food = page.getByRole('region', { name: 'Logged food' });
+    await food.getByText(/^BLS · .*kcal/).waitFor();
+    await food.getByRole('link', { name: 'Food details' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Wholemeal bread' }).waitFor();
+    await page.waitForURL(/\/nutrition\/foods\/bls\//);
     expect(errors).toEqual([]);
     await close();
   });

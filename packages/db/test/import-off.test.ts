@@ -34,8 +34,8 @@ const product = (overrides: Record<string, unknown> = {}) => ({
 const lines = (...items: unknown[]) => Readable.from(items.map((item) => `${JSON.stringify(item)}\n`).join(''));
 
 describe('full-import limits', () => {
-  it('defaults to 300,000 and keeps low-scan DACH products with all', async () => {
-    expect(parseLimit(undefined)).toBe(300_000);
+  it('defaults to all and keeps low-scan DACH products with all', async () => {
+    expect(parseLimit(undefined)).toBe(Infinity);
     const products = [
       product({ unique_scans_n: 100 }),
       product({ code: '4045357099136', product_name_de: 'Bresso Leichtgenuss feine Kräuter', unique_scans_n: 10 }),
@@ -85,6 +85,7 @@ describe('pick', () => {
     expect(picked).toEqual({
       scans: 7,
       product: {
+        display: { market_DE: '1' },
         code: '4000000000001',
         product_name: 'Testprodukt',
         product_quantity: 750,
@@ -123,6 +124,7 @@ describe('pick', () => {
     expect(picked).toEqual({
       scans: 42,
       product: {
+        display: { market_DE: '1', market_AT: '1' },
         code: '9001466207911',
         lang: 'de',
         product_name: 'Rapso 100% reines Rapsöl',
@@ -308,7 +310,7 @@ describe('toSql', () => {
       /^delete from catalog\.off_products where imported_at < now\(\) and looked_up_at is null;\nupdate .* where imported_at < now\(\);$/,
     );
     const delta = toSql(many, { delta: true });
-    expect(delta.match(/select catalog\.off_import_products\(.*::jsonb, true\);/g)).toHaveLength(2);
+    expect(delta.match(/select catalog\.off_import_products\(.*::jsonb, false\);/g)).toHaveLength(2);
     expect(delta).not.toContain('delete');
   });
 });
@@ -339,4 +341,51 @@ describe('the command line', () => {
     );
     expect(sourceLabel('dump.jsonl')).toBe('dump.jsonl');
   });
+});
+
+describe('current OFF nutrition exports', () => {
+  const nutrients = {
+    'energy-kcal': { value: 120, unit: 'kcal' },
+    fat: { value: 3, unit: 'g' },
+    carbohydrates: { value: 20, unit: 'g' },
+    proteins: { value: 4, unit: 'g' },
+  };
+  const current = (overrides: Record<string, unknown>) =>
+    product({
+      nutriments: {},
+      nutrition: { aggregated_set: { per: '100ml', preparation: 'as_sold', nutrients, ...overrides } },
+    });
+  it('imports normalized values with the correct basis', () => {
+    expect(pick(current({}), DACH)?.product).toMatchObject({
+      nutrition_data_per: '100ml',
+      nutriments: { 'energy-kcal_100g': 120, proteins_100g: 4 },
+    });
+  });
+  it('rejects prepared, unscaled or incompatible values', () => {
+    for (const change of [
+      { preparation: 'prepared' },
+      { per: 'serving' },
+      { nutrients: { ...nutrients, fat: { value: 3, unit: 'mg' } } },
+    ])
+      expect(pick(current(change), DACH)).toBeUndefined();
+  });
+});
+
+it('retains the selected front revision and generic name but no raw images or URLs', () => {
+  const selected = pick(
+    product({
+      generic_name_de: '  Spaghettini ',
+      stores_tags: ['ALDI Süd', 'rewe', 'Aldi Nord'],
+      images: { selected: { front: { de: { rev: '381' }, en: { rev: '../bad' } } } },
+    }),
+    DACH,
+  );
+  expect(selected?.product['display']).toEqual({
+    market_DE: '1',
+    store_aldi: '1',
+    store_rewe: '1',
+    de: 'Spaghettini',
+    front_de: '381',
+  });
+  expect(selected?.product).not.toHaveProperty('images');
 });

@@ -11,6 +11,7 @@ export const MOVING_SPEED_THRESHOLD_MPS: Readonly<Record<EnduranceSport, number>
   ride: 1,
   swim_pool: 0.2,
   swim_open_water: 0.2,
+  other: 0.3,
 };
 
 /**

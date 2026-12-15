@@ -76,10 +76,13 @@ type Row = Readonly<Record<string, unknown>> & {
 
 const ETAG_KIND = 'activity';
 
-/** Average pace per sport, from the stored average speed or else distance over moving (or elapsed) time. */
+/**
+ * Average pace per sport, from the stored average speed or else distance over moving (or elapsed) time. None for a
+ * ride (speed instead) or another sport (padel, HIIT …: a pace means nothing there).
+ */
 function pace(row: Row): ActivitySummary['pace'] {
   const sport = row['sport'] as ActivitySport;
-  if (sport === 'ride') return null;
+  if (sport === 'ride' || sport === 'other') return null;
   const unitM = sport === 'swim_pool' || sport === 'swim_open_water' ? HUNDRED_METRES_M : KILOMETRE_M;
   const distance = row['distance_m'] as number | null;
   const time = (row['moving_time_s'] ?? row['duration_s']) as number;
@@ -116,20 +119,21 @@ type StreamRow = {
   readonly updated_at: string;
 };
 
-const streamsOf = (row: StreamRow): ActivityStreams => ({
+/** Splits are 1 km splits, which mean nothing for another sport: an activity changed to `other` drops its stored ones. */
+const streamsOf = (row: StreamRow, sport?: ActivitySport): ActivityStreams => ({
   sampleCount: row.sample_count,
   durationS: row.duration_s,
   channels: row.channels,
   preview: row.preview,
   routePolyline: row.route_polyline,
-  splits: row.splits,
+  splits: sport === 'other' ? [] : row.splits,
   updatedAt: row.updated_at,
 });
 
 const detail = (row: Row, streams?: StreamRow | null, heartRateZones?: HeartRateZoneDistribution): Activity => ({
   ...summary(row),
   laps: row['laps'] as Activity['laps'],
-  ...(streams ? { streams: streamsOf(streams) } : {}),
+  ...(streams ? { streams: streamsOf(streams, row['sport'] as ActivitySport) } : {}),
   ...(heartRateZones ? { heartRateZones } : {}),
 });
 

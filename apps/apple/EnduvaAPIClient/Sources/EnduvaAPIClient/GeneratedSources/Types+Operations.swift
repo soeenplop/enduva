@@ -22789,7 +22789,7 @@ public enum Operations {
             }
         }
     }
-    /// Store Apple Health’s daily active energy
+    /// Store Apple Health’s daily active and optional resting energy
     ///
     /// The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.
     ///
@@ -23257,7 +23257,7 @@ public enum Operations {
     }
     /// The day’s kcal and macro targets
     ///
-    /// Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
+    /// Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is average resting energy over available completed days in the preceding week (BMR fallback) plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the resting basis is multiplied by 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.
     ///
     /// - Remark: HTTP `GET /v1/nutrition/targets`.
     /// - Remark: Generated from `#/paths//v1/nutrition/targets/get(getNutritionTargets)`.

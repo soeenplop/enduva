@@ -18,6 +18,9 @@ import { ProblemException } from '../problem/problem.js';
 import { FOOD_DATASETS, findOffProduct, searchFoods, searchTermOf } from './datasets.js';
 import { OFF_PRODUCTS, type OffProducts, OffRateLimitedError, OffUnavailableError } from './off-api.js';
 
+import { foodPreferences, rankFoods } from './ranking.js';
+import { barcodeDisplay } from './presentation.js';
+
 const DEFAULT_LIMIT = 20;
 /** A cached Open Food Facts product older than this is fetched again on lookup. */
 const OFF_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
@@ -43,7 +46,14 @@ export class FoodsController {
     const parsed = FoodSearchQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     const { q, locale, limit = DEFAULT_LIMIT } = parsed.data;
-    const items = await searchFoods(tx, searchTermOf(q), localeOf(locale), limit);
+    const { rows } = await tx.execute<{ prefs: { country: string; retailers: string[] } }>(
+      sql`select food_search as prefs from app.profiles where user_id = app.current_user_id()`,
+    );
+    const term = { ...searchTermOf(q), preferences: rows[0]!.prefs };
+    const candidates = await searchFoods(tx, term, localeOf(locale));
+    const items = rankFoods(candidates, term.text, await foodPreferences(tx), limit).map(
+      ({ score: _score, ...food }) => food,
+    );
     const sources = [...new Set(items.map((item) => item.source))];
     return { items, attributions: sources.map((source) => FOOD_ATTRIBUTIONS[source]) };
   }
@@ -100,7 +110,7 @@ export class FoodsController {
     // Stored under the barcode asked for; OFF may spell it differently (e.g. without the leading zeros).
     const stored = await read(async (tx, locale) => {
       await tx.execute(
-        sql`select catalog.off_upsert_products(${JSON.stringify([{ ...product, code: barcode }])}::jsonb)`,
+        sql`select catalog.off_upsert_products(${JSON.stringify([{ ...product, code: barcode, display: barcodeDisplay(product) }])}::jsonb)`,
       );
       return findOffProduct(tx, barcode, locale);
     });

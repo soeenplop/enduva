@@ -7,9 +7,9 @@
 //                                                  runs it against $OFF_DATABASE_URL (as food_catalog_app)
 //
 //   --source <file|url>  JSONL dump or delta file, gzipped or not; default: the full OFF JSONL dump (~14 GB gzipped)
-//   --delta              the source is a delta file: only updates products already stored, adds none, deletes none
+//   --delta              the source is a delta file: upserts eligible products without pruning
 //   --countries <list>   OFF country tags to keep, default germany,austria,switzerland
-//   --limit <n|all>      full import: keep the n most scanned products (default 300000), or every DACH product
+//   --limit <n|all>      full import: keep the n most scanned products (default all), or every DACH product
 //   --sha256 <hex>       refuse the file unless its SHA-256 (of the bytes as downloaded) matches; required by --apply
 //
 // The import is idempotent and goes through catalog.off_import_products(), which normalises OFF data like the API's
@@ -25,7 +25,7 @@ import { createGunzip } from 'node:zlib';
 export const SOURCE_URL = 'https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz';
 export const USER_AGENT = 'Enduva/1.0 (https://enduva.de) food catalog import';
 export const DEFAULT_COUNTRIES = ['germany', 'austria', 'switzerland'];
-export const DEFAULT_LIMIT = 300_000;
+export const DEFAULT_LIMIT = Infinity;
 /** Products per catalog.off_import_products() call (its maximum is 1000). */
 export const BATCH = 1000;
 /** Measured bytes per imported product in Postgres, tables and indexes (README.md → size). */
@@ -107,6 +107,19 @@ export function pick(product, countries) {
   if (typeof product.code !== 'string' || !/^[0-9]{8,14}$/.test(product.code.trim())) return undefined;
   if (!['product_name', 'product_name_de', 'product_name_en'].some((field) => hasValue(product[field])))
     return undefined;
+  // Current OFF exports use a normalized set. Never mix prepared or per-serving values into as-sold data.
+  const set = product.nutrition?.aggregated_set;
+  if (set) {
+    if (set.preparation !== 'as_sold' || !['100g', '100ml'].includes(set.per)) return undefined;
+    const values = {};
+    for (const key of NUTRIENTS) {
+      const name = key.slice(0, -5);
+      const nutrient = set.nutrients?.[name];
+      const unit = { 'energy-kj': 'kJ', 'energy-kcal': 'kcal', alcohol: '% vol' }[name] ?? 'g';
+      if (nutrient?.unit === unit) values[key] = nutrient.value;
+    }
+    product = { ...product, nutriments: values, nutrition_data_per: set.per };
+  }
   const nutriments = typeof product.nutriments === 'object' && product.nutriments !== null ? product.nutriments : {};
   if (['on', 'true', '1', true, 1].includes(product.no_nutrition_data)) return undefined;
   const valid = (key) => validNutrient(key, nutriments[key]);
@@ -114,11 +127,42 @@ export function pick(product, countries) {
   if (!REQUIRED_MACROS.every(valid)) return undefined;
   const kept = {};
   for (const field of FIELDS) if (product[field] !== undefined && product[field] !== null) kept[field] = product[field];
-  if (Array.isArray(product.categories_tags)) {
+  // Liquid tags only drive the legacy volume heuristic. An explicit aggregate already defines the basis.
+  if (!set && Array.isArray(product.categories_tags)) {
     const liquidTags = [...new Set(product.categories_tags.filter((tag) => LIQUID_CATEGORIES.has(tag)))];
     if (liquidTags.length > 0) kept.categories_tags = liquidTags;
   }
   kept.code = canonicalBarcode(product.code);
+  // Only keep selected front revisions and short product designations. Never trust upstream URLs.
+  const display = {};
+  for (const [tag, code] of [
+    ['en:germany', 'DE'],
+    ['en:austria', 'AT'],
+    ['en:switzerland', 'CH'],
+  ]) {
+    if (Array.isArray(product.countries_tags) && product.countries_tags.includes(tag)) display['market_' + code] = '1';
+  }
+  const stores = [
+    ...(Array.isArray(product.stores_tags) ? product.stores_tags : []),
+    ...(typeof product.stores === 'string' ? product.stores.split(',') : []),
+  ];
+  for (const store of stores.slice(0, 80)) {
+    if (typeof store !== 'string') continue;
+    const key = store
+      .toLowerCase()
+      .replace(/^\w\w:/, '')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .replace(/^aldi(nord|süd|sued|sud)$/, 'aldi');
+    if (key && key.length <= 40) display['store_' + key] = '1';
+  }
+  for (const locale of new Set(['de', 'en', product.lang])) {
+    if (typeof locale !== 'string' || !/^[a-z]{2}$/.test(locale)) continue;
+    const label = product['generic_name_' + locale] || (product.lang === locale && product.generic_name);
+    if (typeof label === 'string' && label.trim()) display[locale] = label.trim().slice(0, 180);
+    const rev = product.images?.selected?.front?.[locale]?.rev ?? product.images?.['front_' + locale]?.rev;
+    if (/^[0-9]{1,10}$/.test(String(rev))) display['front_' + locale] = String(rev);
+  }
+  if (Object.keys(display).length) kept.display = display;
   kept.nutriments = {};
   for (const key of NUTRIENTS) if (valid(key)) kept.nutriments[key] = nutriments[key];
   const scans = Number(product.unique_scans_n);
@@ -205,11 +249,12 @@ export async function openSource(source) {
  * Reads JSONL products from a stream and keeps the wanted ones. A malformed line fails the import once more than
  * 1 in 10,000 lines (at least 10) are malformed: a broken dump, not OFF's occasional bad record.
  */
-export async function readProducts(stream, { countries, limit }) {
+export async function readProducts(stream, { countries, limit, consume }) {
   const wanted = new Set(countries.map((country) => `en:${country}`));
   const top = new TopProducts(limit);
   let lines = 0;
   let malformed = 0;
+  let records = 0;
   let matched = 0;
   let lastModified = 0;
   for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
@@ -223,15 +268,19 @@ export async function readProducts(stream, { countries, limit }) {
       continue;
     }
     if (Number.isFinite(product?.last_modified_t)) lastModified = Math.max(lastModified, product.last_modified_t);
+    if (typeof product?.code === 'string' && /^\d+$/.test(product.code) && Number.isFinite(product.last_modified_t))
+      records++;
     const item = pick(product, wanted);
     if (!item) continue;
     matched += 1;
-    top.add(item);
+    if (consume) await consume(item.product);
+    else top.add(item);
   }
   if (malformed > Math.max(10, lines / 10_000)) throw new Error(`${malformed} of ${lines} lines are no JSON`);
   return {
     products: top.products(),
     lines,
+    records,
     malformed,
     matched,
     lastModified: lastModified ? new Date(lastModified * 1000).toISOString() : null,
@@ -259,7 +308,7 @@ export function toSql(products, { delta = false } = {}) {
   const out = [];
   for (let i = 0; i < products.length; i += BATCH) {
     const batch = literal(JSON.stringify(products.slice(i, i + BATCH)));
-    out.push(`select catalog.off_import_products(${batch}::jsonb, ${delta});`);
+    out.push(`select catalog.off_import_products(${batch}::jsonb, false);`);
   }
   if (!delta) out.push(...PRUNE);
   return out.join('\n');
@@ -268,7 +317,7 @@ export function toSql(products, { delta = false } = {}) {
 const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
 
 export function parseLimit(value) {
-  if (value === 'all') return Infinity;
+  if (value === undefined || value === 'all') return Infinity;
   const limit = Number(value ?? DEFAULT_LIMIT);
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer or all');
   return limit;
@@ -299,7 +348,7 @@ async function main(args) {
     `${result.products.length} OFF products (${result.matched} matched ${countries.join('/')} of ${result.lines} ` +
     `lines, ${result.malformed} malformed; latest change ${result.lastModified ?? 'unknown'}; SHA-256 ${sha256})`;
   console.log(`${summary}\nestimated size in Postgres: ${megabytes(result.products.length * BYTES_PER_PRODUCT)}`);
-  if (result.products.length === 0) throw new Error('nothing to import');
+  if (!delta && result.products.length === 0) throw new Error('nothing to import');
 
   if (out) {
     writeFileSync(
@@ -323,7 +372,7 @@ async function main(args) {
     for (let i = 0; i < result.products.length; i += BATCH) {
       const { rows } = await client.query('select catalog.off_import_products($1::jsonb, $2) as n', [
         JSON.stringify(result.products.slice(i, i + BATCH)),
-        delta,
+        false,
       ]);
       written += rows[0].n;
     }

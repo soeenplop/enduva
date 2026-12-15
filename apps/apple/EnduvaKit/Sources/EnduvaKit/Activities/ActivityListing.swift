@@ -35,6 +35,9 @@ extension ActivityData {
 public enum ActivityFormat {
     static func isSwim(_ sport: ActivitySport) -> Bool { sport == .swim_pool || sport == .swim_open_water }
 
+    /// Rides and other sports (padel, rowing …) show a speed in km/h, not a pace.
+    public static func showsSpeed(_ sport: ActivitySport) -> Bool { sport == .ride || sport == .other }
+
     /// Kilometres with one decimal; a swim in whole metres.
     public static func distance(_ metres: Double, sport: ActivitySport, locale: Locale = .current) -> String {
         if isSwim(sport) {
@@ -56,14 +59,14 @@ public enum ActivityFormat {
         return hours > 0 ? "\(hours):\(String(format: "%02d", minutes)):\(tail)" : "\(minutes):\(tail)"
     }
 
-    /// Pace for runs and hikes (`4:38 /km`) and swims (`1:55 /100 m`), speed for rides (`30.4 km/h`).
+    /// Pace for runs and hikes (`4:38 /km`) and swims (`1:55 /100 m`), speed for rides and other sports (`30.4 km/h`).
     public static func pace(_ activity: ActivityData, locale: Locale = .current) -> String? {
         activity.averageSpeedMps.map { pace(speedMps: $0, sport: activity.sport, locale: locale) }
     }
 
     /// `speed` as `pace(_:locale:)` shows it for `sport`.
     public static func pace(speedMps speed: Double, sport: ActivitySport, locale: Locale = .current) -> String {
-        if sport == .ride {
+        if showsSpeed(sport) {
             return Measurement(value: speed * 3.6, unit: UnitSpeed.kilometersPerHour)
                 .formatted(
                     .measurement(

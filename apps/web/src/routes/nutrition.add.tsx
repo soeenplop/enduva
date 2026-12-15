@@ -1,3 +1,4 @@
+import { FoodPicture } from '../nutrition/FoodPicture';
 import type { DiaryMeal, DiaryRecent } from '@enduva/api-client';
 import { DiaryMeal as DiaryMealSchema } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
@@ -363,9 +364,12 @@ function CustomFoods({
               search={target}
               className={rowLink}
             >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate font-semibold">{food.name}</span>
-                {food.brand != null && <span className="truncate text-small text-muted">{food.brand}</span>}
+              <FoodPicture name={food.name} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="line-clamp-2 font-semibold">{food.name}</span>
+                <span className="text-small text-muted">
+                  {[food.brand, '100 ' + food.basis].filter(Boolean).join(' · ')}
+                </span>
               </span>
             </Link>
           </li>

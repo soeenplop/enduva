@@ -13,6 +13,8 @@ struct EntryEditView: View {
     @State private var macros = MacroFields()
     @State private var name = ""
     @State private var food: LoggableFood?
+    /// The food as the log screen shows it (photo, brand, designation, package size); nil for a quick-add or a dish.
+    @State private var identity: LoggableFood?
     @State private var started = false
 
     @State private var batch: DishState?
@@ -38,6 +40,9 @@ struct EntryEditView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let identity, !isDish {
+                    Section { FoodIdentity(food: identity) }.fjordCard().accessibilityIdentifier("nutrition.entry.food")
+                }
                 if isQuickAdd {
                     Section {
                         TextField("nutrition.quickAdd.name", text: $name).accessibilityIdentifier(
@@ -96,6 +101,13 @@ struct EntryEditView: View {
             }
             .disabled(saving)
             .onAppear(perform: start)
+            // The catalog's current photo and details while online; offline what the device knows.
+            .task {
+                guard let logged = LoggableFood(entry: entry.payload),
+                    let fresh = await model.food(source: logged.source, ref: logged.ref)
+                else { return }
+                identity = fresh
+            }
             .task {
                 guard !loadedDish, let id = entry.payload.dishId.flatMap(UUID.init(uuidString:)) else { return }
                 let result = await model.dish(id)
@@ -127,6 +139,7 @@ struct EntryEditView: View {
         meal = payload.meal
         name = payload.name ?? ""
         macros = MacroFields(payload.nutrients)
+        if identity == nil { identity = model.entryFood(payload) }
         guard let reference = LoggableFood(entry: payload) else { return }
         // The portion as logged; the serving's grams are the ones it had then.
         switch Portion(entry: payload) {

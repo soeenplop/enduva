@@ -6,6 +6,7 @@ import SwiftUI
 struct RecognitionFlowView: View {
     let center: RecognitionCenter
     @State var request: RecognitionRequest
+    var destination: RecognitionDestination = .diary
 
     @Environment(\.dismiss) private var dismiss
     @State private var recognition: AiRecognition?
@@ -25,7 +26,7 @@ struct RecognitionFlowView: View {
             }
             .task(id: "\(request.recognitionId ?? "")/\(round)") { await poll() }
             // The queue sends it on reconnect while this is open.
-            .onChange(of: center.requests) { _, requests in
+            .onChange(of: center.queued) { _, requests in
                 if let current = requests.first(where: { $0.id == request.id }) { request = current }
             }
     }
@@ -46,7 +47,9 @@ struct RecognitionFlowView: View {
                     }
                 }
             } else {
-                RecognitionReviewView(center: center, request: request, recognition: recognition) { dismiss() }
+                RecognitionReviewView(
+                    center: center, request: request, recognition: recognition, destination: destination
+                ) { dismiss() }
             }
         } else if recognition?.status == .failed {
             message("recognition.failed", retry: false)

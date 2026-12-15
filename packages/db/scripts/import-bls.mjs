@@ -152,7 +152,8 @@ export function parseBls(rows) {
       }
       const note = noteColumn >= 0 && row[noteColumn] ? String(row[noteColumn]).trim().slice(0, 1000) : null;
       return { code, de, en, note, values, qualifiers };
-    });
+    })
+    .filter((food) => Object.keys(food.values).length > 0);
 }
 
 /** Our English search aliases of a BLS English name. */
@@ -235,7 +236,7 @@ export function dataFile(buffer) {
   return buffer;
 }
 
-async function main(args) {
+export async function main(args) {
   const option = (name) => {
     const index = args.indexOf(name);
     return index === -1 ? undefined : args[index + 1];
@@ -256,6 +257,7 @@ async function main(args) {
   if (!unpinned && hash !== XLSX_SHA256) throw new Error(`${XLSX_NAME} has SHA-256 ${hash}, expected ${XLSX_SHA256}`);
 
   const foods = parseBls(readSheet(xlsx));
+  if (!foods.length) throw new Error('No BLS foods with nutrients');
   const servings = JSON.parse(readFileSync(SERVINGS, 'utf8'));
   const statements = toSql(foods, { servings, prune: !unpinned });
   const summary = `${foods.length} BLS foods (${unpinned ? `unpinned, SHA-256 ${hash}` : 'BLS 4.0, pinned'})`;

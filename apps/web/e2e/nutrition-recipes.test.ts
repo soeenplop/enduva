@@ -110,6 +110,34 @@ describe.skipIf(stack === undefined)(
       await close();
     });
 
+    it('adds an ingredient by its barcode, as the diary search does (#649)', async () => {
+      const user = await app.newUser();
+      await consent(user);
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition/recipes/new`);
+      await page.getByRole('heading', { level: 1, name: 'New recipe' }).waitFor();
+      await page.getByLabel('Name', { exact: true }).fill('Porridge');
+      const search = page.getByRole('search', { name: 'Search ingredients' });
+
+      // A barcode adds the product with 100 g, without a list of results.
+      await search.getByLabel('Add ingredient').fill('3229820019307');
+      await search.getByRole('button', { name: 'Search' }).click();
+      const amount = page.getByLabel("Amount of Flocons d'avoine");
+      await amount.waitFor();
+      expect(await amount.inputValue()).toBe('100');
+      await amount.fill('60');
+      await page.getByRole('button', { name: 'Save recipe' }).click();
+      await page.getByRole('heading', { level: 1, name: 'Porridge' }).waitFor();
+      const recipes = (await app.call(user, 'GET', '/recipes')) as {
+        items: { ingredients: { foodSource: string; foodRef: string; amount: number }[] }[];
+      };
+      expect(recipes.items[0]!.ingredients).toEqual([
+        expect.objectContaining({ foodSource: 'off', foodRef: '3229820019307', amount: 60 }),
+      ]);
+      expect(errors).toEqual([]);
+      await close();
+    });
+
     it('adjusts a dish while logging and saves the change back to its recipe', async () => {
       const user = await app.newUser();
       await consent(user);

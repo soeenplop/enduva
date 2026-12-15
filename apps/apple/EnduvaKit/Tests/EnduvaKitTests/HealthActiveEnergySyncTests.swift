@@ -8,6 +8,16 @@ actor MockActiveEnergyStore: HealthActiveEnergyStoring {
     var kcal: [Date: Double] = [:]
     var asked: [(start: Date, end: Date)] = []
     var fails = false
+    var rest: [Date: Double] = [:]
+    func setRest(_ values: [Date: Double]) { rest = values }
+    var incomplete: Date?
+    func markIncomplete(_ day: Date) { incomplete = day }
+    func prepareRestingEnergy() {}
+    func restingEnergy(from start: Date, to end: Date) throws -> RestingEnergyRead {
+        if incomplete == start { return .incomplete }
+        if fails { throw CancellationError() }
+        return rest[start].map(RestingEnergyRead.complete) ?? .empty
+    }
 
     func activeEnergy(from start: Date, to end: Date) throws -> Double? {
         asked.append((start, end))
@@ -96,6 +106,36 @@ private final class Gate: @unchecked Sendable {
         #expect(fallDays.map(\.date) == ["2027-10-30", "2027-10-31", "2027-11-01"])
         #expect(fallDays[1].end.timeIntervalSince(fallDays[1].start) == 25 * 3600)
         #expect(fallDays[0].end == fallDays[1].start && fallDays[1].end == fallDays[2].start)
+    }
+
+    @Test func restingEnergyIncludesSevenCompletedDaysAndSyncsCorrections() async {
+        let sync = sync()
+        let first = midnight("2027-01-08")
+        let today = midnight("2027-01-15")
+        await store.set([first: 400, today: 123])
+        await store.setRest([first: 2100, today: 670])
+        #expect(await sync.run() == 2)
+        #expect(
+            await uploader.uploads.last == [
+                .init(date: "2027-01-08", kcal: nil, restingKcal: 2100), .init(date: "2027-01-15", kcal: 123),
+            ])
+        await store.setRest([first: 2101])
+        #expect(await sync.run() == 1)
+    }
+
+    @Test func clearsIncompleteRestButPreservesItOnFailure() async {
+        let sync = sync()
+        let yesterday = midnight("2027-01-14")
+        await store.setRest([yesterday: 2100])
+        #expect(await sync.run() == 1)
+        await store.setRest([:])
+        #expect(await sync.run() == 0)
+        await store.setFails(true)
+        #expect(await sync.run() == 0)
+        await store.setFails(false)
+        await store.markIncomplete(yesterday)
+        #expect(await sync.run() == 1)
+        #expect(await uploader.uploads.last == [.init(date: "2027-01-14", kcal: nil, clearResting: true)])
     }
 
     @Test func sendsWholeKcalOnlyForDaysThatChanged() async {

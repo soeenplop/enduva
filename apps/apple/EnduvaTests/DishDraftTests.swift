@@ -41,4 +41,14 @@ struct DishDraftTests {
         #expect(DishPortionMode.grams.portion(300) == .grams(300))
         #expect(NutritionFormat.share(0.5, locale: Locale(identifier: "en_US")) == "50%")
     }
+
+    @Test func addsSeveralIngredientsUpToTheLimit() {
+        var draft = DishDraft(name: "Porridge", ingredients: [oats])
+        draft.ingredients.add([oats, oats])
+        #expect(draft.ingredients.count == 3 && Set(draft.ingredients.map(\.id)).count == 3)
+        draft.ingredients.add(Array(repeating: oats, count: DiaryLimits.recipeIngredients))
+        #expect(draft.ingredients.count == DiaryLimits.recipeIngredients)
+        draft.ingredients.add([oats])
+        #expect(draft.ingredients.count == DiaryLimits.recipeIngredients)
+    }
 }

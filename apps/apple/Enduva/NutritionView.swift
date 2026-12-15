@@ -22,6 +22,7 @@ struct NutritionView: View {
     @State private var editing: SyncItem<DiaryEntryData>?
     @State private var loggingWeight = false
     @State private var recognizing: RecognitionLaunch?
+    @State private var explaining = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -95,6 +96,8 @@ struct NutritionView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
+        // The recipe and dish forms below add ingredients by AI recognition too (#649).
+        .environment(\.recognitionCenter, recognition)
     }
 
     /// "Log weight", with the latest weight next to the scale when there is one.
@@ -166,7 +169,21 @@ struct NutritionView: View {
             case .loaded(let targets):
                 summary(totals, target: targets.target)
                 if targets.target == nil { missing(targets.missing) }
-                if targets.target != nil, let active = targets.activeEnergy {
+                if let target = targets.target {
+                    Button("nutrition.breakdown.open") { explaining = true }
+                        .font(.footnote).accessibilityIdentifier("nutrition.breakdown.open")
+                        .sheet(isPresented: $explaining) {
+                            TargetBreakdownView(target: target, share: targets.activeEnergy?.share)
+                        }
+                }
+                if let target = targets.target, let active = targets.activeEnergy {
+                    if let rest = target.restingKcal {
+                        Text("nutrition.targets.resting \(NutritionFormat.kcal(Double(rest)))")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                    } else {
+                        Text("nutrition.targets.basal \(NutritionFormat.kcal(Double(target.bmrKcal)))")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                    }
                     ActiveEnergyLine(active: active, isToday: model.isToday)
                 }
             }
@@ -235,7 +252,7 @@ struct NutritionView: View {
                 Button {
                     editing = entry
                 } label: {
-                    EntryRow(entry: entry.payload, pending: entry.pending)
+                    EntryRow(entry: entry.payload, pending: entry.pending, food: model.entryFood(entry.payload))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("nutrition.entry")
@@ -253,13 +270,16 @@ struct NutritionView: View {
     }
 }
 
-/// One logged food or quick-add: name, portion and energy.
+/// One logged food or quick-add: picture, name, portion and energy.
 struct EntryRow: View {
     let entry: DiaryEntryData
     var pending = false
+    /// The entry's food, for its photo; nil for a quick-add or a dish portion (the illustration).
+    var food: LoggableFood?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
+            FoodPicture(name: entry.name ?? "", imageUrl: food?.imageUrl, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 if let name = entry.name {
                     Text(verbatim: name).foregroundStyle(Palette.text)

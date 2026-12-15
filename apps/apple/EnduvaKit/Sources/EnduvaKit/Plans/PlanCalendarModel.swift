@@ -102,6 +102,16 @@ import Observation
         await load()
     }
 
+    /// Shows the week of `day` with what is stored now, e.g. a plan just created.
+    public func show(day: String) async {
+        let week = PlanDays.monday(of: day)
+        if week != monday {
+            monday = week
+            state = .loading
+        }
+        await load()
+    }
+
     /// Moves, skips or unskips the session; on success it shows the session as the server stored it. A load still in
     /// flight may have read the week before the edit was stored, so its answer is dropped and the week read again.
     public func apply(_ change: PlanSessionChange, to id: UUID) async {

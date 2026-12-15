@@ -197,12 +197,12 @@ alterations that the data-sources page offers under ODbL 4.6). Neither replaces 
   `catalog.off_import_products()` and, in the same transaction, drops the products of earlier imports it no longer keeps
   from the subset, so it never exceeds `--limit`: it deletes them, unless a barcode lookup fetched them
   (`looked_up_at`), which stay cached and only lose their `imported_at`. With `--delta` it reads a
-  daily delta file instead and only updates products that are stored already: a delta never adds or deletes one. It
+  daily delta file instead and upserts eligible products without pruning. It
   fails on a corrupt or truncated download (gzip checks every member), on more than 1 in 10,000 malformed lines, or
   on a `--sha256` mismatch, and only then writes.
 
-The default cap is 300,000. Pass `--limit all` for every eligible DACH barcode or a lower numeric cap when
-importing where space is tight. The dry run prints an approximate dataset size. Budget room
+The default is every eligible DACH barcode. Pass `--limit <n>` only when importing where space is tight. The dry
+run prints an approximate dataset size. Budget room
 for the compact search index, temporary disk usage and WAL during full imports, which run in one transaction.
 
 The operator runs it, never CI. `--apply` refuses to write without `--sha256`, the expected SHA-256 of the file as
@@ -211,7 +211,7 @@ downloaded, from a source the operator trusts:
 - **Full import** (once per environment, and again whenever a delta is missing): use the OFF snapshot on
   [Hugging Face](https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/blob/main/openfoodfacts-products.jsonl.gz),
   whose file page shows its SHA-256. Download it, check it with `shasum -a 256`, and import the local file.
-- **Deltas** (weekly): OFF publishes no digest for them. Download the files of
+- **Deltas** (daily): OFF publishes no digest for them. Download the files of
   [the delta index](https://static.openfoodfacts.org/data/delta/index.txt) once, pin each with `shasum -a 256`, and
   import the pinned local files. Apply them **oldest first** (the index lists the newest first), each file once after
   the last one applied. If one is missing from the index (a gap), run a full import instead. Replaying a file is
@@ -253,3 +253,21 @@ const mine = await withUserTx(db, claims, (tx) => tx.select().from(profiles));
   pool, even if `BEGIN` fails, has an `error` listener for the whole lease, so a lost connection fails the
   transaction rather than the process, and is destroyed unless the transaction committed or rolled back cleanly.
   Drizzle's own pool transaction does neither.
+
+### Scheduled DACH catalog sync
+
+[`scripts/sync-catalog.mjs`](scripts/sync-catalog.mjs) keeps the OFF and BLS data current. It runs as
+`food_catalog_app` with `CATALOG_DATABASE_URL` set to that login's connection string, on any host that reaches the
+database. [`deploy/cron/enduva-catalog`](../../deploy/cron/enduva-catalog) is an example crontab entry; how
+production schedules it is part of the deployment (ADR-0010). Use the same command manually for initial loading, and
+keep its output monitored for failures.
+
+At 04:00 host time the job reads the [OFF index](https://static.openfoodfacts.org/data/delta/index.txt).
+It applies missing files oldest first, committing each file and its cursor (`catalog.sync_state`) together. A
+session advisory lock prevents overlapping runs. First run, a gap and a new UTC month trigger a pinned BLS refresh
+and full DACH reconciliation. A snapshot has no reliable cursor, so the job replays all retained delta windows after
+it. The job trusts the official HTTPS feeds, verifies gzip integrity and logs each OFF SHA-256 for auditing. It
+streams batches of 1,000 products in one transaction per file. A full snapshot must retain at least 10,000 imported
+products and 80% of the resulting union with the old set, or it rolls back. Check source coverage before retrying a
+rejected snapshot. Deltas cannot report deletions. Only full runs prune missing products, preserving barcode lookups.
+Search reads the local database throughout.

@@ -1,0 +1,2 @@
+# /etc/cron.d/enduva-catalog. Times use the host time zone.
+0 4 * * * enduva cd /opt/enduva && /usr/bin/node --env-file=/etc/enduva/catalog.env packages/db/scripts/sync-catalog.mjs

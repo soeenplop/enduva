@@ -199,8 +199,24 @@ struct MainView: View {
             PlanCalendarView(
                 model: PlanCalendarModel(
                     today: PlanDays.localDay(.now, calendar: .current), day: day,
-                    requests: planRequests(forSession: session))
+                    requests: planRequests(forSession: session)),
+                generation: {
+                    PlanGenerationModel(
+                        today: PlanDays.localDay(.now, calendar: .current),
+                        requests: planGenerationRequests(forSession: session))
+                },
+                consents: consents
             ).id(session))
+    }
+
+    /// AI plan generation, bound to `session` like the calendar. Its client waits as long as a generation may take.
+    private func planGenerationRequests(forSession session: UUID) -> PlanGenerationModel.Requests {
+        let source = APIPlanGenerationSource(
+            client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
+        return PlanGenerationModel.Requests(
+            generate: { choices in try await source.generate(choices) },
+            discard: { id in try await source.discard(id: id) }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
     /// The training screens the coach's cards open.

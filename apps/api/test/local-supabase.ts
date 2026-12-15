@@ -15,6 +15,8 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 /** The application database as the API's and the worker's login, and as the superuser for fixtures. */
 export const API_URL = localUrl('enduva_api_login');
 export const WORKER_URL = localUrl('enduva_worker_login');
+/** The catalog import jobs' login (packages/db/scripts/import-*.mjs, sync-catalog.mjs). */
+export const CATALOG_URL = localUrl('food_catalog_app');
 export const ADMIN_URL = localUrl();
 
 /** Supabase's own database, for what only Auth's tables show (a session, a second identity). */

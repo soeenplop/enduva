@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { readProducts, toSql } from '../../scripts/import-off.mjs';
+import { pick, readProducts, toSql } from '../../scripts/import-off.mjs';
 import { type Database, type Transaction, withUserTx, withWorkerTx } from '../../src/index.js';
 import {
   ACTORS,
@@ -129,61 +129,101 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
     });
   });
 
+  it('stores the explicit aggregate basis for volume-packaged beverages', async () => {
+    const products = ['100g', '100ml'].map(
+      (per, i) =>
+        pick(
+          {
+            code: String(2999000070100 + i),
+            countries_tags: ['en:germany'],
+            product_name: 'Ginger Beer',
+            quantity: '500 ml',
+            product_quantity_unit: 'ml',
+            categories_tags: ['en:beverages'],
+            nutrition: {
+              aggregated_set: {
+                per,
+                preparation: 'as_sold',
+                nutrients: {
+                  'energy-kcal': { unit: 'kcal', value: 40 },
+                  proteins: { unit: 'g', value: 0 },
+                  fat: { unit: 'g', value: 0 },
+                  carbohydrates: { unit: 'g', value: 10 },
+                },
+              },
+            },
+          },
+          new Set(['en:germany']),
+        )!.product,
+    );
+    const bases = await rolledBack(
+      (fn) => admin.transaction(fn),
+      async (tx) => {
+        await tx.execute(sql.raw(toSql(products, { delta: true })));
+        return Promise.all(products.map(async (p) => (await stored(tx, p.code))?.basis));
+      },
+    );
+    expect(bases).toEqual(['g', 'ml']);
+  });
+
   it('derives basis from nutrition_data_per and volume-packaged beverage tags, not volume alone', async () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        await upsert(tx, [
-          // Ice cream: a 500 ml tub, labelled per 100 g (not a beverage).
-          {
-            code: '2999000000109',
-            product_name: 'Testeis',
-            quantity: '500 ml',
-            product_quantity_unit: 'ml',
-            nutrition_data_per: '100g',
-            categories_tags: ['en:desserts', 'en:ice-creams'],
-          },
-          // Volume-packaged non-beverage without nutrition_data_per: per 100 g.
-          { code: '2999000000116', product_name: 'Testsorbet', quantity: '1 l', product_quantity_unit: 'ml' },
-          // Explicit per-100 ml label (even without beverage tag).
-          { code: '2999000000123', product_name: 'Testsaft', quantity: '1 l', nutrition_data_per: ' 100ML ' },
-          // Real legacy OFF beverage response (e.g. Coca-Cola Zero 5449000214799): nutrition_data_per is "100g",
-          // yet the normalised *_100g values are per 100 ml.
-          {
-            code: '2999000000130',
-            product_name: 'Testcola Zero',
-            quantity: '330 mL',
-            product_quantity_unit: 'ml',
-            nutrition_data_per: '100g',
-            categories_tags: ['en:beverages', 'en:diet-sodas'],
-          },
-          // Real legacy OFF cooking oil response (Rapso 9001466207911): nutrition_data_per is "100g" and
-          // categories_tags has en:vegetable-oils (no en:beverages), while values (824 kcal, 92 g fat) are per 100 ml.
-          {
-            code: '2999000000154',
-            product_name: 'Rapso Rapsöl',
-            quantity: '750 ml',
-            product_quantity_unit: 'ml',
-            nutrition_data_per: '100g',
-            categories_tags: [
-              'en:plant-based-foods',
-              'en:fats',
-              'en:vegetable-fats',
-              'en:vegetable-oils',
-              'en:rapeseed-oils',
-            ],
-            nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
-          },
-          // Powdered beverage mix sold by weight stays per 100 g even with en:beverages.
-          {
-            code: '2999000000147',
-            product_name: 'Testkakaopulver',
-            quantity: '500 g',
-            product_quantity_unit: 'g',
-            nutrition_data_per: '100g',
-            categories_tags: ['en:beverages'],
-          },
-        ]);
+        await upsert(
+          tx,
+          [
+            // Ice cream: a 500 ml tub, labelled per 100 g (not a beverage).
+            {
+              code: '2999000000109',
+              product_name: 'Testeis',
+              quantity: '500 ml',
+              product_quantity_unit: 'ml',
+              nutrition_data_per: '100g',
+              categories_tags: ['en:desserts', 'en:ice-creams'],
+            },
+            // Volume-packaged non-beverage without nutrition_data_per: per 100 g.
+            { code: '2999000000116', product_name: 'Testsorbet', quantity: '1 l', product_quantity_unit: 'ml' },
+            // Explicit per-100 ml label (even without beverage tag).
+            { code: '2999000000123', product_name: 'Testsaft', quantity: '1 l', nutrition_data_per: ' 100ML ' },
+            // Real legacy OFF beverage response (e.g. Coca-Cola Zero 5449000214799): nutrition_data_per is "100g",
+            // yet the normalised *_100g values are per 100 ml.
+            {
+              code: '2999000000130',
+              product_name: 'Testcola Zero',
+              quantity: '330 mL',
+              product_quantity_unit: 'ml',
+              nutrition_data_per: '100g',
+              categories_tags: ['en:beverages', 'en:diet-sodas'],
+            },
+            // Real legacy OFF cooking oil response (Rapso 9001466207911): nutrition_data_per is "100g" and
+            // categories_tags has en:vegetable-oils (no en:beverages), while values (824 kcal, 92 g fat) are per 100 ml.
+            {
+              code: '2999000000154',
+              product_name: 'Rapso Rapsöl',
+              quantity: '750 ml',
+              product_quantity_unit: 'ml',
+              nutrition_data_per: '100g',
+              categories_tags: [
+                'en:plant-based-foods',
+                'en:fats',
+                'en:vegetable-fats',
+                'en:vegetable-oils',
+                'en:rapeseed-oils',
+              ],
+              nutriments: { 'energy-kcal_100g': 824, fat_100g: 92 },
+            },
+            // Powdered beverage mix sold by weight stays per 100 g even with en:beverages.
+            {
+              code: '2999000000147',
+              product_name: 'Testkakaopulver',
+              quantity: '500 g',
+              product_quantity_unit: 'g',
+              nutrition_data_per: '100g',
+              categories_tags: ['en:beverages'],
+            },
+          ].map((product) => ({ nutriments: { fat_100g: 0 }, ...product })),
+        );
         return Promise.all(
           ['2999000000109', '2999000000116', '2999000000123', '2999000000130', '2999000000154', '2999000000147'].map(
             (b) => stored(tx, b),
@@ -198,243 +238,246 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
     const result = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        await upsert(tx, [
-          // Beverage (ml basis): 250 ml portion + 1 L package.
-          {
-            code: '2999000000208',
-            product_name: 'Apfelschorle',
-            quantity: '1 L',
-            serving_quantity: 250,
-            serving_quantity_unit: 'ml',
-            nutrition_data_per: '100ml',
-          },
-          // Beverage with cl/dl/l conversions and comma decimals.
-          {
-            code: '2999000000215',
-            product_name: 'Mineralwasser',
-            quantity: '1,5 l',
-            serving_quantity: '2,5',
-            serving_quantity_unit: 'dl',
-            nutrition_data_per: '100ml',
-          },
-          // Solid food (g basis): 30 g portion + 500 g package (kg conversion).
-          {
-            code: '2999000000222',
-            product_name: 'Haferflocken',
-            quantity: '0.5 kg',
-            serving_quantity: 30,
-            serving_quantity_unit: 'g',
-          },
-          // Ice cream (g basis) with volume-only quantity: NO package serving.
-          {
-            code: '2999000000239',
-            product_name: 'High Protein Eis Volume Only',
-            quantity: '500 ml',
-            product_quantity: 500,
-            product_quantity_unit: 'ml',
-            nutrition_data_per: '100g',
-            categories_tags: ['en:desserts', 'en:ice-creams'],
-          },
-          // Ice cream (g basis) with mixed "500 ml (290 g)" quantity: package uses the 290 g mass figure.
-          {
-            code: '2999000000246',
-            product_name: 'High Protein Eis Mixed',
-            quantity: '500 ml (290 g)',
-            product_quantity: 500,
-            product_quantity_unit: 'ml',
-            nutrition_data_per: '100g',
-            categories_tags: ['en:desserts', 'en:ice-creams'],
-          },
-          // Structured product_quantity with matching unit takes precedence over quantity text.
-          {
-            code: '2999000000253',
-            product_name: 'Structured Weight',
-            quantity: 'approx. bag',
-            product_quantity: '0,4',
-            product_quantity_unit: 'kg',
-            serving_quantity: 0.05,
-            serving_quantity_unit: 'kg',
-          },
-          // Mismatched units: ml portion on g basis and g portion on ml basis are both rejected.
-          {
-            code: '2999000000260',
-            product_name: 'Mismatch Solid',
-            quantity: '250 g',
-            serving_quantity: 100,
-            serving_quantity_unit: 'ml',
-          },
-          {
-            code: '2999000000277',
-            product_name: 'Mismatch Drink',
-            quantity: '50 cl',
-            serving_quantity: 100,
-            serving_quantity_unit: 'g',
-            nutrition_data_per: '100ml',
-          },
-          // Sanity bounds: 0, negative, > 5000, tiny (< 0.01), multipacks and ambiguous quantities are ignored.
-          {
-            code: '2999000000284',
-            product_name: 'Out Of Bounds',
-            quantity: '6 kg',
-            serving_quantity: 5001,
-            serving_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000291',
-            product_name: 'Zero And Negative',
-            quantity: '-500 g',
-            serving_quantity: 0,
-            serving_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000307',
-            product_name: 'Ambiguous Multipack',
-            quantity: '6 x 330 ml',
-            serving_quantity: 0.004,
-            serving_quantity_unit: 'ml',
-            nutrition_data_per: '100ml',
-          },
-          {
-            code: '2999000000314',
-            product_name: 'Ambiguous Drained Weight',
-            quantity: '400 g (240 g drained)',
-            serving_quantity: -10,
-            serving_quantity_unit: 'g',
-          },
-          // Ambiguous labels are rejected in both structured and free-text paths (e.g. OFF Units.pm fallbacks).
-          {
-            code: '2999000000321',
-            product_name: 'Ambiguous En-Dash Range Text Only',
-            quantity: '500–600 g',
-          },
-          {
-            code: '2999000000338',
-            product_name: 'Ambiguous En-Dash Range Structured',
-            quantity: '500–600 g',
-            product_quantity: 600,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000345',
-            product_name: 'Ambiguous Parenthesized Multipack Text Only',
-            quantity: '4 x (125 g)',
-          },
-          {
-            code: '2999000000352',
-            product_name: 'Ambiguous Parenthesized Multipack Structured',
-            quantity: '4 x (125 g)',
-            product_quantity: 125,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000369',
-            product_name: 'Unnormalized Multipack Single Item Structured',
-            quantity: '4 x 125 g',
-            product_quantity: 125,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000376',
-            product_name: 'Ambiguous Drained Weight Structured',
-            quantity: '400 g (240 g drained)',
-            product_quantity: 400,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000383',
-            product_name: 'Ambiguous Fraction Structured',
-            quantity: '1/2 l',
-            product_quantity: 2,
-            product_quantity_unit: 'l',
-            nutrition_data_per: '100ml',
-          },
-          {
-            code: '2999000000413',
-            product_name: 'Ambiguous Trailing Multiplier Structured',
-            quantity: '125 g × 4',
-            product_quantity: 125,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000420',
-            product_name: 'Ambiguous Prose Multipack Text Only',
-            quantity: '4 Stück à 125 g',
-          },
-          {
-            code: '2999000000437',
-            product_name: 'Ambiguous Prose Multipack Structured',
-            quantity: '4 Stück à 125 g',
-            product_quantity: 125,
-            product_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000444',
-            product_name: 'Ambiguous Unicode Fraction Slash Text Only',
-            quantity: '1\u20442 l',
-            nutrition_data_per: '100ml',
-          },
-          {
-            code: '2999000000451',
-            product_name: 'Ambiguous Unicode Fraction Slash Structured',
-            quantity: '1\u20442 l',
-            product_quantity: 2,
-            product_quantity_unit: 'l',
-            nutrition_data_per: '100ml',
-          },
-          {
-            code: '2999000000468',
-            product_name: 'Ambiguous Nonbreaking Hyphen Range Text Only',
-            quantity: '500\u2011600 g',
-          },
-          {
-            code: '2999000000475',
-            product_name: 'Ambiguous Nonbreaking Hyphen Range Structured',
-            quantity: '500\u2011600 g',
-            product_quantity: 600,
-            product_quantity_unit: 'g',
-          },
-          // Full label is validated before the 100-character storage cap is applied.
-          {
-            code: '2999000000482',
-            product_name: 'Ambiguous Over-100-Char Suffix Text Only',
-            quantity: `125 g${' '.repeat(95)}× 4`,
-          },
-          {
-            code: '2999000000499',
-            product_name: 'Ambiguous Over-100-Char Prefix Structured',
-            quantity: `${'a'.repeat(100)} 4 Stück à 125 g`,
-            product_quantity: 125,
-            product_quantity_unit: 'g',
-          },
-          // Estimated-quantity symbol ℮ (U+212E) is accepted like the e suffix.
-          {
-            code: '2999000000505',
-            product_name: 'Estimated Symbol Suffix',
-            quantity: '500 g \u212e',
-            product_quantity: 500,
-            product_quantity_unit: 'g',
-          },
-          // Valid normalized multipack totals from OFF (`product_quantity` matches N * item).
-          {
-            code: '2999000000390',
-            product_name: 'Normalized Solid Multipack',
-            quantity: '4 x 125 g',
-            product_quantity: 500,
-            product_quantity_unit: 'g',
-            serving_quantity: 125,
-            serving_quantity_unit: 'g',
-          },
-          {
-            code: '2999000000406',
-            product_name: 'Normalized Beverage Multipack',
-            quantity: '6 x 330 ml',
-            product_quantity: 1980,
-            product_quantity_unit: 'ml',
-            serving_quantity: 330,
-            serving_quantity_unit: 'ml',
-            nutrition_data_per: '100ml',
-          },
-        ]);
+        await upsert(
+          tx,
+          [
+            // Beverage (ml basis): 250 ml portion + 1 L package.
+            {
+              code: '2999000000208',
+              product_name: 'Apfelschorle',
+              quantity: '1 L',
+              serving_quantity: 250,
+              serving_quantity_unit: 'ml',
+              nutrition_data_per: '100ml',
+            },
+            // Beverage with cl/dl/l conversions and comma decimals.
+            {
+              code: '2999000000215',
+              product_name: 'Mineralwasser',
+              quantity: '1,5 l',
+              serving_quantity: '2,5',
+              serving_quantity_unit: 'dl',
+              nutrition_data_per: '100ml',
+            },
+            // Solid food (g basis): 30 g portion + 500 g package (kg conversion).
+            {
+              code: '2999000000222',
+              product_name: 'Haferflocken',
+              quantity: '0.5 kg',
+              serving_quantity: 30,
+              serving_quantity_unit: 'g',
+            },
+            // Ice cream (g basis) with volume-only quantity: NO package serving.
+            {
+              code: '2999000000239',
+              product_name: 'High Protein Eis Volume Only',
+              quantity: '500 ml',
+              product_quantity: 500,
+              product_quantity_unit: 'ml',
+              nutrition_data_per: '100g',
+              categories_tags: ['en:desserts', 'en:ice-creams'],
+            },
+            // Ice cream (g basis) with mixed "500 ml (290 g)" quantity: package uses the 290 g mass figure.
+            {
+              code: '2999000000246',
+              product_name: 'High Protein Eis Mixed',
+              quantity: '500 ml (290 g)',
+              product_quantity: 500,
+              product_quantity_unit: 'ml',
+              nutrition_data_per: '100g',
+              categories_tags: ['en:desserts', 'en:ice-creams'],
+            },
+            // Structured product_quantity with matching unit takes precedence over quantity text.
+            {
+              code: '2999000000253',
+              product_name: 'Structured Weight',
+              quantity: 'approx. bag',
+              product_quantity: '0,4',
+              product_quantity_unit: 'kg',
+              serving_quantity: 0.05,
+              serving_quantity_unit: 'kg',
+            },
+            // Mismatched units: ml portion on g basis and g portion on ml basis are both rejected.
+            {
+              code: '2999000000260',
+              product_name: 'Mismatch Solid',
+              quantity: '250 g',
+              serving_quantity: 100,
+              serving_quantity_unit: 'ml',
+            },
+            {
+              code: '2999000000277',
+              product_name: 'Mismatch Drink',
+              quantity: '50 cl',
+              serving_quantity: 100,
+              serving_quantity_unit: 'g',
+              nutrition_data_per: '100ml',
+            },
+            // Sanity bounds: 0, negative, > 5000, tiny (< 0.01), multipacks and ambiguous quantities are ignored.
+            {
+              code: '2999000000284',
+              product_name: 'Out Of Bounds',
+              quantity: '6 kg',
+              serving_quantity: 5001,
+              serving_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000291',
+              product_name: 'Zero And Negative',
+              quantity: '-500 g',
+              serving_quantity: 0,
+              serving_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000307',
+              product_name: 'Ambiguous Multipack',
+              quantity: '6 x 330 ml',
+              serving_quantity: 0.004,
+              serving_quantity_unit: 'ml',
+              nutrition_data_per: '100ml',
+            },
+            {
+              code: '2999000000314',
+              product_name: 'Ambiguous Drained Weight',
+              quantity: '400 g (240 g drained)',
+              serving_quantity: -10,
+              serving_quantity_unit: 'g',
+            },
+            // Ambiguous labels are rejected in both structured and free-text paths (e.g. OFF Units.pm fallbacks).
+            {
+              code: '2999000000321',
+              product_name: 'Ambiguous En-Dash Range Text Only',
+              quantity: '500–600 g',
+            },
+            {
+              code: '2999000000338',
+              product_name: 'Ambiguous En-Dash Range Structured',
+              quantity: '500–600 g',
+              product_quantity: 600,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000345',
+              product_name: 'Ambiguous Parenthesized Multipack Text Only',
+              quantity: '4 x (125 g)',
+            },
+            {
+              code: '2999000000352',
+              product_name: 'Ambiguous Parenthesized Multipack Structured',
+              quantity: '4 x (125 g)',
+              product_quantity: 125,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000369',
+              product_name: 'Unnormalized Multipack Single Item Structured',
+              quantity: '4 x 125 g',
+              product_quantity: 125,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000376',
+              product_name: 'Ambiguous Drained Weight Structured',
+              quantity: '400 g (240 g drained)',
+              product_quantity: 400,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000383',
+              product_name: 'Ambiguous Fraction Structured',
+              quantity: '1/2 l',
+              product_quantity: 2,
+              product_quantity_unit: 'l',
+              nutrition_data_per: '100ml',
+            },
+            {
+              code: '2999000000413',
+              product_name: 'Ambiguous Trailing Multiplier Structured',
+              quantity: '125 g × 4',
+              product_quantity: 125,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000420',
+              product_name: 'Ambiguous Prose Multipack Text Only',
+              quantity: '4 Stück à 125 g',
+            },
+            {
+              code: '2999000000437',
+              product_name: 'Ambiguous Prose Multipack Structured',
+              quantity: '4 Stück à 125 g',
+              product_quantity: 125,
+              product_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000444',
+              product_name: 'Ambiguous Unicode Fraction Slash Text Only',
+              quantity: '1\u20442 l',
+              nutrition_data_per: '100ml',
+            },
+            {
+              code: '2999000000451',
+              product_name: 'Ambiguous Unicode Fraction Slash Structured',
+              quantity: '1\u20442 l',
+              product_quantity: 2,
+              product_quantity_unit: 'l',
+              nutrition_data_per: '100ml',
+            },
+            {
+              code: '2999000000468',
+              product_name: 'Ambiguous Nonbreaking Hyphen Range Text Only',
+              quantity: '500\u2011600 g',
+            },
+            {
+              code: '2999000000475',
+              product_name: 'Ambiguous Nonbreaking Hyphen Range Structured',
+              quantity: '500\u2011600 g',
+              product_quantity: 600,
+              product_quantity_unit: 'g',
+            },
+            // Full label is validated before the 100-character storage cap is applied.
+            {
+              code: '2999000000482',
+              product_name: 'Ambiguous Over-100-Char Suffix Text Only',
+              quantity: `125 g${' '.repeat(95)}× 4`,
+            },
+            {
+              code: '2999000000499',
+              product_name: 'Ambiguous Over-100-Char Prefix Structured',
+              quantity: `${'a'.repeat(100)} 4 Stück à 125 g`,
+              product_quantity: 125,
+              product_quantity_unit: 'g',
+            },
+            // Estimated-quantity symbol ℮ (U+212E) is accepted like the e suffix.
+            {
+              code: '2999000000505',
+              product_name: 'Estimated Symbol Suffix',
+              quantity: '500 g \u212e',
+              product_quantity: 500,
+              product_quantity_unit: 'g',
+            },
+            // Valid normalized multipack totals from OFF (`product_quantity` matches N * item).
+            {
+              code: '2999000000390',
+              product_name: 'Normalized Solid Multipack',
+              quantity: '4 x 125 g',
+              product_quantity: 500,
+              product_quantity_unit: 'g',
+              serving_quantity: 125,
+              serving_quantity_unit: 'g',
+            },
+            {
+              code: '2999000000406',
+              product_name: 'Normalized Beverage Multipack',
+              quantity: '6 x 330 ml',
+              product_quantity: 1980,
+              product_quantity_unit: 'ml',
+              serving_quantity: 330,
+              serving_quantity_unit: 'ml',
+              nutrition_data_per: '100ml',
+            },
+          ].map((product) => ({ nutriments: { fat_100g: 0 }, ...product })),
+        );
         return Promise.all(
           [
             '2999000000208',
@@ -525,7 +568,13 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
             nutrition_data_per: '100ml',
             nutriments: { 'energy-kcal_100g': 'HUGE', fat_100g: 1.5 },
           },
-          { code: '2999000000086', product_name_de: '\t\n ', product_name_en: 'Oats', serving_quantity: 40 },
+          {
+            code: '2999000000086',
+            product_name_de: '\t\n ',
+            product_name_en: 'Oats',
+            nutriments: { fat_100g: 0 },
+            serving_quantity: 40,
+          },
           { product_name: 'No code' },
           { code: null, product_name: 'Null code' },
           { code: '2999000000093', product_name: ' \t\n' },
@@ -543,15 +592,20 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
     expect(result.drink?.values).toEqual({ fat: 1.5 });
   });
 
-  it('replaces a product on a second write, also its names and servings', async () => {
+  it('rejects empty or invalid nutrients and preserves an existing useful product', async () => {
     const after = await rolledBack(
       (fn) => admin.transaction(fn),
       async (tx) => {
-        await upsert(tx, [{ code: BARCODE, lang: 'de', product_name: 'Neue Schokolade', no_nutrition_data: 'on' }]);
+        const { rows } = await upsert(tx, [
+          { code: BARCODE, product_name: 'Empty', no_nutrition_data: 'on', nutriments: { fat_100g: 3 } },
+          { code: '2999000000109', product_name: 'Invalid', nutriments: { fat_100g: -1 } },
+          { code: '2999000000116', product_name: 'Missing' },
+        ]);
+        expect(rows[0]?.n).toBe(0);
         return stored(tx, BARCODE);
       },
     );
-    expect(after).toMatchObject({ brand: null, values: {}, names: { de: 'Neue Schokolade' }, servings: [] });
+    expect(after).toMatchObject({ brand: 'Testmarke', values: { proteins: 6.3 } });
   });
 
   it('never replaces a product with an older version of it', async () => {
@@ -559,7 +613,15 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
       (fn) => admin.transaction(fn),
       async (tx) => {
         const write = async (name: string, modified?: number) => {
-          await upsert(tx, [{ code: '2999000000109', lang: 'de', product_name: name, last_modified_t: modified }]);
+          await upsert(tx, [
+            {
+              code: '2999000000109',
+              lang: 'de',
+              product_name: name,
+              nutriments: { fat_100g: 0 },
+              last_modified_t: modified,
+            },
+          ]);
           return (await stored(tx, '2999000000109'))?.names?.de;
         };
         return [
@@ -629,7 +691,7 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
       }
     }
     const product = (name: string, modified: number) =>
-      `'${JSON.stringify([{ code: CONCURRENT, lang: 'de', product_name: name, last_modified_t: modified }])}'::jsonb`;
+      `'${JSON.stringify([{ code: CONCURRENT, lang: 'de', product_name: name, nutriments: { fat_100g: 0 }, last_modified_t: modified }])}'::jsonb`;
 
     it('checks the version against the committed product, not the one seen before the lock', async () => {
       await race(
@@ -669,11 +731,14 @@ describe('OFF normalisation (catalog.off_upsert_products)', () => {
               sql`select barcode from catalog.off_products where barcode like '2999%' and imported_at = now() order by 1`,
             )
           ).rows.map((row) => row.barcode);
-        const full = await write([{ code: '2999000000116', product_name: 'Imported' }], false);
+        const full = await write(
+          [{ code: '2999000000116', product_name: 'Imported', nutriments: { fat_100g: 0 } }],
+          false,
+        );
         const delta = await write(
           [
-            { code: '2999000000116', product_name: 'Imported, newer' },
-            { code: '2999000000123', product_name: 'Not imported' },
+            { code: '2999000000116', product_name: 'Imported, newer', nutriments: { fat_100g: 0 } },
+            { code: '2999000000123', product_name: 'Not imported', nutriments: { fat_100g: 0 } },
           ],
           true,
         );
@@ -806,7 +871,7 @@ describe('OFF writes by the runtime roles', () => {
       const name = await rolledBack(
         (fn) => withUserTx(api, claimsFor(USER_A), fn),
         async (tx) => {
-          await upsert(tx, [{ code: '2999000000055', lang: 'de', product_name: 'Käse' }]);
+          await upsert(tx, [{ code: '2999000000055', lang: 'de', product_name: 'Käse', nutriments: { fat_100g: 1 } }]);
           return (await stored(tx, '2999000000055'))?.keys;
         },
       );
@@ -882,7 +947,7 @@ describe('OFF importer', () => {
     expect(counts).toEqual({ seeded: expected, once: expected, twice: expected });
   });
 
-  it('keeps the imported subset at the full import: deltas never add, a full import prunes', async () => {
+  it('adds new DACH barcodes in a delta after a full import prunes them', async () => {
     const products = await read();
     const [kept, dropped] = [products.slice(0, 5), products.slice(5)];
     const counts = await rolledBack(
@@ -901,7 +966,7 @@ describe('OFF importer', () => {
         return { full: full.imported, delta: delta.imported, products: delta.products, unselected };
       },
     );
-    expect(counts).toEqual({ full: 5, delta: 5, products: 5, unselected: 0 });
+    expect(counts).toEqual({ full: 5, delta: 12, products: 12, unselected: 7 });
   });
 
   it('keeps a product a lookup fetched when a full import drops it, only unmarked', async () => {

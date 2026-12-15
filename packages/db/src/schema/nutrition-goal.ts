@@ -64,12 +64,14 @@ export const dailyActiveEnergy = app.table(
       .references(() => profiles.userId, { onDelete: 'cascade' }),
     /** The local day in the user's time zone on the device. */
     day: date('day', { mode: 'string' }).notNull(),
-    kcal: doublePrecision('kcal').notNull(),
+    kcal: doublePrecision('kcal'),
+    restingKcal: doublePrecision('resting_kcal'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.day] }),
+    check('daily_active_energy_resting_check', sql`${t.restingKcal} > 0 and ${t.restingKcal} <= 20000`),
     check('daily_active_energy_kcal_check', sql`${t.kcal} between 0 and 20000`),
   ],
 );

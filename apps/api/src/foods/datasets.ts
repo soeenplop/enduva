@@ -2,6 +2,7 @@ import type { Food, FoodNutrients, FoodSource, FoodSummary } from '@enduva/contr
 import { FOOD_ATTRIBUTIONS } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
 import { type SQL, sql } from 'drizzle-orm';
+import { presentation } from './presentation.js';
 
 // The food catalog's datasets (task 3.1, docs/plan/02-architecture.md → Food data pipeline). Each dataset keeps its
 // own tables; search composes them at query time: every dataset contributes a query of the same row shape, and the
@@ -11,6 +12,7 @@ import { type SQL, sql } from 'drizzle-orm';
 export interface SearchTerm {
   readonly text: string;
   readonly words: readonly string[];
+  readonly preferences?: { country: string; retailers: string[] };
 }
 
 type CatalogQuery = Pick<Database, 'execute'>;
@@ -166,14 +168,18 @@ export async function findOffProduct(
     ),
     sql`, `,
   );
-  const { rows } = await tx.execute<{ row: Omit<Food, 'attribution'>; synced_at: string }>(
+  const { rows } = await tx.execute<{
+    row: Omit<Food, 'attribution'>;
+    synced_at: string;
+    display: Record<string, string> | null;
+  }>(
     sql`select jsonb_build_object(
           'source', 'off', 'ref', p.barcode, 'locale', d.locale, 'name', d.name, 'brand', p.brand,
           'quantity', p.quantity, 'note', null, 'basis', p.basis,
           'nutrients', jsonb_build_object(${nutrients}),
           'servings', coalesce((select jsonb_agg(jsonb_build_object('unit', s.unit, 'grams', s.grams) order by s.grams, s.unit = 'portion' desc, s.unit)
                                 from catalog.off_servings s where s.barcode = p.barcode), '[]')) as row,
-          p.synced_at
+          p.synced_at, to_jsonb(p)->'display' as display
         from catalog.off_products p
         join catalog.off_nutrients n on n.barcode = p.barcode
         cross join lateral (
@@ -183,7 +189,16 @@ export async function findOffProduct(
         where p.barcode = ${barcode}`,
   );
   const row = rows[0];
-  return row && { food: { ...row.row, attribution: FOOD_ATTRIBUTIONS.off }, syncedAt: new Date(row.synced_at) };
+  return (
+    row && {
+      food: {
+        ...row.row,
+        ...presentation(barcode, row.row.locale, row.row.name, row.display),
+        attribution: FOOD_ATTRIBUTIONS.off,
+      },
+      syncedAt: new Date(row.synced_at),
+    }
+  );
 }
 
 /**
@@ -194,7 +209,24 @@ export async function findOffProduct(
  */
 const off: FoodDataset = {
   source: 'off',
-  search({ text, words }, locale) {
+  search({ text, words, preferences }, locale) {
+    const market = preferences?.country;
+    const filter = market && market !== 'DACH' ? sql`where p.display ->> ${'market_' + market}::text = '1'` : sql``;
+    const stores =
+      preferences?.retailers.map((name) =>
+        name
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]/gu, '')
+          .replace(/^aldi(nord|süd|sued|sud)$/, 'aldi'),
+      ) ?? [];
+    const boost = stores.length
+      ? sql`case ${sql.join(
+          stores.map(
+            (name, i) => sql`when p.display ->> ${'store_' + name}::text = '1' then ${(8 - i) * 0.04}::float8`,
+          ),
+          sql` `,
+        )} else 0 end`
+      : sql`0`;
     const q = sql`catalog.food_search_key(${text}::text)`;
     const containsAll = containsEveryWord(words, sql`t.search_key`, sql`t.search_compact`);
     // The candidates are cut off by the final score and tie-breaks (searchFoods()), completeness included.
@@ -203,7 +235,7 @@ const off: FoodDataset = {
         ${offValue(sql`n.values`, 'carbohydrate')} as carbohydrate, ${offValue(sql`n.values`, 'fat')} as fat
       from (
         select h.barcode, d.locale, d.name, p.brand, p.basis,
-          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 as score
+          h.score - 0.5 + coalesce(p.completeness, 0) * 0.25 + ${boost} as score
         from (
           select t.barcode, max(
               case when x.n = ${q} then 4 when starts_with(x.n, ${q}) then 2 else 0 end
@@ -220,6 +252,7 @@ const off: FoodDataset = {
           select d.locale, d.name from catalog.off_translations d where d.barcode = h.barcode
           order by d.locale = ${locale} desc limit 1
         ) d
+        ${filter}
         order by score desc, length(d.name), h.barcode
         limit ${OFF_CANDIDATES}
       ) c
@@ -280,10 +313,57 @@ const hitOf = (row: SearchRow) => ({
 });
 
 /** Searches every dataset and ranks the hits as one list. */
-export async function searchFoods(tx: CatalogQuery, term: SearchTerm, locale: SQL, limit: number) {
-  const rows = await searchRows(tx, catalogSearches(term, locale), limit);
+export async function searchFoods(tx: CatalogQuery, term: SearchTerm, locale: SQL) {
+  // Always enrich the same public candidates, before any personal data is read.
+  const rows = await searchRows(tx, catalogSearches(term, locale), OFF_CANDIDATES);
+  const codes = rows.filter((r) => r.source === 'off').map((r) => r.ref);
+  const details = new Map<string, { quantity: string | null; display: Record<string, string> | null }>();
+  if (codes.length) {
+    const products = await tx.execute<{
+      barcode: string;
+      quantity: string | null;
+      display: Record<string, string> | null;
+    }>(
+      sql`select p.barcode,p.quantity,to_jsonb(p)->'display' as display from catalog.off_products p where p.barcode in (${sql.join(
+        codes.map((code) => sql`${code}`),
+        sql`, `,
+      )})`,
+    );
+    for (const product of products.rows) details.set(product.barcode, product);
+  }
+  const generic = rows.filter((row) => row.source === 'bls').map((row) => row.ref);
+  const portions = new Map<string, { note: string | null; grams: number | null; unit: string | null }>();
+  if (generic.length) {
+    const foods = await tx.execute<{ code: string; note: string | null; grams: number | null; unit: string | null }>(
+      sql`select f.code,f.note,s.grams::float8 as grams,s.unit from catalog.bls_foods f
+          left join lateral (select grams,unit from catalog.bls_servings where bls_code=f.code
+            order by unit='portion' desc, grams desc, unit limit 1) s on true
+          where f.code in (${sql.join(
+            generic.map((code) => sql`${code}`),
+            sql`, `,
+          )})`,
+    );
+    for (const food of foods.rows) portions.set(food.code, food);
+  }
   // Without `extra` queries every hit is from a catalog dataset.
-  return rows.map((row): FoodSummary => ({ ...hitOf(row), source: row.source as FoodSource }));
+  return rows.map((row): FoodSummary & { score: number } => {
+    const detail = details.get(row.ref);
+    const portion = portions.get(row.ref);
+    const units: Record<string, string> =
+      row.locale === 'de'
+        ? { piece: 'Stück', slice: 'Scheibe', portion: 'Portion' }
+        : { piece: 'piece', slice: 'slice', portion: 'portion' };
+    const unit = portion?.unit && units[portion.unit];
+    return {
+      ...hitOf(row),
+      score: Number(row.score),
+      source: row.source as FoodSource,
+      ...(portion?.note ? { designation: portion.note } : {}),
+      ...(unit && portion?.grams ? { quantity: `1 ${unit} · ${portion.grams} g` } : {}),
+      ...(detail?.quantity ? { quantity: detail.quantity } : {}),
+      ...presentation(row.ref, row.locale, row.name, detail?.display ?? null),
+    };
+  });
 }
 
 /**

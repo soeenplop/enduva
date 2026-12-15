@@ -70,6 +70,9 @@ export interface LoggableFood {
   readonly ref: string;
   readonly name: string;
   readonly brand: string | null;
+  readonly imageUrl?: string | undefined;
+  readonly quantity?: string | null;
+  readonly designation?: string | null | undefined;
   readonly basis: FoodBasis;
   readonly nutrients: Partial<Nutrients>;
   readonly servings: readonly { readonly unit: ServingUnit; readonly grams: number }[];
@@ -80,6 +83,9 @@ export const fromCatalog = (food: Food): LoggableFood => ({
   ref: food.ref,
   name: food.name,
   brand: food.brand,
+  quantity: food.quantity,
+  designation: food.designation ?? food.note,
+  imageUrl: food.imageUrl,
   basis: food.basis,
   nutrients: food.nutrients,
   servings: food.servings,
@@ -246,4 +252,28 @@ export function addDays(day: string, days: number): string {
 export function localDay(now = new Date(), timeZone?: string): string {
   // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** The food an entry was logged from; undefined for a quick-add or a dish portion. */
+export function entryFoodRef(
+  entry: Readonly<{ foodSource?: LoggableFood['source'] | null; foodRef?: string | null }>,
+): { readonly source: LoggableFood['source']; readonly ref: string } | undefined {
+  return entry.foodSource == null || entry.foodRef == null
+    ? undefined
+    : { source: entry.foodSource, ref: entry.foodRef };
+}
+
+/**
+ * What an entry's header shows: the food as read now (photo, designation, brand and package size), else the stored
+ * name with the illustration (the food is gone or unreachable).
+ */
+export function entryFoodView(entry: Readonly<{ name?: string | null }>, food: LoggableFood | undefined) {
+  return {
+    name: food?.name ?? entry.name ?? '',
+    imageUrl: food?.imageUrl,
+    designation: food?.designation ?? undefined,
+    details: [food?.brand ?? (food?.source === 'bls' ? 'BLS' : null), food?.quantity].filter(
+      (value): value is string => typeof value === 'string' && value !== '',
+    ),
+  };
 }

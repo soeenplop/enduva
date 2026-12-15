@@ -3,7 +3,7 @@ import * as z from 'zod';
 // Activities (task 1.1, 03-domain-model → Endurance). SI units throughout: seconds, metres, m/s, bpm, kcal.
 // `ActivityData` is the synced entity `activity` (ADR-0004): the whole state a sync upsert sends and a pull returns.
 
-export const activitySports = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water'] as const;
+export const activitySports = ['run', 'ride', 'hike', 'swim_pool', 'swim_open_water', 'other'] as const;
 export const ActivitySport = z.enum(activitySports).meta({ id: 'ActivitySport' });
 export type ActivitySport = z.output<typeof ActivitySport>;
 

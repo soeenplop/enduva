@@ -38,13 +38,19 @@ export function katchMcArdleBmr(weightKg: number, bodyFatFraction: number): numb
 /** Body fat fractions outside this range are treated as unknown (likely a percent/fraction mix-up or bad data). */
 const PLAUSIBLE_BODY_FAT: readonly [number, number] = [0.03, 0.6];
 
-/** BMR in kcal/day: Katch–McArdle when a plausible body fat is known, otherwise Mifflin–St Jeor. */
-export function basalMetabolicRate(body: BodyInput): number {
+export type BmrFormula = 'mifflin_st_jeor' | 'katch_mcardle';
+
+/** The BMR formula used for a body: Katch–McArdle when a plausible body fat is known, otherwise Mifflin–St Jeor. */
+export function bmrFormula(body: BodyInput): BmrFormula {
   const bf = body.bodyFatFraction;
-  if (bf != null && bf >= PLAUSIBLE_BODY_FAT[0] && bf <= PLAUSIBLE_BODY_FAT[1]) {
-    return katchMcArdleBmr(body.weightKg, bf);
-  }
-  return mifflinStJeorBmr(body);
+  return bf != null && bf >= PLAUSIBLE_BODY_FAT[0] && bf <= PLAUSIBLE_BODY_FAT[1] ? 'katch_mcardle' : 'mifflin_st_jeor';
+}
+
+/** BMR in kcal/day with the formula `bmrFormula` picks. */
+export function basalMetabolicRate(body: BodyInput): number {
+  return bmrFormula(body) === 'katch_mcardle'
+    ? katchMcArdleBmr(body.weightKg, body.bodyFatFraction!)
+    : mifflinStJeorBmr(body);
 }
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
@@ -165,7 +171,7 @@ export interface MeasuredActiveEnergy {
   readonly daysWithData: number;
   /** Average active kcal per day over the window; null when no day has data. */
   readonly averageKcal: number | null;
-  /** The share of the average added to BMR; 0 when no day has data (the target then uses BMR × 1.2). */
+  /** The share added to the resting basis, or zero when no day has data. */
   readonly creditedKcal: number;
 }
 
@@ -195,11 +201,22 @@ export function measuredActiveEnergy(
 }
 
 export interface DailyTarget extends MacroTargets {
+  readonly bmrFormula: BmrFormula;
   readonly bmrKcal: number;
-  /** BMR plus the activity energy: estimated (BMR × activity factor) or measured (BMR + credited active energy). */
+  /** What the activity energy is added to: BMR for `estimate`, resting energy (BMR fallback) for `measure`. */
+  readonly basisKcal: number;
+  /** The TDEE factor on the basis; null when measured active energy is added instead. */
+  readonly activityFactor: number | null;
+  /** Estimated BMR × activity factor, or the resting basis plus credited active energy. */
   readonly tdeeKcal: number;
   /** For `measure` only. */
   readonly activeEnergy?: MeasuredActiveEnergy;
+  /** The goal's daily delta (`goalKcalDelta`): negative to lose, positive to gain. */
+  readonly goalKcal: number;
+  /** The lowest allowed target (`kcalFloor`). */
+  readonly floorKcal: number;
+  /** TDEE + goal delta, raised to the floor; the target before the medication adjustment. */
+  readonly unadjustedKcal: number;
   /** What the medication adjustment changed in the target after the floor; 0 without one. */
   readonly medicationKcal: number;
   /** TDEE + goal delta + medication adjustment, never below the floor. */
@@ -247,9 +264,9 @@ export function activeMedicationPeriod<T extends MedicationPeriodSpan>(
 }
 
 /**
- * Daily target. With `estimate` the TDEE is BMR × the activity level's factor. With `measure` it is BMR plus the
+ * Daily target. With `estimate` the TDEE is BMR × the activity level's factor. With `measure` it is resting energy (BMR fallback) plus the
  * credited share of the average active energy over the window (`activeEnergyKcal`: today first, see
- * `measuredActiveEnergy`), or BMR × 1.2 when no day of the window has data. Then the goal delta, the floor and the
+ * `measuredActiveEnergy`), or that basis × 1.2 when no day of the window has data. Then the goal delta, the floor and the
  * medication effect active on the day apply; the floor holds after the medication adjustment as well.
  */
 export function dailyTarget(
@@ -257,31 +274,46 @@ export function dailyTarget(
   goal: NutritionGoal,
   activeEnergyKcal: readonly (number | null)[] = [],
   medication: MedicationEffect = { kind: 'none' },
+  restingKcal?: number,
 ): DailyTarget {
+  const formula = bmrFormula(body);
   const bmrKcal = basalMetabolicRate(body);
+  let basisKcal = bmrKcal;
+  let activityFactor: number | null;
   let tdeeKcal: number;
   let activeEnergy: MeasuredActiveEnergy | undefined;
   if (goal.activitySource === 'measure') {
+    // Resting energy replaces the measured baseline only. Keep the existing BMR safety floor.
+    basisKcal = restingKcal ?? bmrKcal;
     activeEnergy = measuredActiveEnergy(
       activeEnergyKcal,
       goal.activeEnergyWindowDays ?? ACTIVE_ENERGY_WINDOW_DAYS.default,
       goal.activeEnergyShare ?? DEFAULT_ACTIVE_ENERGY_SHARE,
     );
+    activityFactor = activeEnergy.averageKcal === null ? MEASURE_FALLBACK_FACTOR : null;
     tdeeKcal =
-      activeEnergy.averageKcal === null
-        ? totalDailyEnergyExpenditure(bmrKcal, MEASURE_FALLBACK_FACTOR)
-        : bmrKcal + activeEnergy.creditedKcal;
+      activityFactor === null
+        ? basisKcal + activeEnergy.creditedKcal
+        : totalDailyEnergyExpenditure(basisKcal, activityFactor);
   } else {
-    tdeeKcal = totalDailyEnergyExpenditure(bmrKcal, ACTIVITY_FACTORS[goal.activityLevel]);
+    activityFactor = ACTIVITY_FACTORS[goal.activityLevel];
+    tdeeKcal = totalDailyEnergyExpenditure(bmrKcal, activityFactor);
   }
-  const floor = kcalFloor(bmrKcal, body.sex);
-  const unadjustedKcal = Math.max(tdeeKcal + goalKcalDelta(goal.goal, goal.paceKgPerWeek), floor);
-  const totalKcal = Math.max(unadjustedKcal + medicationAdjustmentKcal(unadjustedKcal, medication), floor);
+  const goalKcal = goalKcalDelta(goal.goal, goal.paceKgPerWeek);
+  const floorKcal = kcalFloor(bmrKcal, body.sex);
+  const unadjustedKcal = Math.max(tdeeKcal + goalKcal, floorKcal);
+  const totalKcal = Math.max(unadjustedKcal + medicationAdjustmentKcal(unadjustedKcal, medication), floorKcal);
 
   return {
+    bmrFormula: formula,
     bmrKcal,
+    basisKcal,
+    activityFactor,
     tdeeKcal,
     ...(activeEnergy === undefined ? {} : { activeEnergy }),
+    goalKcal,
+    floorKcal,
+    unadjustedKcal,
     medicationKcal: totalKcal - unadjustedKcal,
     totalKcal,
     ...macroTargets(totalKcal, body.weightKg, goal.macroSplit),

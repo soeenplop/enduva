@@ -5602,7 +5602,7 @@
     "/v1/nutrition/active-energy": {
       "put": {
         "operationId": "putDailyActiveEnergy",
-        "summary": "Store Apple Health’s daily active energy",
+        "summary": "Store Apple Health’s daily active and optional resting energy",
         "description": "The all-day active energy per local day (steps, everyday movement and workouts; not Enduva’s own samples), today’s as the running total. Replaces the stored days it lists and keeps the others. Health data: needs the `health_data` consent.",
         "requestBody": {
           "required": true,
@@ -5714,7 +5714,7 @@
       "get": {
         "operationId": "getNutritionTargets",
         "summary": "The day’s kcal and macro targets",
-        "description": "Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is BMR plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the TDEE is BMR × 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
+        "description": "Computed per request from the goal, the profile (sex, birth date, height) and the latest weight and body fat on or before the day (body metrics), so it changes when one of them does. When the goal measures activity energy, the TDEE is average resting energy over available completed days in the preceding week (BMR fallback) plus the credited share of the daily active energy (`PUT /v1/nutrition/active-energy`) averaged over the day and the days before it; days without data count as 0, and without any data the resting basis is multiplied by 1.2. Workouts don’t change an estimated target. The effect of the medication period active on the day changes the target; the minimum intake still applies. A missing input leaves out `target` and is listed in `missing`. The macros never exceed `totalKcal`: a custom protein target above it is cut to fit and flagged with `proteinCapped`. Estimates, not medical advice.",
         "parameters": [
           {
             "in": "query",
@@ -19209,6 +19209,9 @@
             },
             "uniqueItems": true
           },
+          "foodSearch": {
+            "$ref": "#/components/schemas/FoodSearchPreferences"
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -19238,6 +19241,28 @@
           "weight_loss",
           "general_fitness"
         ]
+      },
+      "FoodSearchPreferences": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^(DACH|DE|AT|CH)$"
+          },
+          "retailers": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .&'-]{0,39}$"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "retailers"
+        ],
+        "additionalProperties": false
       },
       "AccountDeletion": {
         "type": "object",
@@ -19482,7 +19507,7 @@
           "estimate",
           "measure"
         ],
-        "description": "Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: BMR plus `activeEnergyShare` of its average over `activeEnergyWindowDays`"
+        "description": "Where the activity energy comes from: `estimate` from `activityLevel` (exercise included, workouts don’t change the target), `measure` from the all-day active energy Apple Health recorded: resting energy (BMR fallback) plus `activeEnergyShare` of its average over `activeEnergyWindowDays`"
       },
       "NutritionActivityLevel": {
         "type": "string",
@@ -19720,6 +19745,7 @@
               "hike",
               "swim_pool",
               "swim_open_water",
+              "other",
               null
             ]
           }
@@ -20175,7 +20201,8 @@
           "ride",
           "hike",
           "swim_pool",
-          "swim_open_water"
+          "swim_open_water",
+          "other"
         ]
       },
       "PlannedSessionCompletion": {
@@ -20222,11 +20249,19 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 20000
+                },
+                "clearResting": {
+                  "type": "boolean"
+                },
+                "restingKcal": {
+                  "description": "Resting energy for a completed local day with full HealthKit coverage. Omit when unavailable.",
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 20000
                 }
               },
               "required": [
-                "date",
-                "kcal"
+                "date"
               ],
               "additionalProperties": false
             }
@@ -22003,6 +22038,9 @@
               "$ref": "#/components/schemas/ProfileGoal"
             }
           },
+          "foodSearch": {
+            "$ref": "#/components/schemas/FoodSearchPreferencesOutput"
+          },
           "locale": {
             "type": "string",
             "enum": [
@@ -23621,11 +23659,17 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "restingKcal": {
+            "description": "Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "tdeeKcal": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "BMR plus the activity energy: estimated from the activity level, or the credited measured active energy (BMR × 1.2 when no day of the window has data)"
+            "description": "Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2."
           },
           "baseKcal": {
             "deprecated": true,
@@ -23666,6 +23710,9 @@
           "proteinCapped": {
             "type": "boolean",
             "description": "The custom protein target alone exceeded `totalKcal`, so protein was cut to fill `totalKcal` (fat and carbs 0). The macros never add up to more than `totalKcal`"
+          },
+          "breakdown": {
+            "$ref": "#/components/schemas/NutritionTargetBreakdown"
           }
         },
         "required": [
@@ -23676,8 +23723,177 @@
           "proteinG",
           "fatG",
           "carbsG",
-          "proteinCapped"
+          "proteinCapped",
+          "breakdown"
         ]
+      },
+      "NutritionTargetBreakdown": {
+        "type": "object",
+        "properties": {
+          "bmr": {
+            "type": "object",
+            "properties": {
+              "formula": {
+                "$ref": "#/components/schemas/BmrFormula"
+              },
+              "sex": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "female",
+                  "male",
+                  null
+                ]
+              },
+              "weightKg": {
+                "type": "number"
+              },
+              "heightCm": {
+                "type": "number"
+              },
+              "ageYears": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bodyFatPercent": {
+                "description": "Set exactly when the formula is `katch_mcardle`",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "formula",
+              "sex",
+              "weightKg",
+              "heightCm",
+              "ageYears",
+              "bodyFatPercent"
+            ],
+            "description": "The inputs of `bmrKcal`"
+          },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/NutritionActivitySource"
+              },
+              "level": {
+                "description": "The goal’s level for `estimate`; null otherwise",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "sedentary",
+                  "light",
+                  "moderate",
+                  "active",
+                  "very_active",
+                  null
+                ]
+              },
+              "basis": {
+                "$ref": "#/components/schemas/NutritionEnergyBasis"
+              },
+              "basisKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "factor": {
+                "description": "The TDEE factor on the basis: the activity level’s for `estimate`, 1.2 for `measure` without activity data; null when the credited active energy is added instead",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "addedKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "`tdeeKcal − basisKcal`"
+              }
+            },
+            "required": [
+              "source",
+              "level",
+              "basis",
+              "basisKcal",
+              "factor",
+              "addedKcal"
+            ]
+          },
+          "goal": {
+            "type": "object",
+            "properties": {
+              "goal": {
+                "$ref": "#/components/schemas/NutritionGoalType"
+              },
+              "paceKgPerWeek": {
+                "type": "number"
+              },
+              "kcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The goal’s daily delta: pace · 7700 kcal/kg ÷ 7, negative to lose; 0 for `maintain`"
+              }
+            },
+            "required": [
+              "goal",
+              "paceKgPerWeek",
+              "kcal"
+            ]
+          },
+          "floor": {
+            "type": "object",
+            "properties": {
+              "kcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The lowest allowed target: BMR, at least 1500 (male) / 1200 kcal"
+              },
+              "addedKcal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "What the floor raised the target by before the medication adjustment; 0 when it didn’t apply"
+              }
+            },
+            "required": [
+              "kcal",
+              "addedKcal"
+            ]
+          }
+        },
+        "required": [
+          "bmr",
+          "activity",
+          "goal",
+          "floor"
+        ]
+      },
+      "BmrFormula": {
+        "type": "string",
+        "enum": [
+          "mifflin_st_jeor",
+          "katch_mcardle"
+        ],
+        "description": "`mifflin_st_jeor`: 10·kg + 6.25·cm − 5·years + 5 (male) / −161 (female) / −78 (sex unknown); `katch_mcardle` (with a plausible body fat): 370 + 21.6 · lean mass in kg"
+      },
+      "NutritionEnergyBasis": {
+        "type": "string",
+        "enum": [
+          "bmr",
+          "resting"
+        ],
+        "description": "What the activity energy is added to: BMR, or Apple Health resting energy (`measure` only)"
       },
       "MeasuredActiveEnergy": {
         "type": "object",
@@ -23719,7 +23935,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The part of the average added to BMR; 0 when no day has data"
+            "description": "The part of the average added to the resting basis; 0 when no day has data"
           }
         },
         "required": [
@@ -24862,6 +25078,17 @@
               "null"
             ]
           },
+          "imageUrl": {
+            "description": "First-party thumbnail of the Open Food Facts front image.",
+            "type": "string",
+            "format": "uri"
+          },
+          "designation": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
           "basis": {
             "$ref": "#/components/schemas/FoodBasis"
           },
@@ -24983,6 +25210,14 @@
               "string",
               "null"
             ]
+          },
+          "imageUrl": {
+            "description": "First-party thumbnail of the Open Food Facts front image.",
+            "type": "string",
+            "format": "uri"
+          },
+          "designation": {
+            "type": "string"
           },
           "quantity": {
             "type": [
@@ -29503,6 +29738,27 @@
           "records",
           "nextPage",
           "cursor"
+        ]
+      },
+      "FoodSearchPreferencesOutput": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^(DACH|DE|AT|CH)$"
+          },
+          "retailers": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .&'-]{0,39}$"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "retailers"
         ]
       },
       "DiaryNutrientsOutput": {

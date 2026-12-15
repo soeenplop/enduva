@@ -118,3 +118,28 @@ import Testing
         #expect(ingredient?.amount == 250 && ingredient?.nutrients.energyKcal == 250 && ingredient?.foodSource == nil)
     }
 }
+
+/// A recognition's items as the ingredients of a recipe or dish being edited (#649).
+@Suite struct RecognitionIngredientTests {
+    @Test func keepsEveryIncludedItemInOrderDishItemsToo() {
+        let item = { (id: String) in
+            AiRecognitionItem(
+                id: id, name: id, searchTerm: id, grams: 100, confidence: .high, nutrients: .init(energyKcal: 100),
+                matches: [.init(source: .ai_estimate, name: id, basis: .g, energyKcal: 100)])
+        }
+        let recognition = AiRecognition(
+            id: "r1", status: .ready, source: .ai_photo, items: [item("a"), item("b"), item("c")],
+            dishes: [.init(id: "d1", name: "Chili", eatenFraction: 0.5, itemIds: ["b"])], questions: [],
+            answers: [], refined: false, answerable: false, createdAt: Date())
+        let kept = RecognitionDraft.kept(
+            recognition,
+            choices: [
+                "a": .init(pick: .estimate, grams: 50, included: false), "b": .init(pick: .estimate, grams: 300),
+            ])
+        // "c" has no choice yet: its default.
+        #expect(kept.map(\.item.id) == ["b", "c"])
+        #expect(kept.map(\.choice.grams) == [300, 100])
+        let ingredients = kept.compactMap { RecognitionDraft.ingredient($0.item, $0.choice, food: nil) }
+        #expect(ingredients.map(\.amount) == [300, 100] && ingredients.map(\.name) == ["b", "c"])
+    }
+}

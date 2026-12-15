@@ -4,11 +4,19 @@ import { primaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { formatClock, formatDistance, formatElevation, formatPace, formatSpeed, formatStart } from './format';
+import {
+  formatClock,
+  formatDistance,
+  formatElevation,
+  formatPace,
+  formatSpeed,
+  formatStart,
+  showsSpeed,
+} from './format';
 import type { ActivityRow } from './model';
 import { activityPagesQuery } from './queries';
 import { type EnduranceSearch, listFilters } from './search';
-import { box, LoadError, SportIcon, sourceName, sportName, useAccountGuard } from './ui';
+import { activityTypeName, box, LoadError, SportIcon, sourceName, useAccountGuard } from './ui';
 
 const columns = 'md:grid md:grid-cols-12 md:items-center md:gap-4';
 const metric = 'font-headline font-bold tabular-nums';
@@ -28,12 +36,12 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
   const locale = getLocale();
   const { sport, distanceM, avgHeartRate, elevationGainM, rpe, pace, avgSpeedMps } = activity;
   const titleId = `activity-${activity.id}`;
-  // Rides show their speed: the stored average, or distance over moving (else elapsed) time.
+  // Rides and other sports show their speed: the stored average, or distance over moving (else elapsed) time.
   const speed = avgSpeedMps ?? (distanceM === null ? null : distanceM / (activity.movingTimeS ?? activity.durationS));
   const paceText =
     pace !== null
       ? formatPace(pace)
-      : sport === 'ride' && speed !== null && Number.isFinite(speed)
+      : showsSpeed(sport) && speed !== null && Number.isFinite(speed)
         ? formatSpeed(speed, locale)
         : null;
   const effort = [
@@ -52,7 +60,7 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
                 params={{ activityId: activity.id }}
                 className="hover:text-primary hover:underline"
               >
-                {activity.title ?? sportName[sport]()}
+                {activity.title ?? activityTypeName(sport, activity.subType)}
               </Link>
             </h3>
             <p className="text-small text-muted">

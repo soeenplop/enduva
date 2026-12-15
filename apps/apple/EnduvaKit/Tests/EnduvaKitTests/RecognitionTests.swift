@@ -89,6 +89,38 @@ private actor FakeRecognitionRemote: RecognitionRemote {
         #expect(await RecognitionQueue(directory: folder).all().isEmpty)
     }
 
+    @Test func keepsIngredientRequestsApartAndDropsThemWithTheirPhotos() async throws {
+        let folder = directory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let queue = RecognitionQueue(directory: folder)
+        let diary = try await queue.enqueue(text: "Pasta", photo: nil, meal: .dinner, date: "2026-12-08")
+        let photo = Data([0xFF, 0xD8, 0xFF])
+        let session = UUID()
+        let ingredients = try await queue.enqueue(
+            text: nil, photo: photo, meal: .dinner, date: "2026-12-08", ingredientSession: session)
+        let open = try await queue.enqueue(
+            text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredientSession: UUID())
+        // The flag survives a relaunch; a diary request has none.
+        let reopened = RecognitionQueue(directory: folder)
+        #expect(await reopened.all().map(\.ingredientSession) == [nil, session, open.ingredientSession])
+        #expect(!diary.forIngredients && ingredients.forIngredients)
+
+        // The open sheet's request stays; the others' go with their photos.
+        await reopened.dropIngredients(except: open.ingredientSession)
+        #expect(await reopened.all().map(\.id) == [diary.id, open.id])
+        #expect(await reopened.photo(for: ingredients.id) == nil)
+        await reopened.dropIngredients()
+        #expect(await RecognitionQueue(directory: folder).all().map(\.id) == [diary.id])
+    }
+
+    @Test func readsAQueueStoredBeforeIngredientRequestsAsDiaryRequests() throws {
+        let stored = Data(
+            #"[{"id":"7F3C9F0E-2D7B-4E2A-9C1A-1B2C3D4E5F60","text":"Pasta","hasPhoto":false,"meal":"dinner","date":"2026-12-08","createdAt":0}]"#
+                .utf8)
+        let requests = try JSONDecoder().decode([RecognitionRequest].self, from: stored)
+        #expect(requests.map(\.forIngredients) == [false])
+    }
+
     @Test func aRefusedRequestWaitsForARetry() async throws {
         let remote = FakeRecognitionRemote()
         await remote.connect()

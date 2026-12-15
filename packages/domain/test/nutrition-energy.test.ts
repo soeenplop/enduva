@@ -97,12 +97,53 @@ describe('dailyTarget', () => {
     activeEnergyWindowDays: 3,
   };
 
+  test('breakdown: formula, activity factor, goal delta, floor and the target before medication', () => {
+    expect(dailyTarget(man, goal)).toMatchObject({
+      bmrFormula: 'mifflin_st_jeor',
+      bmrKcal: 1780,
+      basisKcal: 1780,
+      activityFactor: 1.55,
+      goalKcal: -550,
+      floorKcal: 1780,
+      unadjustedKcal: 1780 * 1.55 - 550,
+      medicationKcal: 0,
+    });
+    expect(dailyTarget({ ...man, bodyFatFraction: 0.15 }, goal).bmrFormula).toBe('katch_mcardle');
+    // Measured with data: the credited energy is added to the resting basis, no factor.
+    expect(dailyTarget(man, measure, [600, 600, 600], undefined, 2100)).toMatchObject({
+      basisKcal: 2100,
+      activityFactor: null,
+      tdeeKcal: 2400,
+    });
+    // Measured without data: the basis × 1.2.
+    expect(dailyTarget(man, measure, [], undefined, 2100)).toMatchObject({ basisKcal: 2100, activityFactor: 1.2 });
+  });
+
+  test('sanity check (#654): 83 kg, 182 cm, 35 years, male, −0.5 kg/week', () => {
+    const owner: BodyInput = { sex: 'male', weightKg: 83, heightCm: 182, ageYears: 35 };
+    // BMR = 10·83 + 6.25·182 − 5·35 + 5 = 1797.5; the goal takes 0.5 · 7700 / 7 = 550 kcal a day.
+    const sedentary = dailyTarget(owner, { ...goal, activityLevel: 'sedentary' });
+    expect(sedentary).toMatchObject({ bmrKcal: 1797.5, goalKcal: -550, floorKcal: 1797.5 });
+    // 1797.5 · 1.2 − 550 = 1607 is below BMR, so the floor raises the target to BMR.
+    expect(sedentary.tdeeKcal).toBeCloseTo(2157);
+    expect(sedentary.totalKcal).toBe(1797.5);
+    expect(dailyTarget(owner, { ...goal, activityLevel: 'light' }).totalKcal).toBeCloseTo(1921.6, 1);
+    expect(dailyTarget(owner, goal).totalKcal).toBeCloseTo(2236.1, 1);
+  });
+
   test('estimate: classic factor, measured energy ignored', () => {
     const target = dailyTarget(man, goal, [600, 600, 600]);
     expect(target.bmrKcal).toBe(1780);
     expect(target.tdeeKcal).toBeCloseTo(2759);
     expect(target.activeEnergy).toBeUndefined();
     expect(target.totalKcal).toBeCloseTo(2209);
+  });
+
+  test('resting energy replaces only the measured basis, retaining share, goal and medication', () => {
+    const result = dailyTarget(man, measure, [1000, 1000, 1000], { kind: 'fixed', kcalPerDay: -100 }, 2100);
+    expect(result).toMatchObject({ bmrKcal: 1780, tdeeKcal: 2600, totalKcal: 1950, medicationKcal: -100 });
+    expect(dailyTarget(man, measure, [], undefined, 2100).tdeeKcal).toBe(2520);
+    expect(dailyTarget(man, goal, [], undefined, 2100)).toEqual(dailyTarget(man, goal));
   });
 
   test('measure: BMR plus the credited share of the window average, activity level ignored', () => {

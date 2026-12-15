@@ -2,7 +2,7 @@ import EnduvaKit
 import SwiftUI
 
 /// The ingredients of a recipe or dish: each amount can be changed (its snapshot scales along) or removed, and
-/// ingredients can be added from the catalog, custom foods or recents. Rows of a `Form` section.
+/// ingredients can be added as foods are to the diary (`IngredientPicker`). Rows of a `Form` section.
 struct IngredientEditor: View {
     let model: NutritionModel
     @Binding var ingredients: [IngredientDraft]
@@ -24,7 +24,9 @@ struct IngredientEditor: View {
             }
             .accessibilityIdentifier("recipe.ingredient.add")
             .sheet(isPresented: $adding) {
-                IngredientPicker(model: model) { ingredients.append(IngredientDraft($0)) }
+                IngredientPicker(model: model, room: DiaryLimits.recipeIngredients - ingredients.count) {
+                    ingredients.add($0)
+                }
             }
         }
     }
@@ -38,142 +40,6 @@ struct YieldFields: View {
     var body: some View {
         NumberField(title: "recipe.servings", value: $servings, identifier: "recipe.servings")
         NumberField(title: "recipe.totalGrams", value: $totalGrams, unit: "g", identifier: "recipe.totalGrams")
-    }
-}
-
-/// Picks a food for a recipe: the catalog while online, custom foods and recents offline. A sheet.
-struct IngredientPicker: View {
-    let model: NutritionModel
-    let add: (DishIngredient) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var results: [FoodSummary]? = []
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if !trimmed.isEmpty {
-                    Section("nutrition.search.results") {
-                        if let results {
-                            ForEach(results, id: \.ref) { food in
-                                link(food.name, source: food.source == .bls ? .bls : .off, ref: food.ref, local: nil)
-                            }
-                        } else {
-                            Text("nutrition.search.offline").foregroundStyle(Palette.muted)
-                        }
-                    }
-                    .fjordCard()
-                }
-                let custom = model.customFoods.filter { matches($0.payload.name) }
-                if !custom.isEmpty {
-                    Section("nutrition.custom") {
-                        ForEach(custom) { food in
-                            link(
-                                food.payload.name, source: .custom, ref: food.id.uuidString,
-                                local: LoggableFood(custom: food.id, food.payload))
-                        }
-                    }
-                    .fjordCard()
-                }
-                let recents = model.recents.filter { matches($0.name) }
-                if !recents.isEmpty {
-                    Section("nutrition.recents") {
-                        ForEach(recents) { food in link(food.name, source: food.source, ref: food.ref, local: food) }
-                    }
-                    .fjordCard()
-                }
-            }
-            .fjordList()
-            .searchable(text: $query, prompt: Text("recipe.ingredient.search"))
-            .task(id: trimmed) { await search() }
-            .navigationTitle(Text("recipe.ingredient.add"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("nutrition.cancel") { dismiss() } }
-            }
-        }
-        .fjordDefaults()
-    }
-
-    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private func matches(_ name: String) -> Bool { trimmed.isEmpty || name.localizedStandardContains(trimmed) }
-
-    private func link(_ name: String, source: DiaryFoodSource, ref: String, local: LoggableFood?) -> some View {
-        NavigationLink {
-            IngredientAmountView(model: model, source: source, ref: ref, local: local) { ingredient in
-                add(ingredient)
-                dismiss()
-            }
-        } label: {
-            Text(verbatim: name).foregroundStyle(Palette.text)
-        }
-        .accessibilityIdentifier("recipe.ingredient.food")
-    }
-
-    private func search() async {
-        guard !trimmed.isEmpty else {
-            results = []
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
-        let found = await model.search(trimmed)
-        guard !Task.isCancelled else { return }
-        results = found
-    }
-}
-
-/// The amount of a food to put in a recipe, in grams or ml.
-private struct IngredientAmountView: View {
-    let model: NutritionModel
-    let source: DiaryFoodSource
-    let ref: String
-    let local: LoggableFood?
-    let add: (DishIngredient) -> Void
-
-    @State private var food: LoggableFood?
-    @State private var loaded = false
-    @State private var amount: Double? = 100
-
-    var body: some View {
-        Form {
-            if let food {
-                Section {
-                    NumberField(
-                        title: "nutrition.amount", value: $amount, unit: NutritionFormat.unit(food.basis),
-                        identifier: "recipe.ingredient.newAmount")
-                }
-                .fjordCard()
-                Section { NutrientPreview(nutrients: ingredient(food)?.nutrients) }.fjordCard()
-                Section {
-                    Button("recipe.ingredient.confirm") {
-                        if let ingredient = ingredient(food) { add(ingredient) }
-                    }
-                    .disabled(ingredient(food) == nil)
-                    .accessibilityIdentifier("recipe.ingredient.confirm")
-                }
-                .fjordCard()
-            } else if loaded {
-                Text("nutrition.food.unavailable").foregroundStyle(Palette.muted)
-            } else {
-                ProgressView()
-            }
-        }
-        .fjordList()
-        .navigationTitle(Text(verbatim: food?.name ?? local?.name ?? ""))
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard !loaded else { return }
-            food = local?.source == .custom ? local : (await model.food(source: source, ref: ref) ?? local)
-            loaded = true
-        }
-    }
-
-    private func ingredient(_ food: LoggableFood) -> DishIngredient? {
-        guard let amount, DiaryLimits.isAmount(amount) else { return nil }
-        let ingredient = DishMath.ingredient(food, amount: amount)
-        return DiaryLimits.isValid(ingredient) ? ingredient : nil
     }
 }
 

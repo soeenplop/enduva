@@ -222,6 +222,53 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(day(third, today).tsb).toBeCloseTo(day(first, today).tsb);
   });
 
+  it('syncs another sport (padel) with its subtype, counts its load by heart rate or RPE and adds it to the series', async () => {
+    const user = await newUser();
+    const padel = (date: string, overrides: Partial<ActivityData>) =>
+      activityData({
+        sport: 'other',
+        subType: 'padel',
+        startedAt: noonOf(date),
+        durationS: 5400,
+        movingTimeS: null,
+        distanceM: null,
+        elevationGainM: null,
+        avgSpeedMps: null,
+        maxSpeedMps: null,
+        avgCadence: null,
+        title: null,
+        laps: [],
+        ...overrides,
+      });
+    // No thresholds: the RPE gives the load (1.5 h at RPE 8 is 150).
+    const date = daysAgo(3);
+    const id = await pushActivity(user, padel(date, { avgHeartRate: null, rpe: 8 }));
+    expect(await loadOf(id)).toMatchObject({ load: 150, method: 'srpe_if', estimate: false });
+
+    const detail = await http(app).get(`/v1/activities/${id}`).set('authorization', bearer(user));
+    expect(detail.status).toBe(200);
+    expect(detail.body).toMatchObject({ sport: 'other', subType: 'padel', pace: null, distanceM: null });
+    const list = await http(app).get('/v1/activities?sport=other').set('authorization', bearer(user));
+    expect(list.body.items.map((a: { id: string }) => a.id)).toEqual([id]);
+
+    // With an LTHR and no RPE, the average heart rate gives the load (hrTSS from the summary, an estimate).
+    await override(user, '2026-01-01', 170, 50);
+    const next = daysAgo(2);
+    const tennis = await pushActivity(user, padel(next, { subType: 'tennis', avgHeartRate: 140, rpe: null }));
+    const byHeartRate = await loadOf(tennis);
+    expect(byHeartRate).toMatchObject({ method: 'hrtss', estimate: true });
+    // IF (140 − 50) / (170 − 50) = 0.75 over 1.5 h: 84.4.
+    expect(byHeartRate!.load).toBeCloseTo(150 * 0.75 ** 2, 1);
+
+    await recompute(user);
+    const series = await seriesOf(user);
+    expect(series.slice(0, 2).map((d) => [d.date, Math.round(d.load * 10) / 10])).toEqual([
+      [date, 150],
+      [next, Math.round(byHeartRate!.load! * 10) / 10],
+    ]);
+    expect(series[1]!.atl).toBeGreaterThan(series[0]!.atl);
+  });
+
   it('recomputes a stored stream’s load and its days after a threshold change', async () => {
     const user = await newUser();
     const date = daysAgo(3);

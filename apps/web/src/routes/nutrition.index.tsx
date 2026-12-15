@@ -8,6 +8,7 @@ import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { addDays, isDay, meals } from '../nutrition/diary';
 import { addWater, removeEntry, removeWater } from '../nutrition/diary.functions';
+import { EntryPicture } from '../nutrition/EntryFood';
 import {
   ConsentRequired,
   formatDay,
@@ -19,7 +20,7 @@ import {
   writeErrorText,
 } from '../nutrition/DiaryUi';
 import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
-import { MeasuredActivity, MedicationAdjustment, MissingInputs } from '../nutrition/Targets';
+import { MeasuredActivity, MedicationAdjustment, MissingInputs, TargetBreakdown } from '../nutrition/Targets';
 import { formatAmount, formatServingCount, servingName } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
 import type { Outcome } from '../strength/outcome';
@@ -128,6 +129,9 @@ function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
       {meals.map((meal) => (
         <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
       ))}
+      {day.entries.some((e) => e.foodSource === 'off') && (
+        <small className="text-muted">© Open Food Facts · CC BY-SA 3.0</small>
+      )}
       <Water userId={userId} day={day} />
     </>
   );
@@ -190,10 +194,18 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
         })}
       </dl>
       {target !== undefined && answer?.activeEnergy !== undefined && (
-        <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
+        <>
+          <p className="text-small text-muted">
+            {target.restingKcal === undefined
+              ? m.targets_basal({ rest: kcal(target.bmrKcal) })
+              : m.targets_resting({ rest: kcal(target.restingKcal) })}
+          </p>
+          <MeasuredActivity active={answer.activeEnergy} isToday={isToday} />
+        </>
       )}
       {target !== undefined && <MedicationAdjustment kcal={target.medicationKcal} />}
       {target?.proteinCapped === true && <p className="text-small text-warning">{m.goal_protein_capped()}</p>}
+      {target !== undefined && <TargetBreakdown target={target} share={answer?.activeEnergy?.share} />}
       {answer !== undefined && target === undefined && <MissingInputs missing={answer.missing} />}
       {query.isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-small">
@@ -272,6 +284,7 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
   }
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-entry={entry.id}>
+      <EntryPicture userId={userId} entry={entry} />
       <Link
         to="/nutrition/entries/$entryId"
         params={{ entryId: entry.id }}

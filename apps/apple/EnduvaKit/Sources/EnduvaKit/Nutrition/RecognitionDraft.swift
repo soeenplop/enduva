@@ -144,6 +144,17 @@ public enum RecognitionDraft {
         return (dishes, recognition.items.filter { !inDish.contains($0.id) })
     }
 
+    /// The included items of a recognition with their choices, in its order, dishes' items too: what becomes the
+    /// ingredients of a recipe or dish being edited (#649). An item without a choice keeps its default.
+    public static func kept(_ recognition: AiRecognition, choices: [String: RecognitionChoice]) -> [(
+        item: AiRecognitionItem, choice: RecognitionChoice
+    )] {
+        recognition.items.compactMap { item in
+            let choice = choices[item.id] ?? defaultChoice(item)
+            return choice.included ? (item, choice) : nil
+        }
+    }
+
     /// The dish's choice the review starts with: the share the input named, else the whole dish; no recipe.
     public static func defaultChoice(_ dish: AiRecognitionDish) -> RecognitionDishChoice {
         RecognitionDishChoice(share: dish.eatenFraction ?? 1)

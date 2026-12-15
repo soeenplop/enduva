@@ -1,6 +1,7 @@
 // The diary's daily targets (tasks 3.5, 3.6) end to end: what is missing links to where it is given, a goal set on the
 // goal page and a logged weight make the day view show the totals against the targets from the API; a medication
-// period added on the goal page adjusts them (#488); a measured goal shows the active energy it counts (#496).
+// period added on the goal page adjusts them (#488); a measured goal shows the active energy it counts (#496); the
+// target's breakdown explains it (#654).
 import { consentVersions } from '@enduva/contracts';
 import { describe, expect, it } from 'vitest';
 import { stack, strengthApp } from './strength-app';
@@ -67,6 +68,19 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await totals.getByText(`of ${n(target.fatG)} g`).waitFor();
     await totals.getByRole('progressbar', { name: 'Energy: 0 % of the target' }).waitFor();
     expect(await totals.getByRole('status').count()).toBe(0);
+
+    // The breakdown (#654) explains the target with the API's numbers.
+    await totals.getByText('How is this target calculated?').click();
+    const breakdown = totals.locator('[data-target="breakdown"]');
+    await breakdown.getByText(/^Mifflin–St Jeor: 80 kg, 180 cm, \d+ years, male$/).waitFor();
+    await breakdown.getByText('Moderately active: × 1.55').waitFor();
+    await breakdown.getByText('Lose 0.5 kg per week (7,700 kcal per kg)').waitFor();
+    await breakdown.locator('[data-breakdown="goal"]').getByText('-550 kcal').waitFor();
+    await breakdown
+      .locator('[data-breakdown="total"]')
+      .getByText(`${n(target.totalKcal)} kcal`)
+      .waitFor();
+    expect(await breakdown.locator('[data-breakdown="floor"]').count()).toBe(0);
     expect(errors).toEqual([]);
     await close();
   });
@@ -155,7 +169,10 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     const adjusted = before.target.totalKcal - 300;
     const today = page.getByRole('region', { name: 'Today’s targets' });
     await today.getByText('Adjusted by -300 kcal for your medication.').waitFor();
-    await today.getByText(`${n(adjusted)} kcal`, { exact: true }).waitFor();
+    await today
+      .locator('[data-target="energyKcal"]')
+      .getByText(`${n(adjusted)} kcal`, { exact: true })
+      .waitFor();
 
     const periods = (await app.call(user, 'GET', '/nutrition/medications')) as { items: unknown[] };
     expect(periods.items).toEqual([

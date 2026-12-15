@@ -376,4 +376,17 @@ describe('computePersonalRecords', () => {
   it('returns an empty list for empty input', () => {
     expect(computePersonalRecords([])).toEqual([]);
   });
+
+  it('keeps other sports (padel, HIIT …) out of personal records', () => {
+    const padel: ActivityRecordInput = {
+      id: '00000000-0000-4000-8000-000000000009',
+      sport: 'other',
+      startedAt: '2026-10-16T18:00:00.000Z',
+      title: 'Padel',
+      durationS: 5400,
+      distanceM: 4_000,
+      elevationGainM: null,
+    };
+    expect(computePersonalRecords([padel])).toEqual([]);
+  });
 });

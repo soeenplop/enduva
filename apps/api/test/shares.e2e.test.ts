@@ -461,6 +461,28 @@ describe.skipIf(auth === undefined)('public share links & privacy zones (e2e, lo
   });
 
   // ADR-0010 → Public shares: an owner banned or deleted at Auth (e.g. in the dashboard) no longer serves shares.
+  it('serves no kilometre splits for an activity changed to another sport, privately or publicly', async () => {
+    const owner = await newUser();
+    const activityId = await seedActivityWithStream(owner);
+    const before = await http(app).get(`/v1/activities/${activityId}`).set('authorization', bearer(owner));
+    expect(before.body.streams.splits.length).toBeGreaterThan(0);
+    const edit = await http(app)
+      .patch(`/v1/activities/${activityId}`)
+      .set('authorization', bearer(owner))
+      .set('if-match', before.headers['etag'] as string)
+      .send({ sport: 'other', subType: 'padel' });
+    expect(edit.status).toBe(200);
+
+    const after = await http(app).get(`/v1/activities/${activityId}`).set('authorization', bearer(owner));
+    expect(after.body).toMatchObject({ sport: 'other', pace: null });
+    expect(after.body.streams.splits).toEqual([]);
+    const share = ActivityShare.parse(
+      (await http(app).put(`/v1/activities/${activityId}/share`).set('authorization', bearer(owner)).send({})).body,
+    );
+    const pub = PublicActivityShare.parse((await http(app).get(`/v1/shares/${share.token}`)).body);
+    expect(pub).toMatchObject({ sport: 'other', pace: null, splits: [] });
+  });
+
   it('returns 404 for the share of an owner banned or deleted at Auth', async () => {
     const share = async (owner: Session) =>
       ActivityShare.parse(

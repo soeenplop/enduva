@@ -1,6 +1,216 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "recognition.ingredients.tooMany %lld" : {
+      "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es passen nur noch %lld Zutaten dazu. Lass einige Bestandteile weg."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %lld more ingredients fit. Leave out some items."
+          }
+        }
+      }
+    },
+    "recognition.ingredients.confirm" : {
+      "comment" : "Recognition review for a recipe or dish: adds the kept items as ingredients.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Zutaten hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add as ingredients"
+          }
+        }
+      }
+    },
+    "foodPref.country" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkaufsland"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Country of sale"
+          }
+        }
+      }
+    },
+    "foodPref.all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle DACH-Länder"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All DACH countries"
+          }
+        }
+      }
+    },
+    "foodPref.de" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deutschland"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Germany"
+          }
+        }
+      }
+    },
+    "foodPref.at" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Österreich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Austria"
+          }
+        }
+      }
+    },
+    "foodPref.ch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schweiz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switzerland"
+          }
+        }
+      }
+    },
+    "foodPref.stores" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevorzugte Händler"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferred retailers"
+          }
+        }
+      }
+    },
+    "foodPref.hint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu 8 Händler, durch Kommas getrennt. Der erste hat Vorrang. Das Land filtert nur Produkte von Open Food Facts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 8 retailers, separated by commas. The first takes priority. Country only filters Open Food Facts products."
+          }
+        }
+      }
+    },
+    "foodPref.save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchoptionen speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save search preferences"
+          }
+        }
+      }
+    },
+    "foodPref.conflict" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Profil wurde geändert. Erneut speichern, um deine Suchoptionen zu übernehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile changed. Save again to apply your search preferences."
+          }
+        }
+      }
+    },
+    "foodPref.error" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern fehlgeschlagen. Prüfe die Eingabe oder lade dein Profil neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save. Check the entries or reload your profile."
+          }
+        }
+      }
+    },
+    "foodPref.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebensmittelsuche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food search"
+          }
+        }
+      }
+    },
     "about.dataSources" : {
       "comment" : "About: link to the website's page with every data source and its licence.",
       "localizations" : {
@@ -5226,13 +5436,47 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diesen Zeitraum gibt es noch keine Aktivkalorien aus Apple Health, daher geht das Ziel von einem sitzenden Tag aus (Grundumsatz × 1,2)."
+            "value" : "Für diesen Zeitraum gibt es noch keine Aktivkalorien aus Apple Health, daher geht das Ziel von einem sitzenden Tag aus (Faktor 1,2)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No active calories from Apple Health for this period yet, so the target assumes a sedentary day (basal metabolic rate × 1.2)."
+            "value" : "No active calories from Apple Health for this period yet, so the target assumes a sedentary day (factor of 1.2)."
+          }
+        }
+      }
+    },
+    "nutrition.targets.resting %@" : {
+      "comment" : "Daily energy basis in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health meldet im Schnitt %@ kcal Ruheenergie pro Tag (vollständige Tage der letzten 7 Tage)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health reports an average of %@ kcal resting energy per day (complete days in the last 7 days)."
+          }
+        }
+      }
+    },
+    "nutrition.targets.basal %@" : {
+      "comment" : "Daily energy basis in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine vollständige Ruheenergie verfügbar. Berechneter Grundumsatz %@ kcal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No complete resting energy data available. Calculated basal metabolic rate %@ kcal."
           }
         }
       }
@@ -8497,6 +8741,516 @@
         }
       }
     },
+    "sport.other" : {
+      "comment" : "Activity sport: any other sport (padel, tennis, HIIT …).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Sportart"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other sport"
+          }
+        }
+      }
+    },
+    "sport.other.padel" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Padel.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padel"
+          }
+        }
+      }
+    },
+    "sport.other.tennis" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Tennis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tennis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tennis"
+          }
+        }
+      }
+    },
+    "sport.other.badminton" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Badminton.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Badminton"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Badminton"
+          }
+        }
+      }
+    },
+    "sport.other.squash" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Squash.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash"
+          }
+        }
+      }
+    },
+    "sport.other.tableTennis" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Table tennis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tischtennis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table tennis"
+          }
+        }
+      }
+    },
+    "sport.other.pickleball" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Pickleball.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pickleball"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pickleball"
+          }
+        }
+      }
+    },
+    "sport.other.hiit" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): HIIT.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HIIT"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HIIT"
+          }
+        }
+      }
+    },
+    "sport.other.soccer" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Football.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fußball"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Football"
+          }
+        }
+      }
+    },
+    "sport.other.basketball" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Basketball.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basketball"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basketball"
+          }
+        }
+      }
+    },
+    "sport.other.volleyball" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Volleyball.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volleyball"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volleyball"
+          }
+        }
+      }
+    },
+    "sport.other.handball" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Handball.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handball"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handball"
+          }
+        }
+      }
+    },
+    "sport.other.hockey" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Hockey.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hockey"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hockey"
+          }
+        }
+      }
+    },
+    "sport.other.golf" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Golf.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Golf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Golf"
+          }
+        }
+      }
+    },
+    "sport.other.climbing" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Climbing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klettern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Climbing"
+          }
+        }
+      }
+    },
+    "sport.other.rowing" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Rowing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rudern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rowing"
+          }
+        }
+      }
+    },
+    "sport.other.paddling" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Paddling.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paddeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paddling"
+          }
+        }
+      }
+    },
+    "sport.other.elliptical" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Elliptical.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crosstrainer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elliptical"
+          }
+        }
+      }
+    },
+    "sport.other.stairs" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Stair climbing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treppensteigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stair climbing"
+          }
+        }
+      }
+    },
+    "sport.other.yoga" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Yoga.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoga"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoga"
+          }
+        }
+      }
+    },
+    "sport.other.pilates" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Pilates.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilates"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilates"
+          }
+        }
+      }
+    },
+    "sport.other.dance" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Dance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dance"
+          }
+        }
+      }
+    },
+    "sport.other.martialArts" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Martial arts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampfsport"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Martial arts"
+          }
+        }
+      }
+    },
+    "sport.other.boxing" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Boxing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boxen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boxing"
+          }
+        }
+      }
+    },
+    "sport.other.crossTraining" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Cross training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross-Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cross training"
+          }
+        }
+      }
+    },
+    "sport.other.coreTraining" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Core training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core-Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core training"
+          }
+        }
+      }
+    },
+    "sport.other.mobility" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Mobility.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobility"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobility"
+          }
+        }
+      }
+    },
+    "sport.other.skiing" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Skiing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skifahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skiing"
+          }
+        }
+      }
+    },
+    "sport.other.snowboarding" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Snowboarding.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snowboarden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snowboarding"
+          }
+        }
+      }
+    },
+    "sport.other.skating" : {
+      "comment" : "Activity type of another sport (HealthKit workout type): Skating.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eislaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skating"
+          }
+        }
+      }
+    },
     "sport.swimPool" : {
       "comment" : "Activity sport: pool swimming.",
       "localizations" : {
@@ -10193,6 +10947,1128 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark set not done"
+          }
+        }
+      }
+    },
+    "plan.create" : {
+      "comment" : "Plan calendar toolbar: opens AI plan generation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.title" : {
+      "comment" : "Create plan (AI plan generation): sheet title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.intro" : {
+      "comment" : "Create plan (AI plan generation): intro above the choices.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI erstellt einen Plan für dein Ziel in ganzen Wochen, geprüft auf Steigerung, Ruhetage und deine verfügbare Zeit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI builds a plan for your goal in whole weeks, checked for progression, rest days and your available time."
+          }
+        }
+      }
+    },
+    "plan.create.cancel" : {
+      "comment" : "Create plan (AI plan generation): closes the sheet without generating.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "plan.create.focus" : {
+      "comment" : "Create plan (AI plan generation): label of the focus picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwerpunkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        }
+      }
+    },
+    "plan.create.focus.endurance" : {
+      "comment" : "Create plan (AI plan generation): focus choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurance"
+          }
+        }
+      }
+    },
+    "plan.create.focus.strength" : {
+      "comment" : "Create plan (AI plan generation): focus choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "plan.create.focus.hybrid" : {
+      "comment" : "Create plan (AI plan generation): focus choice: endurance and strength.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hybrid"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hybrid"
+          }
+        }
+      }
+    },
+    "plan.create.sports" : {
+      "comment" : "Create plan (AI plan generation): heading of the sport toggles.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sportarten (bis zu 3)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sports (up to 3)"
+          }
+        }
+      }
+    },
+    "plan.create.sportsRequired" : {
+      "comment" : "Create plan (AI plan generation): no sport chosen for an endurance or hybrid plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle mindestens eine Sportart."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one sport."
+          }
+        }
+      }
+    },
+    "plan.create.experience" : {
+      "comment" : "Create plan (AI plan generation): label of the experience picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfahrung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experience"
+          }
+        }
+      }
+    },
+    "plan.create.experience.beginner" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einsteiger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginner"
+          }
+        }
+      }
+    },
+    "plan.create.experience.intermediate" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortgeschritten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intermediate"
+          }
+        }
+      }
+    },
+    "plan.create.experience.advanced" : {
+      "comment" : "Create plan (AI plan generation): experience choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced"
+          }
+        }
+      }
+    },
+    "plan.create.start" : {
+      "comment" : "Create plan (AI plan generation): label of the start date picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startdatum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start date"
+          }
+        }
+      }
+    },
+    "plan.create.weeks %lld" : {
+      "comment" : "Create plan (AI plan generation): stepper for the plan's length in weeks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weeks: %lld"
+          }
+        }
+      }
+    },
+    "plan.create.days %lld" : {
+      "comment" : "Create plan (AI plan generation): stepper for the training days per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingstage pro Woche: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training days per week: %lld"
+          }
+        }
+      }
+    },
+    "plan.create.hours %@" : {
+      "comment" : "Create plan (AI plan generation): stepper for the training hours per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunden pro Woche: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours per week: %@"
+          }
+        }
+      }
+    },
+    "plan.create.goal" : {
+      "comment" : "Create plan (AI plan generation): placeholder of the optional goal field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel (optional)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal (optional)"
+          }
+        }
+      }
+    },
+    "plan.create.goalHint" : {
+      "comment" : "Create plan (AI plan generation): hint below the goal field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deinen Worten, z. B. „Erster Halbmarathon im April“. Es wird an den KI-Anbieter gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In your own words, e.g. “First half marathon in April”. It is sent to the AI provider."
+          }
+        }
+      }
+    },
+    "plan.create.generate" : {
+      "comment" : "Create plan (AI plan generation): button that generates the plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create plan"
+          }
+        }
+      }
+    },
+    "plan.create.pending" : {
+      "comment" : "Create plan (AI plan generation): shown while the AI generates.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan wird erstellt … das kann bis zu einer Minute dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating your plan… this can take up to a minute."
+          }
+        }
+      }
+    },
+    "plan.create.week %lld" : {
+      "comment" : "Create plan (AI plan generation): title of a week in the preview.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld"
+          }
+        }
+      }
+    },
+    "plan.create.note" : {
+      "comment" : "Create plan (AI plan generation): note on the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-generiert. Prüfe die Einheiten, bevor du trainierst, und passe sie deinem Befinden an. Keine medizinische Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-generated. Check the sessions before you train and adjust them to how you feel. Not medical advice."
+          }
+        }
+      }
+    },
+    "plan.create.keep" : {
+      "comment" : "Create plan (AI plan generation): keeps the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep plan"
+          }
+        }
+      }
+    },
+    "plan.create.retry" : {
+      "comment" : "Create plan (AI plan generation): deletes the generated plan and generates a new one.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen und neu erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard and try again"
+          }
+        }
+      }
+    },
+    "plan.create.discard" : {
+      "comment" : "Create plan (AI plan generation): deletes the generated plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "plan.create.discardFailed" : {
+      "comment" : "Create plan (AI plan generation): deleting the generated plan failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan konnte nicht verworfen werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t discard the plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.consentRequired" : {
+      "comment" : "Create plan (AI plan generation): the AI training/coach consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die KI-Planerstellung brauchst du die Einwilligung „KI-Trainingsanalyse und Coach“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating plans needs the “AI training analysis and coach” consent."
+          }
+        }
+      }
+    },
+    "plan.create.healthConsentRequired" : {
+      "comment" : "Create plan (AI plan generation): the health data consent isn't given.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher gibt es keine KI-Planerstellung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so AI plan creation isn’t available."
+          }
+        }
+      }
+    },
+    "plan.create.notConfigured" : {
+      "comment" : "Create plan (AI plan generation): AI is switched off on the server.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI-Planerstellung ist gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI plan creation isn’t available right now."
+          }
+        }
+      }
+    },
+    "plan.create.busy" : {
+      "comment" : "Create plan (AI plan generation): too many generations at once.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade laufen zu viele Erstellungen. Bitte versuche es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many generations are running right now. Please try again in a moment."
+          }
+        }
+      }
+    },
+    "plan.create.invalidOutput" : {
+      "comment" : "Create plan (AI plan generation): the AI's plan didn't pass the checks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI hat keinen brauchbaren Plan geliefert. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The AI couldn’t produce a usable plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.failed" : {
+      "comment" : "Create plan (AI plan generation): offline or another failure.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen fehlgeschlagen. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating the plan failed. Please try again later."
+          }
+        }
+      }
+    },
+    "plan.create.discarding" : {
+      "comment" : "Create plan (AI plan generation): shown while the generated plan is being deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan wird verworfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discarding the plan…"
+          }
+        }
+      }
+    },
+    "plan.create.goalCount %lld %lld" : {
+      "comment" : "Create plan (AI plan generation): characters used of the goal's limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.open" : {
+      "comment" : "Diary: button under the kcal target that opens its breakdown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie wird dieses Ziel berechnet?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How is this target calculated?"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.title" : {
+      "comment" : "Target breakdown sheet: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily target"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.done" : {
+      "comment" : "Target breakdown sheet: closes it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr" : {
+      "comment" : "Target breakdown: basal metabolic rate row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grundumsatz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basal metabolic rate"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr.mifflin %@ %@ %@ %@" : {
+      "comment" : "Target breakdown: Mifflin–St Jeor inputs: weight in kg, height in cm, age in years, sex.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mifflin–St Jeor: %1$@ kg, %2$@ cm, %3$@ Jahre, %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mifflin–St Jeor: %1$@ kg, %2$@ cm, %3$@ years, %4$@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr.katch %@ %@" : {
+      "comment" : "Target breakdown: Katch–McArdle inputs: weight in kg, body fat in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katch–McArdle: %1$@ kg bei %2$@ %% Körperfett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katch–McArdle: %1$@ kg at %2$@ %% body fat"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.male" : {
+      "comment" : "Target breakdown: sex in the BMR inputs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "männlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "male"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.female" : {
+      "comment" : "Target breakdown: sex in the BMR inputs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weiblich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "female"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.unknown" : {
+      "comment" : "Target breakdown: no sex set, the BMR uses the average of both.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlecht nicht angegeben (Mittelwert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sex not set (average of both)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.resting" : {
+      "comment" : "Target breakdown: Apple Health resting energy row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruheenergie (Apple Health)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting energy (Apple Health)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.resting.detail" : {
+      "comment" : "Target breakdown: what the resting energy row means.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statt des Grundumsatzes: Schnitt der vollständigen Tage der letzten 7 Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used instead of the basal metabolic rate: average of complete days in the last 7 days"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity" : {
+      "comment" : "Target breakdown: activity energy row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.level %@ %@" : {
+      "comment" : "Target breakdown: the activity level and its factor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: × %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: × %2$@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.fallback %@" : {
+      "comment" : "Target breakdown: measured activity without data uses a factor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Aktivkalorien aus Apple Health: × %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active calories from Apple Health yet: × %@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.measured %@" : {
+      "comment" : "Target breakdown: the share of measured active calories counted, as a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ der gemessenen Aktivkalorien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of the measured active calories"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.sedentary" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzend (überwiegend sitzend)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sedentary (mostly sitting)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.light" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leicht aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lightly active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.moderate" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mäßig aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderately active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.active" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.veryActive" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.tdee" : {
+      "comment" : "Target breakdown: daily energy expenditure sum.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesbedarf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily energy expenditure"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal" : {
+      "comment" : "Target breakdown: weight goal row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewichtsziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight goal"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.lose %@" : {
+      "comment" : "Target breakdown: weight loss pace in kg per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg pro Woche abnehmen (7.700 kcal pro kg)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lose %@ kg per week (7,700 kcal per kg)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.gain %@" : {
+      "comment" : "Target breakdown: weight gain pace in kg per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg pro Woche zunehmen (7.700 kcal pro kg)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain %@ kg per week (7,700 kcal per kg)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.maintain" : {
+      "comment" : "Target breakdown: the goal keeps the weight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your weight"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.floor" : {
+      "comment" : "Target breakdown: the minimum intake raised the target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestzufuhr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum intake"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.floor.detail %@" : {
+      "comment" : "Target breakdown: the floor in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ziel liegt nie unter %@ kcal: deinem Grundumsatz und mindestens 1.500 kcal für Männer, sonst 1.200 kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The target never goes below %@ kcal: your basal metabolic rate, and at least 1,500 kcal for men or 1,200 kcal otherwise"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.medication" : {
+      "comment" : "Target breakdown: medication row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medikation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medication"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.total" : {
+      "comment" : "Target breakdown: the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily target"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.note" : {
+      "comment" : "Target breakdown: accuracy and medical disclaimer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind Schätzwerte aus Bevölkerungsstudien: für eine einzelne Person können sie um etwa ein Zehntel abweichen. Keine medizinische Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These are population estimates: for one person they can be off by about a tenth. Not medical advice."
           }
         }
       }

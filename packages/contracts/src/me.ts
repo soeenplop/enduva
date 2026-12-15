@@ -57,6 +57,13 @@ const displayName = z.string().trim().min(1).max(100);
 const birthDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const sex = z.enum(['female', 'male']);
 const heightCm = z.number().min(50).max(300);
+const foodSearch = z
+  .strictObject({
+    country: z.string().regex(/^(DACH|DE|AT|CH)$/),
+    retailers: z.array(z.string().regex(/^[\p{L}\p{N}][\p{L}\p{N} .&'-]{0,39}$/u)).max(8),
+  })
+  .meta({ id: 'FoodSearchPreferences' });
+
 const locale = z.enum(['de', 'en']);
 
 /** Training goals picked in onboarding (task 0.13a); any subset, no duplicates. */
@@ -75,6 +82,7 @@ export const Me = z
     sex: sex.nullable(),
     heightCm: heightCm.nullable(),
     goals,
+    foodSearch: foodSearch.optional(),
     locale,
     localeChosen: z.boolean().meta({
       description:
@@ -115,6 +123,7 @@ export const MeUpdate = z
     /** Health data: needs an active `health_data` consent unless it is cleared with `null`. */
     heightCm: heightCm.nullable(),
     goals: goals.refine((list) => new Set(list).size === list.length).meta({ uniqueItems: true }),
+    foodSearch: foodSearch.optional(),
     locale,
     timeZone,
     /** Marks onboarding as done; the server stamps the time once and never clears it. */

@@ -12,6 +12,7 @@ export const sportIcon: Record<ActivitySport, IconName> = {
   hike: 'hiking',
   swim_pool: 'pool',
   swim_open_water: 'pool',
+  other: 'sports',
 };
 
 export const sportName: Record<ActivitySport, () => string> = {
@@ -20,7 +21,47 @@ export const sportName: Record<ActivitySport, () => string> = {
   hike: m.sport_hike,
   swim_pool: m.sport_swim_pool,
   swim_open_water: m.sport_swim_open_water,
+  other: m.sport_other,
 };
+
+/** Names of the subtypes of `other` (the HealthKit workout type, e.g. `padel`); unknown ones fall back to the sport. */
+const otherSportName: ReadonlyMap<string, () => string> = new Map(
+  Object.entries({
+    padel: m.sport_other_padel,
+    tennis: m.sport_other_tennis,
+    badminton: m.sport_other_badminton,
+    squash: m.sport_other_squash,
+    table_tennis: m.sport_other_table_tennis,
+    pickleball: m.sport_other_pickleball,
+    hiit: m.sport_other_hiit,
+    soccer: m.sport_other_soccer,
+    basketball: m.sport_other_basketball,
+    volleyball: m.sport_other_volleyball,
+    handball: m.sport_other_handball,
+    hockey: m.sport_other_hockey,
+    golf: m.sport_other_golf,
+    climbing: m.sport_other_climbing,
+    rowing: m.sport_other_rowing,
+    paddling: m.sport_other_paddling,
+    elliptical: m.sport_other_elliptical,
+    stairs: m.sport_other_stairs,
+    yoga: m.sport_other_yoga,
+    pilates: m.sport_other_pilates,
+    dance: m.sport_other_dance,
+    martial_arts: m.sport_other_martial_arts,
+    boxing: m.sport_other_boxing,
+    cross_training: m.sport_other_cross_training,
+    core_training: m.sport_other_core_training,
+    mobility: m.sport_other_mobility,
+    skiing: m.sport_other_skiing,
+    snowboarding: m.sport_other_snowboarding,
+    skating: m.sport_other_skating,
+  }),
+);
+
+/** The type name of an activity: the subtype of another sport (Padel, HIIT …), otherwise the sport. */
+export const activityTypeName = (sport: ActivitySport, subType: string | null | undefined): string =>
+  ((sport === 'other' && subType != null ? otherSportName.get(subType) : undefined) ?? sportName[sport])();
 
 export const sourceName: Record<ActivityRow['source'], () => string> = {
   healthkit: m.source_healthkit,

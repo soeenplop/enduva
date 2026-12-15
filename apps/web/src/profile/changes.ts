@@ -22,6 +22,15 @@ export function profileChanges(form: FormData, me: Profile['me'], healthData: bo
   const changed: MeUpdate = Object.fromEntries(
     Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
   );
+  if (form.has('foodCountry')) {
+    const country = text('foodCountry');
+    const retailers = text('retailers')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean);
+    if (country !== (me.foodSearch?.country ?? 'DACH') || retailers.join() !== (me.foodSearch?.retailers ?? []).join())
+      changed.foodSearch = { country, retailers };
+  }
   const goals = formGoals(form);
   return goals.join() === me.goals.join() ? changed : { ...changed, goals };
 }

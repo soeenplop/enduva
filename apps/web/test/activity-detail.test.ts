@@ -235,6 +235,14 @@ describe('charts and splits helpers', () => {
     expect(swim[0]!.min).toBeCloseTo(100, 1);
   });
 
+  it('shows other sports (rowing, padel …) with speed in km/h like rides, never a pace', () => {
+    expect(paceUnitM('other')).toBeNull();
+    const other = buildChartSeries(preview, 'other');
+    expect(other[0]!.kind).toBe('speed');
+    expect(other[0]!.invertY).toBe(false);
+    expect(formatSpeedForSport(4, 'other', 'en')).toBe('14.4 km/h');
+  });
+
   it('projects chart geometry with inverted Y for pace and finds nearest index', () => {
     const [pace] = buildChartSeries(preview, 'run');
     const geo = buildChartGeometry(pace!, { width: 640, height: 150, left: 50, right: 10, top: 10, bottom: 20 });

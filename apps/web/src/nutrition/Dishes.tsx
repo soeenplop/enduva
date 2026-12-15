@@ -1,17 +1,19 @@
 import type { DiaryMeal, Dish, DishIngredient } from '@enduva/api-client';
 import { dishNutrients, type DishNutrients, scaleDishNutrients } from '@enduva/domain';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
-import { card, controlClass, secondaryButton, useHydrated } from '../components/form';
+import { card, controlClass, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { parseQuantity, snapshot } from './diary';
+import { parseQuantity } from './diary';
 import { logRest } from './dishes.functions';
 import { ConsentRequired, grams, kcal, rowLink, writeErrorText } from './DiaryUi';
-import { customFoodsQuery, foodQuery, foodSearchQuery, leftoversQuery, loaded } from './queries';
+import { IngredientPicker } from './IngredientPicker';
+import { IngredientRecognition } from './IngredientRecognition';
+import { leftoversQuery, loaded } from './queries';
 import { formatAmount, formatServingCount } from './ui';
 import { type Status, useWrite } from './write';
 
@@ -141,7 +143,18 @@ export function NutrientSummary({
   );
 }
 
-/** Ingredients with editable amounts, removable, and new ones from the catalog search or the user's own foods. */
+const MAX_INGREDIENTS = 50;
+
+/** The rows with new ingredients after them; at most 50, as the API allows, so a long recognition adds its first ones. */
+export const withIngredients = (
+  rows: readonly IngredientRow[],
+  ingredients: readonly DishIngredient[],
+): IngredientRow[] => [...rows, ...toRows(ingredients)].slice(0, MAX_INGREDIENTS);
+
+/**
+ * Ingredients with editable amounts, removable, and new ones as in the diary (#649): the catalog search or a barcode,
+ * the user's own, recent and favourite foods, and AI recognition.
+ */
 export function IngredientEditor({
   userId,
   rows,
@@ -153,7 +166,12 @@ export function IngredientEditor({
   onChange: (rows: IngredientRow[]) => void;
   redirectTo: string;
 }>) {
-  const add = (ingredient: DishIngredient) => onChange([...rows, ...toRows([ingredient])]);
+  // The rows as they are when an addition lands: a recognition's lookups take a while, and the rows may change meanwhile.
+  const current = useRef(rows);
+  useEffect(() => {
+    current.current = rows;
+  }, [rows]);
+  const add = (...ingredients: DishIngredient[]) => onChange(withIngredients(current.current, ingredients));
   return (
     <section aria-labelledby="ingredients-title" className={`${card} flex flex-col gap-3`}>
       <h2 id="ingredients-title" className="text-lead font-bold">
@@ -191,125 +209,17 @@ export function IngredientEditor({
           ))}
         </ul>
       )}
-      {rows.length < 50 && <IngredientPicker userId={userId} onAdd={add} redirectTo={redirectTo} />}
-    </section>
-  );
-}
-
-const DEFAULT_AMOUNT = 100;
-
-/** Search the catalog and the user's own foods; a hit is added with 100 g or ml, to change in its row. */
-function IngredientPicker({
-  userId,
-  onAdd,
-  redirectTo,
-}: Readonly<{ userId: string; onAdd: (ingredient: DishIngredient) => void; redirectTo: string }>) {
-  const hydrated = useHydrated();
-  const [draft, setDraft] = useState('');
-  const [q, setQ] = useState('');
-  const [error, setError] = useState<string>();
-  const queryClient = useQueryClient();
-  const search = useQuery({ ...foodSearchQuery(userId, getLocale(), q), enabled: q !== '' });
-  const custom = useQuery({ ...customFoodsQuery(userId), enabled: q !== '' });
-  useAccountGuard([search.data, custom.data], redirectTo);
-  const needle = q.toLocaleLowerCase();
-  const own = (loaded(custom.data)?.items ?? []).filter((f) => f.name.toLocaleLowerCase().includes(needle)).slice(0, 5);
-  const hits = loaded(search.data)?.items ?? [];
-
-  async function addCatalog(source: 'bls' | 'off', ref: string) {
-    setError(undefined);
-    const food = loaded(await queryClient.fetchQuery(foodQuery(userId, getLocale(), source, ref)).catch(() => null));
-    if (food === undefined) return setError(m.food_error());
-    onAdd({
-      foodSource: food.source,
-      foodRef: food.ref,
-      name: food.name.slice(0, 200),
-      amount: DEFAULT_AMOUNT,
-      amountUnit: food.basis,
-      nutrients: snapshot(food.nutrients, DEFAULT_AMOUNT),
-    });
-    setQ('');
-    setDraft('');
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      {/* Not a <form>: the picker sits inside the recipe or dish form, and forms can't nest. */}
-      <div role="search" aria-label={m.recipe_ingredient_search()} className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-48 flex-1 flex-col gap-1 text-small font-semibold">
-          {m.recipe_ingredient_add()}
-          <input
-            type="search"
-            value={draft}
-            className={controlClass}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              e.preventDefault();
-              setQ(draft.trim().slice(0, 100));
-            }}
+      {rows.length < MAX_INGREDIENTS && (
+        <>
+          <IngredientPicker userId={userId} onAdd={add} redirectTo={redirectTo} />
+          <IngredientRecognition
+            userId={userId}
+            room={MAX_INGREDIENTS - rows.length}
+            onAdd={(ingredients) => add(...ingredients)}
           />
-        </label>
-        <button
-          type="button"
-          className={`${secondaryButton} h-11`}
-          disabled={!hydrated}
-          onClick={() => setQ(draft.trim().slice(0, 100))}
-        >
-          {m.foods_search_submit()}
-        </button>
-      </div>
-      {error !== undefined && (
-        <p role="alert" className="text-small text-danger">
-          {error}
-        </p>
+        </>
       )}
-      {q !== '' && (
-        <ul aria-label={m.recipe_ingredient_results()} className={`${box} divide-y divide-border`}>
-          {own.map((food) => (
-            <li key={`custom:${food.id}`}>
-              <button
-                type="button"
-                className={`${rowLink} w-full text-left`}
-                onClick={() => {
-                  onAdd({
-                    foodSource: 'custom',
-                    foodRef: food.id,
-                    name: food.name,
-                    amount: DEFAULT_AMOUNT,
-                    amountUnit: food.basis,
-                    nutrients: snapshot(food.nutrients, DEFAULT_AMOUNT),
-                  });
-                  setQ('');
-                  setDraft('');
-                }}
-              >
-                <span className="truncate font-semibold">{food.name}</span>
-                <span className="text-small text-muted">{m.custom_foods_title()}</span>
-              </button>
-            </li>
-          ))}
-          {hits.map((food) => (
-            <li key={`${food.source}:${food.ref}`}>
-              <button
-                type="button"
-                className={`${rowLink} w-full text-left`}
-                onClick={() => void addCatalog(food.source, food.ref)}
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">{food.name}</span>
-                  {food.brand !== null && <span className="truncate text-small text-muted">{food.brand}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {search.isFetching && <li className="p-3 text-small text-muted">{m.foods_loading()}</li>}
-          {!search.isFetching && hits.length === 0 && own.length === 0 && (
-            <li className="p-3 text-small text-muted">{m.foods_empty()}</li>
-          )}
-        </ul>
-      )}
-    </div>
+    </section>
   );
 }
 

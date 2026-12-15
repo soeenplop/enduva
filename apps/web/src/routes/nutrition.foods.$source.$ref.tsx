@@ -1,3 +1,4 @@
+import { FoodPicture } from '../nutrition/FoodPicture';
 import { FoodSource } from '@enduva/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -52,7 +53,9 @@ function FoodPage() {
     return <p className="text-muted">{m.foods_loading()}</p>;
   }
   const food = query.data;
-  const subtitle = [food.brand, food.quantity, food.note].filter((part) => part !== null).join(' · ');
+  const subtitle = [food.brand ?? (food.source === 'bls' ? 'BLS' : null), food.quantity, food.note]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <>
       <PageHeader
@@ -74,6 +77,13 @@ function FoodPage() {
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <FoodPicture name={food.name} imageUrl={food.imageUrl} large />
+          <div>
+            {food.designation && <p className="font-semibold">{food.designation}</p>}
+            {food.imageUrl && <span className="text-small text-muted">© Open Food Facts · CC BY-SA 3.0</span>}
+          </div>
+        </div>
         {food.source === 'off' && (
           <p className="text-small">
             <BarcodeTextSearch barcode={food.ref} />
