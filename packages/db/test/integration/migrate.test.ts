@@ -56,6 +56,15 @@ it('leaves neither objects nor a ledger row of a file that fails', async () => {
   await rm(broken);
 });
 
+it('sends a fragment without words too, so a malformed file fails instead of half applying', async () => {
+  const fragment = join(sqlDir, 'migrations', '29990102050000_fragment.sql');
+  await writeFile(fragment, 'create table app.review_fragment (id int); );');
+  await expect(migrate()).rejects.toThrow('29990102050000_fragment.sql failed: syntax error');
+  expect(await scratch.query("select from pg_class where relname = 'review_fragment'")).toEqual([]);
+  expect(await ledger()).not.toContain('fragment');
+  await rm(fragment);
+});
+
 it('refuses a file that ends or rolls back the transaction, before running any of it', async () => {
   const escape = join(sqlDir, 'migrations', '29990102100000_escape.sql');
   const controls = [

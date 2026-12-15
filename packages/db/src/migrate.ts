@@ -278,6 +278,7 @@ export async function bootstrap(
 /** A top-level statement of a SQL text: its source text and its unquoted words, lower case, in order. */
 export interface SqlStatement {
   readonly text: string;
+  /** Empty for a fragment without words, such as `)`: it is sent all the same, and PostgreSQL rejects it. */
   readonly words: readonly string[];
 }
 
@@ -285,6 +286,8 @@ export interface SqlStatement {
 // comment ends at a carriage return or a line feed.
 const WORD_START = /[A-Za-z_\u0080-￿]/;
 const WORD_PART = /[A-Za-z0-9_$\u0080-￿]/;
+// scan.l's `quotecontinue`: spaces or tabs, a line break, then whitespace and `--` comments, then the next quote.
+const STRING_CONTINUATION = /[ \t\f]*(?:\r\n|\r|\n)(?:[ \t\f\r\n]|--[^\r\n]*)*'/y;
 const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/y;
 
 /**
@@ -297,10 +300,14 @@ export function splitStatements(sql: string): SqlStatement[] {
   const statements: SqlStatement[] = [];
   let start = 0;
   let words: string[] = [];
+  // Anything but whitespace and comments: such a fragment is always sent, even without a word (`);`), so PostgreSQL
+  // rejects what it rejects. Nothing but comments and whitespace is ever dropped.
+  let tokens = false;
   const finish = (end: number) => {
-    if (words.length > 0) statements.push({ text: sql.slice(start, end), words });
+    if (tokens) statements.push({ text: sql.slice(start, end), words });
     start = end + 1;
     words = [];
+    tokens = false;
   };
   const unterminated = (what: string): never => {
     throw new MigrationError(`unterminated ${what}`);
@@ -320,18 +327,27 @@ export function splitStatements(sql: string): SqlStatement[] {
         i += opens || closes ? 2 : 1;
       } while (depth > 0);
     } else if (char === "'" || char === '"') {
+      tokens = true;
       // `E'…'` (a word that is exactly `e` right before the quote) is the only form with backslash escapes.
       const escapes = char === "'" && /^e$/i.test(words.at(-1) ?? '') && /[eE]/.test(sql[i - 1] ?? '');
-      i += 1;
       for (;;) {
-        if (i >= sql.length) unterminated(char === "'" ? 'string' : 'quoted identifier');
-        if (escapes && sql[i] === '\\') i += 2;
-        else if (sql[i] === char && sql[i + 1] === char) i += 2;
-        else if (sql[i] === char) break;
-        else i += 1;
+        i += 1;
+        for (;;) {
+          if (i >= sql.length) unterminated(char === "'" ? 'string' : 'quoted identifier');
+          if (escapes && sql[i] === '\\') i += 2;
+          else if (sql[i] === char && sql[i + 1] === char) i += 2;
+          else if (sql[i] === char) break;
+          else i += 1;
+        }
+        i += 1;
+        // A string continued after a line break (`'a'` newline `'b'`) is one constant, in the same escape mode.
+        if (char !== "'") break;
+        STRING_CONTINUATION.lastIndex = i;
+        if (!STRING_CONTINUATION.test(sql)) break;
+        i = STRING_CONTINUATION.lastIndex - 1;
       }
-      i += 1;
     } else if (char === '$') {
+      tokens = true;
       DOLLAR_TAG.lastIndex = i;
       const tag = DOLLAR_TAG.exec(sql)?.[0];
       if (tag === undefined) {
@@ -344,16 +360,19 @@ export function splitStatements(sql: string): SqlStatement[] {
         i = end + tag.length;
       }
     } else if (WORD_START.test(char)) {
+      tokens = true;
       const from = i;
       while (i < sql.length && WORD_PART.test(sql[i]!)) i += 1;
       words.push(sql.slice(from, i).toLowerCase());
     } else if (/[0-9]/.test(char)) {
       // Numbers, including `1e5` and `0x1F`, never start a word or a dollar quote.
+      tokens = true;
       while (i < sql.length && /[0-9A-Za-z_.]/.test(sql[i]!)) i += 1;
     } else if (char === ';') {
       finish(i);
       i += 1;
     } else {
+      if (!/\s/.test(char)) tokens = true;
       i += 1;
     }
   }
