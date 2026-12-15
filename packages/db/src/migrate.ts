@@ -165,7 +165,9 @@ export async function migrateDatabase({
   log = () => undefined,
 }: MigrateOptions): Promise<AppliedMigration[]> {
   const files = await readMigrations(sqlDir);
-  await createDatabase(adminUrl);
+  // Under the gate the database must exist already (production compose creates it): the run writes nothing before the
+  // gate passed.
+  if (gate === undefined) await createDatabase(adminUrl);
   // Held by this connection until the run ends, so two runs take turns.
   const admin = await connect(adminUrl);
   try {
@@ -177,6 +179,9 @@ export async function migrateDatabase({
       checkGate(files, before, gate);
       log(`gate passed: baseline of ${gate.baseline.length}, ${files.length} files`);
     }
+    // The whole ledger, not only the baseline, before bootstrap writes anything: an unknown, edited or out-of-order
+    // row stops the run with the database unchanged.
+    pendingMigrations(files, before);
     await bootstrap(admin, await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'), passwords);
     log('bootstrapped');
     const migrator = await connect(urlAs(adminUrl, 'enduva_migrator', passwords.enduva_migrator));

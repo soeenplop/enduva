@@ -146,8 +146,23 @@ it('runs under the receipt gate only from the receipt baseline, and changes noth
   await expect(withGate({ baseline: [], migrations: {} })).rejects.toThrow('files differ from the receipt');
   const ahead = [...applied, { version: '29991231000000', sha256: 'f'.repeat(64) }];
   await expect(withGate({ baseline: ahead, migrations })).rejects.toThrow('behind the receipt');
+  // A valid baseline followed by a row this set doesn't know: refused before bootstrap too.
+  await scratch.query(
+    `begin;
+     select set_config('enduva.migration_complete', '29991231000000', true);
+     insert into enduva_migrations.applied (version, name, sha256) values ('29991231000000', 'stray', 'x');
+     commit;`,
+  );
+  await expect(withGate({ baseline: applied, migrations })).rejects.toThrow('which is not in this migration set');
+  await scratch.query("delete from enduva_migrations.applied where version = '29991231000000'");
   const rows = await scratch.query("select rolcreatedb from pg_roles where rolname = 'enduva_backup'");
   expect(rows).toEqual([{ rolcreatedb: true }]);
+  // Under the gate a missing database is an error, not created.
+  const missing = scratch.url.replace(/\/enduva_migrate_test$/, '/enduva_migrate_missing');
+  await expect(
+    migrateDatabase({ adminUrl: missing, passwords: localPasswords, sqlDir, gate: { baseline: [], migrations } }),
+  ).rejects.toThrow('does not exist');
+  expect(await scratch.query("select from pg_database where datname = 'enduva_migrate_missing'")).toEqual([]);
   expect(await migrate()).toEqual([]);
 });
 
