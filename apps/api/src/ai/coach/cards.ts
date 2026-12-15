@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 
 import { diaryEntryEntity } from '../../diary/entities.js';
 import { resource } from '../../strength/synced-resource.js';
+import { paceOrSpeed } from '../context/pace.js';
 import type { SyncRow } from '../../sync/entity.js';
 import type { CardBody } from './tool.js';
 
@@ -138,7 +139,10 @@ export function changeSummary(card: CardBody) {
         change,
       })),
     };
-  return { action, ...activity };
+  if (activity === undefined) return { action };
+  // The card keeps m/s for the apps; the model gets the pace (or a ride's km/h) it states (#665).
+  const { speedMps, ...rest } = activity;
+  return { action, ...rest, ...paceOrSpeed(activity.sport, speedMps) };
 }
 
 /** The live diary entries eating from a dish, oldest first. */

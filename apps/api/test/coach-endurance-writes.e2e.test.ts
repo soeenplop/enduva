@@ -404,6 +404,9 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       activity: { title: 'Lockerer Lauf', date: yesterday, sport: 'run', durationS: 2700, distanceM: 8000, rpe: 4 },
     });
     expect(card.activity!.speedMps).toBeCloseTo(8000 / 2700, 5);
+    // 8 km in 45 min: the model gets the pace, never m/s (#665).
+    expect(result).toMatchObject({ pace: '5:38 min/km' });
+    expect(result).not.toHaveProperty('speedMps');
     expect(result.assumed).toEqual(['startTime']);
     const id = card.activity!.activityId;
     expect(await activity(user, id)).toMatchObject({ source: 'manual', movingTimeS: null, laps: [] });
@@ -420,6 +423,7 @@ describe.skipIf(auth === undefined)('coach plan and activity writes (e2e, local 
       durationMin: 90,
     });
     expect(changed.card.activity).toMatchObject({ date: addDays(yesterday, -1), durationS: 5400, distanceM: 8000 });
+    expect(changed.result).toMatchObject({ speedKmh: 5.3 });
     expect((await load(id))!.date).toBe(addDays(yesterday, -1));
     expect((await load(id))!.load).not.toBe(first.load);
     expect(await session(user, run.id)).toMatchObject({ status: 'planned', completedActivityId: null });
