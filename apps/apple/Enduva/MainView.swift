@@ -95,7 +95,15 @@ struct MainView: View {
         .onDisappear {
             Task { await healthSync.invalidate() }
         }
+        // The nutrition widgets open the diary on today.
+        .onOpenURL { url in
+            guard url == NutritionWidgetSnapshot.diaryURL else { return }
+            tab = .nutrition
+            guard let nutrition = healthSync.nutrition else { return }
+            Task { await nutrition.show(nutrition.diary.today) }
+        }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background { Task { await healthSync.nutrition?.publishWidget() } }
             guard newPhase == .active else { return }
             Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }
         }

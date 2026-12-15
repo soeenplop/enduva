@@ -18,7 +18,7 @@ talk to production (`apps/apple/Config/Release.xcconfig`).
 | Secrets | Environment `testflight`: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the `.p8` file's content), `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_P12_PASSWORD` |
 | Signed targets | `Enduva` (`de.enduva.app`), `EnduvaWatch` (`de.enduva.app.watchkitapp`), `EnduvaWidgets` (`de.enduva.app.widgets`) |
 | Profiles | App Store profiles named `Enduva App Store CI <bundle ID>` (unique per target), created by the job when missing |
-| App IDs | Registered by the owner in the portal. `de.enduva.app` needs Sign in with Apple and HealthKit; `de.enduva.app.watchkitapp` needs HealthKit (its workout session, task 2.8b); `de.enduva.app.widgets` needs none |
+| App IDs | Registered by the owner in the portal. `de.enduva.app` needs Sign in with Apple, HealthKit and App Groups; `de.enduva.app.watchkitapp` needs HealthKit (its workout session, task 2.8b); `de.enduva.app.widgets` needs App Groups. Both App Groups capabilities have the group `group.de.enduva.app` assigned (the nutrition widgets' snapshot, task 3.10) |
 
 ## Prerequisites (once)
 
@@ -27,9 +27,13 @@ talk to production (`apps/apple/Config/Release.xcconfig`).
    their capabilities, and creates provisioning profiles. It never creates certificates or bundle IDs.
 2. The owner registers every signed bundle ID as an **explicit App ID** (developer portal → Identifiers → +) and
    enables the capabilities its entitlements need (table above; for `de.enduva.app` see
-   `apps/apple/Config/Enduva.entitlements`: Sign in with Apple, HealthKit). The job checks this and fails naming the
-   missing App ID or capability; it doesn't register anything itself, because an App ID without its capabilities
-   yields profiles the app can't sign against.
+   `apps/apple/Config/Enduva.entitlements`: Sign in with Apple, HealthKit, App Groups). The job checks this and fails
+   naming the missing App ID or capability; it doesn't register anything itself, because an App ID without its
+   capabilities yields profiles the app can't sign against. The App Group `group.de.enduva.app` is registered once
+   (Identifiers → App Groups) and assigned under the App Groups capability of `de.enduva.app` and
+   `de.enduva.app.widgets`. The job can only check that the capability is on, not which group is assigned: a missing
+   assignment fails the archive with a profile that lacks the `com.apple.security.application-groups` entitlement.
+   Changing an App ID's capabilities invalidates its profiles, so the next run creates new ones.
 3. The lead creates the GitHub environment `testflight` with the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and
    `ASC_KEY_P8`. Paste the whole `.p8` file, including the `BEGIN`/`END` lines.
 4. The owner creates the Apple Distribution certificate and sets its two secrets (next section).
