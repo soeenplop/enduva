@@ -231,6 +231,12 @@ const appleTogether = (env: Partial<Record<(typeof APPLE_GROUP)[number], unknown
   APPLE_GROUP.every((name) => env[name] === undefined) || APPLE_GROUP.every((name) => env[name] !== undefined);
 const appleTogetherError = { error: `must be set together: ${APPLE_GROUP.join(', ')}`, path: ['APPLE_SIGNIN_P8'] };
 
+/** An ISO time with offset, or empty: the cutover guard (ADR-0010 → Cutover). */
+const cutoverGuard = z
+  .union([z.literal(''), z.iso.datetime({ offset: true })])
+  .transform((value) => (value === '' ? undefined : Date.parse(value)))
+  .optional();
+
 /** Environment of the API process. Every value is validated at boot; the process refuses to start otherwise. */
 export const envSchema = z
   .object({
@@ -274,6 +280,11 @@ export const envSchema = z
      * authenticated request answers `503 auth_unavailable`. Never logged.
      */
     AUTH_SECRET_KEY: supabaseSecretKey,
+    /**
+     * Cutover guard (ADR-0010 → Cutover): an ISO timestamp. Users Auth created at or before it are refused with
+     * `401 unauthorized`, so no session from before the switch writes into the new database. Unset or empty: no guard.
+     */
+    AUTH_USERS_CREATED_AFTER: cutoverGuard,
     ...appleFields,
     /** Apple client IDs: the iOS bundle ID and the web Services ID. A token is revoked with the one it came from. */
     APPLE_IOS_CLIENT_ID: z.string().min(1).default('de.enduva.app'),
@@ -317,6 +328,11 @@ export const workerEnvSchema = z
     SUPABASE_URL: supabaseUrl,
     /** Supabase secret key (`sb_secret_…`), for the Auth Admin API and Storage. Never logged. */
     SUPABASE_SECRET_KEY: supabaseSecretKey,
+    /**
+     * Cutover guard (ADR-0010 → Cutover), the API's value: while set, the worker pauses the Storage sweeps, so the old
+     * stack's objects survive until the point of no return (src/storage/sweeps.ts). Unset or empty: they run.
+     */
+    AUTH_USERS_CREATED_AFTER: cutoverGuard,
     ...appleFields,
     ...aiFields,
     ...hevyFields,

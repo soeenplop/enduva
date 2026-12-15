@@ -6,7 +6,9 @@
 //   start          both stacks, the Storage buckets and the migrations; seeds a new database
 //   reset          drops the application database and creates it again: migrations, then seed. Auth keeps its users.
 //   reset-auth     resets Auth and Storage to the seeded users and the empty buckets
-//   migrate        applies the migrations that are missing
+//   migrate [dir]  applies the migrations that are missing (of another `db/`-like directory: the candidate verifier)
+//   seed           loads the seeds into a migrated database
+//   supabase       only the Supabase stack (Auth, Mailpit, Storage) and the Storage buckets
 //   postgres       like `start`, without the Supabase stack
 //   stop           stops both stacks, keeping their data
 //   new <name>     creates an empty migration for hand-written SQL
@@ -29,10 +31,14 @@ const unusedServices = 'studio,imgproxy,edge-runtime,logflare,vector,realtime,po
 const commands = {
   async start() {
     await commands.postgres();
+    await commands.supabase();
+  },
+  async supabase() {
     run('node', [fileURLToPath(new URL('ensure-signing-key.mjs', import.meta.url))]);
     run('supabase', ['start', '--workdir', root, '--exclude', unusedServices]);
     await createBuckets();
   },
+  seed,
   async reset() {
     await withClient(localUrl('postgres', 'postgres'), (client) =>
       client.query('drop database if exists enduva with (force)'),
@@ -44,8 +50,8 @@ const commands = {
     run('supabase', ['db', 'reset', '--workdir', root]);
     await createBuckets();
   },
-  async migrate() {
-    await migrateDatabase({ adminUrl: localUrl(), passwords: localPasswords, sqlDir, log: console.log });
+  async migrate(dir = sqlDir) {
+    await migrateDatabase({ adminUrl: localUrl(), passwords: localPasswords, sqlDir: dir, log: console.log });
   },
   async postgres() {
     run('docker', ['compose', '--file', join(sqlDir, 'compose.yaml'), 'up', '--detach', '--wait']);

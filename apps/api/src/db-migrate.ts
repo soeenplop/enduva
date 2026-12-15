@@ -2,7 +2,11 @@
 // the one-shot `db-migrate` container, which must succeed before the API and the worker start. It creates the database,
 // roles and schemas and applies the missing migrations; running it again changes nothing. The only process that gets the
 // superuser's URL and every login's password, all never logged. Exit code 0: migrated; 1: failed, nothing half-applied.
-import { type LoginRole, migrateDatabase, MigrationError } from '@enduva/db/migrate';
+//
+// DB_MIGRATION_GATE (production, rendered by deploy/scripts/deploy.sh from the receipt): the run proceeds only if the
+// database's ledger starts with the receipt's baseline and the image's files are the receipt's set. Every run logs the
+// ledger it found, the line a deploy takes as its baseline when the API can't report it (docs/runbooks/deploy.md).
+import { type LoginRole, migrateDatabase, MigrationError, parseGate } from '@enduva/db/migrate';
 import { pino } from 'pino';
 
 import { safeError } from './logging/safe-error.js';
@@ -25,12 +29,14 @@ function required(name: string): string {
 }
 
 try {
+  const gate = process.env['DB_MIGRATION_GATE'];
   const applied = await migrateDatabase({
     adminUrl: required('DB_ADMIN_URL'),
     passwords: Object.fromEntries(
       Object.entries(PASSWORD_VARIABLES).map(([role, name]) => [role, required(name)]),
     ) as Record<LoginRole, string>,
     sqlDir: required('DB_SQL_DIR'),
+    ...(gate === undefined || gate === '' ? {} : { gate: parseGate(gate) }),
     log: (message) => logger.info(message),
   });
   logger.info({ applied: applied.length }, 'database migrated');

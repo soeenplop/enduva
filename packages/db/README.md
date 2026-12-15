@@ -261,8 +261,8 @@ const mine = await withUserTx(db, claims, (tx) => tx.select().from(profiles));
 
 [`scripts/sync-catalog.mjs`](scripts/sync-catalog.mjs) keeps the OFF and BLS data current. It runs as
 `food_catalog_app` with `CATALOG_DATABASE_URL` set to that login's connection string, on any host that reaches the
-database. [`deploy/cron/enduva-catalog`](../../deploy/cron/enduva-catalog) is an example crontab entry; how
-production schedules it is part of the deployment (ADR-0010). Use the same command manually for initial loading, and
+database. [`deploy/cron/enduva-catalog`](../../deploy/cron/enduva-catalog) is an example crontab entry; production runs it
+from the Dokploy host through the database's loopback port ([database runbook](../../docs/runbooks/database.md#food-catalog)). Use the same command manually for initial loading, and
 keep its output monitored for failures.
 
 At 04:00 host time the job reads the [OFF index](https://static.openfoodfacts.org/data/delta/index.txt).

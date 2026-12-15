@@ -130,6 +130,9 @@ create table if not exists enduva_migrations.applied (
   applied_at timestamptz not null default now()
 );
 alter table enduva_migrations.applied owner to enduva_migrator;
+-- The API reports the ledger (`GET /v1/health/migrations`): what the deploy pipeline verifies a candidate against.
+grant usage on schema enduva_migrations to enduva_api;
+grant select (version, name, sha256) on enduva_migrations.applied to enduva_api;
 
 -- A migration file can't end the runner's transaction (packages/db/src/migrate.ts, runFile): the runner writes the
 -- file's ledger row before the file and marks it complete in `enduva.migration_complete` after it. A commit in

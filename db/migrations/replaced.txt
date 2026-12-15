@@ -1,0 +1,3 @@
+# Merged migrations that failed in production and never committed there, so a later PR fixed or removed them
+# (docs/runbooks/deploy.md -> A migration fails in production). One line per file: `<file>.sql <reason>`, added by
+# the PR that changes the file; tools/check-migrations-immutable.sh allows exactly that change.
