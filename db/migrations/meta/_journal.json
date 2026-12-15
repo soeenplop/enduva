@@ -8,6 +8,13 @@
       "when": 1797210749428,
       "tag": "20261214020000_baseline_app_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797356903734,
+      "tag": "20261215174823_plan_adaptations",
+      "breakpoints": true
     }
   ]
 }

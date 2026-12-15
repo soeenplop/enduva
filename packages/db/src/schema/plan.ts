@@ -153,3 +153,72 @@ export const plannedSessions = app.table(
     ),
   ],
 );
+
+export const planAdaptationStatuses = ['pending', 'applied', 'unchanged', 'skipped', 'failed'] as const;
+/** `scheduled`: queued by the worker's weekly run; `manual`: requested by the user. */
+export const planAdaptationTriggers = ['scheduled', 'manual'] as const;
+
+/**
+ * The weekly adaptation of a plan (task 4.5, ADR-0009 → Adaptation): one row per plan and week, which is also its job
+ * queue. A `pending` row is worked by the worker: it decides from the past week (packages/domain → plan/adaptation),
+ * eases the week's open sessions and records what changed (`applied`), or records that nothing needed to change
+ * (`unchanged`) or could be decided (`skipped`: no health-data consent). `changes` holds each changed session's targets
+ * before and after, so the user sees what changed and why. Row-level security and grants are in db/migrations.
+ */
+export const planAdaptations = app.table(
+  'plan_adaptations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.userId, { onDelete: 'cascade' }),
+    planId: uuid('plan_id').notNull(),
+    /** The first day of the plan week it adapts (a 7-day block counted from the plan's start). */
+    weekStart: date('week_start', { mode: 'string' }).notNull(),
+    status: text('status', { enum: planAdaptationStatuses }).notNull().default('pending'),
+    trigger: text('trigger', { enum: planAdaptationTriggers }).notNull(),
+    /** Reason codes (`AdaptationReason`), empty when unchanged. */
+    reasons: text('reasons')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** The share of the planned volume kept, in percent; null until decided. */
+    volumePercent: smallint('volume_percent'),
+    /** The highest heart-rate zone the week may target; null for no cap. */
+    maxZone: smallint('max_zone'),
+    /** The model's short explanation in the user's language; null without one (deterministic adaptation). */
+    summary: text('summary'),
+    /** The changed sessions: `[{ sessionId, date, title, before, after }]` with `before`/`after` session targets. */
+    changes: jsonb('changes')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** The prompt and model of the explanation, both or neither. */
+    prompt: text('prompt'),
+    modelId: text('model_id'),
+    locale: text('locale'),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
+  },
+  (t) => [
+    // One adaptation per plan week: the worker's weekly run and the user's request are idempotent.
+    uniqueIndex('plan_adaptations_plan_week_key').on(t.planId, t.weekStart),
+    index('plan_adaptations_user_idx').on(t.userId, t.requestedAt),
+    index('plan_adaptations_pending_idx')
+      .on(t.requestedAt)
+      .where(sql`${t.status} = 'pending'`),
+    foreignKey({ columns: [t.planId, t.userId], foreignColumns: [trainingPlans.id, trainingPlans.userId] }).onDelete(
+      'cascade',
+    ),
+    check('plan_adaptations_status_check', sql`${t.status} in (${inList(planAdaptationStatuses)})`),
+    check('plan_adaptations_trigger_check', sql`${t.trigger} in (${inList(planAdaptationTriggers)})`),
+    check('plan_adaptations_volume_check', sql`${t.volumePercent} between 1 and 100`),
+    check('plan_adaptations_zone_check', sql`${t.maxZone} between 1 and 5`),
+    check('plan_adaptations_summary_check', sql`length(${t.summary}) between 1 and 2000`),
+    check('plan_adaptations_changes_check', sql`jsonb_typeof(${t.changes}) = 'array'`),
+    check(
+      'plan_adaptations_ai_check',
+      sql`(${t.prompt} is null) = (${t.modelId} is null) and (${t.prompt} is null) = (${t.summary} is null)
+        and length(${t.prompt}) <= 200 and length(${t.modelId}) <= 200 and ${t.locale} in ('de', 'en')`,
+    ),
+  ],
+);
