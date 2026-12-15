@@ -86,19 +86,29 @@ order; don't start the API or the worker before step 7 succeeds.
    ```
 
    Then, on a machine set up like the CI verifier (Docker, `supabase start`, an empty local application database,
-   `docker login ghcr.io` with `read:packages`), in a checkout:
+   `docker login ghcr.io` with `read:packages`), in a checkout. First find the deployed release: on the host,
+   `dc config --images` lists the running images with their `@sha256:` digests. Take the successful `images` run on
+   main whose `deploy` job ran and whose `production-receipt` has exactly these digests. The newest successful run
+   isn't enough: a run can publish a receipt and skip the deploy when a newer main head exists.
 
    ```sh
-   # The deployed release: the newest successful `images` run on main, and its receipt.
+   # Save as a script and run it with `bash`: any failure stops it before gate.json exists.
+   set -euo pipefail
    gh run download <run id> -n production-receipt     # receipt.json
    SHA="$(jq -r .sha receipt.json)"; git checkout "$SHA"; jq .digests receipt.json >digests.json
+   # Compare digests.json with the host's `dc config --images` before going on.
    # The isolated verifier, exactly as the pipeline runs it, with the restored history as the baseline.
    SHA="$SHA" DIGESTS=digests.json BASELINE=restored-ledger.json RECEIPT=restore-receipt.json \
      deploy/scripts/verify-candidate.sh
    node tools/receipt-gate.mjs --receipt restore-receipt.json --sha "$SHA" --digests digests.json
-   node tools/receipt-gate.mjs --gate --baseline restored-ledger.json >gate.json
+   # The gate comes from the checked receipt, as deploy/scripts/deploy.sh renders it.
+   jq -ce '{baseline: .baseline, migrations: .migrations} | select((.baseline | type) == "array"
+     and (.migrations | type) == "object" and (.migrations | length) > 0)' restore-receipt.json >gate.json.tmp
+   mv gate.json.tmp gate.json
    ```
 
+   If any command fails, stop: there is no `gate.json`, and `db-migrate` must not run. Never run it with an empty
+   `DB_MIGRATION_GATE`.
    Copy `gate.json` to the host and run `dc run --rm -e DB_MIGRATION_GATE="$(cat gate.json)" db-migrate`. It applies
    the newer files under the new receipt's gate and must end with `database migrated`. Keep `restore-receipt.json`
    with the incident's notes. The next deploy reads the history from the API as usual.
