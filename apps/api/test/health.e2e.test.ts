@@ -105,6 +105,16 @@ describe('GET /v1/health (e2e, SWC)', () => {
     expect(line?.err).toEqual({ type: 'Error' });
   });
 
+  it('answers 503 database_unavailable for the migration history while the database is unreachable', async () => {
+    const res = await http(app).get('/v1/health/migrations');
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ status: 503, code: 'database_unavailable' });
+    const line = logs
+      .lines()
+      .find((l) => l.msg === 'reading the migration history failed' && reqId(l) === res.headers['x-request-id']);
+    expect(line?.err).toEqual({ type: 'Error' });
+  });
+
   it('survives an idle database client failing and logs it without its message', async () => {
     const error = Object.assign(new Error('idle-secret'), { detail: 'detail-secret' });
     app.get<Database>(DATABASE).$client.emit('error', error);

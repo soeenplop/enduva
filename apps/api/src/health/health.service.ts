@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { HealthStatus } from '@enduva/contracts';
 import type { Database } from '@enduva/db';
+import type { PoolClient } from 'pg';
 
 import { API_LOGIN } from '../config/env.js';
 import { DATABASE } from '../db/database.js';
@@ -87,7 +88,13 @@ export class HealthService {
    * `enduva_api`, which may select exactly these columns.
    */
   async migrations(): Promise<readonly AppliedMigration[]> {
-    const client = await this.db.$client.connect();
+    let client: PoolClient;
+    try {
+      client = await this.db.$client.connect();
+    } catch (error) {
+      this.logger.warn({ err: error }, 'reading the migration history failed');
+      throw new ProblemException('database_unavailable');
+    }
     const onError = (): void => {};
     client.on('error', onError);
     let failed = false;
