@@ -84,6 +84,9 @@ begin
     'grant connect on database %I to enduva_migrator, enduva_api_login, enduva_worker_login, food_catalog_app, enduva_backup',
     current_database()
   );
+  -- JIT compilation costs more than it saves on short requests: with it, an RLS-filtered search took three times as
+  -- long. Every new session of this database starts without it.
+  execute format('alter database %I set jit = off', current_database());
 end
 $$;
 revoke create on schema public from public;
