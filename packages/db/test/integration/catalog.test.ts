@@ -85,6 +85,7 @@ describe('schema app', () => {
       'account_suspensions',
       'activities',
       'activity_analyses',
+      'activity_best_efforts',
       'activity_imports',
       'activity_load',
       'activity_shares',
@@ -486,6 +487,7 @@ describe('runtime role grants', () => {
     );
     expect(rows.map((row) => row.grant)).toEqual([
       'enduva_api DELETE activity_analyses(*)',
+      'enduva_api DELETE activity_best_efforts(*)',
       'enduva_api DELETE activity_shares(*)',
       'enduva_api DELETE coach_changes(*)',
       'enduva_api DELETE coach_messages(*)',
@@ -505,6 +507,7 @@ describe('runtime role grants', () => {
       'enduva_api INSERT account_deletions(user_id)',
       'enduva_api INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
       'enduva_api INSERT activity_analyses(activity_id, requested_at, status, user_id)',
+      'enduva_api INSERT activity_best_efforts(activity_id, distance_m, elapsed_s, sport, user_id)',
       'enduva_api INSERT activity_imports(time_zone, user_id)',
       'enduva_api INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_api INSERT activity_shares(activity_id, include_heart_rate, include_route, token, user_id)',
@@ -557,6 +560,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT account_suspensions(*)',
       'enduva_api SELECT activities(*)',
       'enduva_api SELECT activity_analyses(*)',
+      'enduva_api SELECT activity_best_efforts(*)',
       'enduva_api SELECT activity_imports(*)',
       'enduva_api SELECT activity_load(*)',
       'enduva_api SELECT activity_shares(*)',
@@ -621,6 +625,7 @@ describe('runtime role grants', () => {
       'enduva_api SELECT workouts(*)',
       'enduva_api UPDATE activities(avg_cadence, avg_heart_rate, avg_speed_mps, deleted_at, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title)',
       'enduva_api UPDATE activity_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
+      'enduva_api UPDATE activity_best_efforts(sport)',
       'enduva_api UPDATE activity_imports(error, status)',
       'enduva_api UPDATE activity_load(activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version)',
       'enduva_api UPDATE activity_shares(include_heart_rate, include_route)',
@@ -664,6 +669,7 @@ describe('runtime role grants', () => {
       'enduva_api UPDATE workouts(avg_heart_rate, deleted_at, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title)',
       'enduva_worker DELETE activities(*)',
       'enduva_worker DELETE activity_analyses(*)',
+      'enduva_worker DELETE activity_best_efforts(*)',
       'enduva_worker DELETE activity_imports(*)',
       'enduva_worker DELETE body_metrics(*)',
       'enduva_worker DELETE custom_foods(*)',
@@ -690,6 +696,7 @@ describe('runtime role grants', () => {
       'enduva_worker INSERT account_suspensions(user_id)',
       'enduva_worker INSERT activities(avg_cadence, avg_heart_rate, avg_speed_mps, description, device, distance_m, duration_s, elevation_gain_m, energy_kcal, external_id, id, laps, max_heart_rate, max_speed_mps, moving_time_s, private_notes, rpe, source, sport, started_at, sub_type, time_zone, title, user_id)',
       'enduva_worker INSERT activity_analyses(activity_id, requested_at, status, user_id)',
+      'enduva_worker INSERT activity_best_efforts(activity_id, distance_m, elapsed_s, sport, user_id)',
       'enduva_worker INSERT activity_load(activity_id, activity_version, computed_at, intensity_factor, is_estimate, load_value, local_date, method, stream_revision, thresholds_version, user_id)',
       'enduva_worker INSERT activity_streams(activity_id, best_efforts, channels, duration_s, preview, revision, route_polyline, sample_count, splits, user_id)',
       'enduva_worker INSERT ai_usage(feature, input_tokens, model_id, output_tokens, prompt, user_id)',
@@ -714,6 +721,7 @@ describe('runtime role grants', () => {
       'enduva_worker SELECT account_suspensions(*)',
       'enduva_worker SELECT activities(*)',
       'enduva_worker SELECT activity_analyses(*)',
+      'enduva_worker SELECT activity_best_efforts(*)',
       'enduva_worker SELECT activity_imports(*)',
       'enduva_worker SELECT activity_load(*)',
       'enduva_worker SELECT activity_shares(*)',
@@ -842,7 +850,7 @@ describe('runtime role grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, failed or dropped overall analyses, and the coach chat history', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), stream best efforts, expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, failed or dropped overall analyses, and the coach chat history', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -854,6 +862,9 @@ describe('runtime role grants', () => {
       // A deleted activity's analysis, a regenerate and a dropped analysis job (ai_analysis_security migration).
       { table: 'activity_analyses', role: 'enduva_api' },
       { table: 'activity_analyses', role: 'enduva_worker' },
+      // A stream write replacing its activity's best efforts, as the writing role (activity_best_efforts_security).
+      { table: 'activity_best_efforts', role: 'enduva_api' },
+      { table: 'activity_best_efforts', role: 'enduva_worker' },
       // The import retention cleanup (activity_import_worker migration).
       { table: 'activity_imports', role: 'enduva_worker' },
       // The user revoking a public share link (shares_security migration).

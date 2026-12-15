@@ -151,7 +151,7 @@ values
   ('0000000b-0000-4000-8000-00000000000b', 'failed', 'Europe/Berlin', 'invalid_file');
 
 -- Activities (task 1.1): two each, the first with a stream row, the second without (the cross-tenant suite inserts
--- one). Synced rows are written as their own user, as the stamp trigger requires, and take a feed position.
+-- one). The stream's one best effort gives each user one app.activity_best_efforts row (#525). Synced rows are written as their own user, as the stamp trigger requires, and take a feed position.
 select set_config('request.jwt.claims', '{"sub":"0000000a-0000-4000-8000-00000000000a"}', false);
 insert into app.activities (id, user_id, sport, started_at, time_zone, duration_s, distance_m, source, title)
 values
@@ -159,9 +159,10 @@ values
     'Europe/Berlin', 1800, 5000, 'manual', 'Seed run A'),
   ('0000000a-0000-4000-8000-0000000000a5', '0000000a-0000-4000-8000-00000000000a', 'ride', '2026-11-02T07:00:00Z',
     'Europe/Berlin', 3600, 30000, 'manual', null);
-insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview)
+insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview, best_efforts)
 values ('0000000a-0000-4000-8000-0000000000a4', '0000000a-0000-4000-8000-00000000000a', 2, 1, '{heartRate}',
-  '{"heartRate":{"time":[0,1],"values":[100,101]}}');
+  '{"heartRate":{"time":[0,1],"values":[100,101]}}',
+  '[{"distanceM":1000,"elapsedS":330,"startS":0,"endS":330}]');
 
 select set_config('request.jwt.claims', '{"sub":"0000000b-0000-4000-8000-00000000000b"}', false);
 insert into app.activities (id, user_id, sport, started_at, time_zone, duration_s, distance_m, source, title)
@@ -170,9 +171,10 @@ values
     'Europe/Berlin', 1500, 4000, 'manual', 'Seed run B'),
   ('0000000b-0000-4000-8000-0000000000b5', '0000000b-0000-4000-8000-00000000000b', 'swim_pool', '2026-11-03T08:00:00Z',
     'Europe/Berlin', 2400, 2000, 'manual', null);
-insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview)
+insert into app.activity_streams (activity_id, user_id, sample_count, duration_s, channels, preview, best_efforts)
 values ('0000000b-0000-4000-8000-0000000000b4', '0000000b-0000-4000-8000-00000000000b', 2, 1, '{heartRate}',
-  '{"heartRate":{"time":[0,1],"values":[120,121]}}');
+  '{"heartRate":{"time":[0,1],"values":[120,121]}}',
+  '[{"distanceM":1000,"elapsedS":330,"startS":0,"endS":330}]');
 
 -- Training load (task 1.12b): a user override and an estimate each, and the load of the activity with a stream.
 insert into app.user_thresholds (user_id, source, valid_from, lthr, hr_max)

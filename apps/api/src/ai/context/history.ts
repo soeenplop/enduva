@@ -133,7 +133,11 @@ export async function comparableSessions(
   }));
 }
 
-/** The best time over each of the sport's standard distances before `before`, from the stored stream best efforts. */
+/**
+ * The best time over each of the sport's standard distances before `before`, from the stored stream best efforts.
+ * One index lookup per distance in `activity_best_efforts` (#525), walking the user's efforts over that distance from
+ * the fastest until one belongs to a live activity that started before `before`, so it doesn't grow with the history.
+ */
 export async function personalRecords(
   tx: Transaction,
   scope: HistoryScope & { readonly sport: string },
@@ -143,19 +147,21 @@ export async function personalRecords(
   );
   if (distances.length === 0) return undefined;
   const { rows } = await tx.execute<{ distance_m: number; seconds: number; days_ago: number }>(
-    sql`select distinct on (distance_m) distance_m, seconds, days_ago from (
-          select (e->>'distanceM')::float8 as distance_m, (e->>'elapsedS')::float8 as seconds,
-                 floor(extract(epoch from (${scope.before}::timestamptz - a.started_at)) / 86400)::int as days_ago,
-                 a.started_at
-          from app.activities a join app.activity_streams s on s.activity_id = a.id,
-               jsonb_array_elements(s.best_efforts) e
-          where ${scoped(scope, sql`'-infinity'::timestamptz`)} and jsonb_typeof(s.best_efforts) = 'array'
-        ) x
-        where distance_m in (${sql.join(
+    sql`select d.distance_m, r.seconds, r.days_ago
+        from unnest(array[${sql.join(
           distances.map((d) => sql`${d}::float8`),
           sql`, `,
-        )}) and seconds > 0
-        order by distance_m, seconds, started_at`,
+        )}]) as d(distance_m)
+        cross join lateral (
+          select e.elapsed_s as seconds,
+                 floor(extract(epoch from (${scope.before}::timestamptz - a.started_at)) / 86400)::int as days_ago
+          from app.activity_best_efforts e join app.activities a on a.id = e.activity_id
+          where e.user_id = app.current_user_id() and e.sport = ${scope.sport} and e.distance_m = d.distance_m
+            and a.deleted_at is null and a.started_at < ${scope.before}::timestamptz
+          order by e.elapsed_s, a.started_at
+          limit 1
+        ) r
+        order by d.distance_m`,
   );
   if (rows.length === 0) return undefined;
   return rows.map((row) => ({ distanceM: row.distance_m, seconds: round(row.seconds, 0)!, daysAgo: row.days_ago }));

@@ -2,6 +2,7 @@ export { app } from './app.js';
 export {
   ACTIVITY_MAX_LAPS,
   activities,
+  activityBestEfforts,
   activityImportFormats,
   activityImports,
   activityImportStatuses,
