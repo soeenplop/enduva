@@ -5,8 +5,7 @@ Roadmap 0.12c, single-environment phase (T25). Every push to `main` runs one pip
 
 1. **publish**: builds the four images and pushes them to GHCR (private). Each digest is handed on as an artifact.
 2. **baseline**: the migration history production has applied, from the public `GET /v1/health/migrations`
-   (versions and SHA-256 of the applied files). While [`deploy/cutover.json`](../../deploy/cutover.json) exists, the
-   empty history instead (the first deployment on the one database, [cutover.md](cutover.md)).
+   (versions and SHA-256 of the applied files).
 3. **verify (isolated candidate)**: a fresh database in CI replays exactly that history; the candidate's own
    `db-migrate` applies the remaining migrations under the gate the deploy renders; the seeds, the database's
    integration suites (roles, RLS, cross-tenant) and one backup with the production script run. Then the pushed images

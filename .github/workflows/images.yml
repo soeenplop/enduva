@@ -184,9 +184,8 @@ jobs:
           retention-days: 30
 
   # The migration history production has applied right now: what the candidate is verified against. Public (the
-  # migration files are in this repository), so no production credential: `GET /v1/health/migrations`, or the empty
-  # history while deploy/cutover.json marks the first deployment on the one database (ADR-0010 → Cutover), or the
-  # dispatched input.
+  # migration files are in this repository), so no production credential: `GET /v1/health/migrations`, or the
+  # dispatched input when the API is down.
   baseline:
     name: baseline (production history)
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -208,10 +207,6 @@ jobs:
           if [ -n "$DISPATCHED" ]; then
             echo 'Baseline given by hand (workflow_dispatch).'
             printf '%s' "$DISPATCHED" >"$applied"
-          elif [ -f deploy/cutover.json ]; then
-            jq -e '.baseline == "empty"' deploy/cutover.json >/dev/null
-            echo 'First deployment on the one database (deploy/cutover.json): empty baseline.'
-            echo '[]' >"$applied"
           else
             curl -fsS --retry 3 --max-time 20 https://api.enduva.de/v1/health/migrations |
               jq -c '[.applied[] | {version, sha256}]' >"$applied"
