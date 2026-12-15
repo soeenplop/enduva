@@ -78,8 +78,11 @@ struct RecipeForm: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft = DishDraft()
+    /// The form as it opened; a draft that differs is kept on this device until saved or discarded (#663).
+    @State private var initial: DishDraft?
     @State private var started = false
     @State private var saving = false
+    @State private var confirmingDiscard = false
 
     var body: some View {
         NavigationStack {
@@ -100,7 +103,15 @@ struct RecipeForm: View {
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("nutrition.cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("nutrition.cancel") { if draft == initial { dismiss() } else { confirmingDiscard = true } }
+                        .confirmationDialog("recipe.draft.discard.title", isPresented: $confirmingDiscard) {
+                            Button("recipe.draft.discard", role: .destructive) {
+                                model.drafts.clear(savedTarget)
+                                dismiss()
+                            }
+                        }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("nutrition.save") { Task { await save() } }
                         .disabled(!isValid || saving).accessibilityIdentifier("recipe.save")
@@ -110,7 +121,9 @@ struct RecipeForm: View {
                 guard !started else { return }
                 started = true
                 if case .recipe(let existing?) = target { draft = DishDraft(existing.payload) }
+                initial = draft
             }
+            .keepsDishDraft($draft, initial: initial, target: savedTarget, in: model.drafts)
         }
         .fjordDefaults()
     }
@@ -125,17 +138,28 @@ struct RecipeForm: View {
 
     private var isValid: Bool { draft.recipe != nil }
 
+    private var savedTarget: SavedDishDraft.Target {
+        switch target {
+        case .recipe(nil): .newRecipe
+        case .recipe(let existing?): .recipe(existing.id)
+        case .dish: .newDish
+        }
+    }
+
     private func save() async {
         saving = true
         defer { saving = false }
         switch target {
         case .recipe(let existing):
             guard let recipe = draft.recipe else { return }
-            if await model.saveRecipe(existing?.id, recipe) { dismiss() }
+            guard await model.saveRecipe(existing?.id, recipe) else { return }
+            model.drafts.clear(savedTarget)
+            dismiss()
         case .dish(let created):
             guard let dish = draft.dish(recipeId: nil, cookedOn: model.date),
                 let id = await model.createDish(dish)
             else { return }
+            model.drafts.clear(savedTarget)
             dismiss()
             created(id)
         }

@@ -37,7 +37,11 @@ final class PhoneWatchLink: NSObject {
         self.auth = auth
         session = WCSession.isSupported() ? WCSession.default : nil
         super.init()
-        auth.onSessionEnded = { [weak self] in self?.sessionEnded() }
+        auth.onSessionEnded = { [weak self] in
+            self?.sessionEnded()
+            // Sign-out or account deletion: no unsaved dish of the session stays on the device (#663).
+            DishDraftStore.clearAll()
+        }
         session?.delegate = self
         session?.activate()
     }

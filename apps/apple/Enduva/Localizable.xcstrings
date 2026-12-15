@@ -7232,6 +7232,57 @@
         }
       }
     },
+    "recipe.draft.continue" : {
+      "comment" : "Food picker: reopen the recipe or dish left unsaved on this device.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard" : {
+      "comment" : "Button: throw away the unsaved recipe or dish draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard.title" : {
+      "comment" : "Confirmation when cancelling a recipe or dish with unsaved changes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungespeicherte Änderungen verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved changes?"
+          }
+        }
+      }
+    },
     "recipe.edit" : {
       "comment" : "Title: edit a recipe.",
       "localizations" : {
