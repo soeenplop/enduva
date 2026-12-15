@@ -158,6 +158,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
     func getTrainingLoad(_ input: Operations.getTrainingLoad.Input) async throws -> Operations.getTrainingLoad.Output
+    /// Training and nutrition of a calendar week
+    ///
+    /// Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/summaries/weekly`.
+    /// - Remark: Generated from `#/paths//v1/summaries/weekly/get(getWeeklySummary)`.
+    func getWeeklySummary(_ input: Operations.getWeeklySummary.Input) async throws -> Operations.getWeeklySummary.Output
     /// Daily VO2max: device values, else the server’s estimates
     ///
     /// Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.
@@ -1262,6 +1269,21 @@ extension APIProtocol {
         headers: Operations.getTrainingLoad.Input.Headers = .init()
     ) async throws -> Operations.getTrainingLoad.Output {
         try await getTrainingLoad(Operations.getTrainingLoad.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Training and nutrition of a calendar week
+    ///
+    /// Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/summaries/weekly`.
+    /// - Remark: Generated from `#/paths//v1/summaries/weekly/get(getWeeklySummary)`.
+    public func getWeeklySummary(
+        query: Operations.getWeeklySummary.Input.Query = .init(),
+        headers: Operations.getWeeklySummary.Input.Headers = .init()
+    ) async throws -> Operations.getWeeklySummary.Output {
+        try await getWeeklySummary(Operations.getWeeklySummary.Input(
             query: query,
             headers: headers
         ))

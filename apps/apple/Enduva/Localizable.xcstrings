@@ -10611,6 +10611,720 @@
         }
       }
     },
+    "weeklySummary.averageIntake" : {
+      "comment" : "Weekly summary: the values are the mean intake per logged day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt pro erfasstem Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average per logged day"
+          }
+        }
+      }
+    },
+    "weeklySummary.averageIntakeTarget" : {
+      "comment" : "Weekly summary: the values are mean intake / mean target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt pro erfasstem Tag / durchschnittliches Ziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average per logged day / average target"
+          }
+        }
+      }
+    },
+    "weeklySummary.carbs" : {
+      "comment" : "Weekly summary: carbohydrate intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenhydrate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbs"
+          }
+        }
+      }
+    },
+    "weeklySummary.card.text" : {
+      "comment" : "Training tab: text of the card that opens the weekly summary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training und Ernährung der letzten Woche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training and nutrition of last week."
+          }
+        }
+      }
+    },
+    "weeklySummary.consentRequired" : {
+      "comment" : "Weekly summary: hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Wochenrückblick entsteht aus deinen Gesundheitsdaten und braucht deshalb deine Einwilligung in ihre Verarbeitung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The weekly summary is built from your health data, so it needs your consent to process it."
+          }
+        }
+      }
+    },
+    "weeklySummary.daysLogged %lld" : {
+      "comment" : "Weekly summary: days with logged food.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasste Tage: %lld von 7"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days logged: %lld of 7"
+          }
+        }
+      }
+    },
+    "weeklySummary.daysOnTarget %lld %lld" : {
+      "comment" : "Weekly summary: days within 10 % of the energy target, of the days with a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage innerhalb von 10 %% des Energieziels: %1$lld von %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days within 10 %% of the energy target: %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "weeklySummary.distance" : {
+      "comment" : "Weekly summary: total distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "weeklySummary.energy" : {
+      "comment" : "Weekly summary: energy intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy"
+          }
+        }
+      }
+    },
+    "weeklySummary.failed" : {
+      "comment" : "Weekly summary: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Rückblick konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The summary couldn't be loaded."
+          }
+        }
+      }
+    },
+    "weeklySummary.fat" : {
+      "comment" : "Weekly summary: fat intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat"
+          }
+        }
+      }
+    },
+    "weeklySummary.fitness %@ %@" : {
+      "comment" : "Weekly summary: fitness (CTL) and form (TSB).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · Form (TSB) %2$@ am Ende der Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · form (TSB) %2$@ at the end of the week"
+          }
+        }
+      }
+    },
+    "weeklySummary.fitnessChange %@ %@ %@" : {
+      "comment" : "Weekly summary: fitness (CTL), its change over the week and form (TSB).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ (%2$@ diese Woche) · Form (TSB) %3$@ am Ende der Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ (%2$@ this week) · form (TSB) %3$@ at the end of the week"
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.fewDaysLogged" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenige Tage erfasst: Die Ernährungswerte zeigen einen Teil der Woche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a few days logged: the nutrition numbers show part of the week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.highRpe" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einheiten waren anstrengend: durchschnittlicher RPE 8 oder mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sessions felt hard: average RPE 8 or more."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalAboveTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr mehr als 10 % über dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake more than 10 % above target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalBelowTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr mehr als 10 % unter dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake more than 10 % below target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalOnTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr im Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake on target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.noNutrition" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche keine Mahlzeiten erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No food logged this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.noTraining" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche kein Training erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training recorded this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.planComplete" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle geplanten Einheiten erledigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every planned session done."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.planMissed" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger als die Hälfte der geplanten Einheiten erledigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than half of the planned sessions done."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.proteinLow" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein unter dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein below target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlights" : {
+      "comment" : "Weekly summary: heading of what stood out.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das fiel auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What stood out"
+          }
+        }
+      }
+    },
+    "weeklySummary.inProgress" : {
+      "comment" : "Weekly summary: the shown week isn't over yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche läuft noch: Das sind die bisherigen Werte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week isn't over yet: these are the numbers so far."
+          }
+        }
+      }
+    },
+    "weeklySummary.load" : {
+      "comment" : "Weekly summary: total training load (TSS-equivalent).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load"
+          }
+        }
+      }
+    },
+    "weeklySummary.next" : {
+      "comment" : "Weekly summary: button to the next week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next week"
+          }
+        }
+      }
+    },
+    "weeklySummary.noPlan" : {
+      "comment" : "Weekly summary: the week has no planned sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche keine geplanten Einheiten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No planned sessions this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.noTarget" : {
+      "comment" : "Weekly summary: no nutrition goal to compare with.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege ein Ernährungsziel fest, um mit Zielwerten zu vergleichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a nutrition goal to compare with targets."
+          }
+        }
+      }
+    },
+    "weeklySummary.nutrition" : {
+      "comment" : "Weekly summary: nutrition card heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition"
+          }
+        }
+      }
+    },
+    "weeklySummary.plan %lld %lld %lld" : {
+      "comment" : "Weekly summary: done and planned sessions of the week and the share done in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld geplanten Einheiten erledigt (%3$lld %%)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld planned sessions done (%3$lld %%)."
+          }
+        }
+      }
+    },
+    "weeklySummary.planSkipped %lld" : {
+      "comment" : "Weekly summary: number of skipped planned sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausgelassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld skipped."
+          }
+        }
+      }
+    },
+    "weeklySummary.previous" : {
+      "comment" : "Weekly summary: button to the previous week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week"
+          }
+        }
+      }
+    },
+    "weeklySummary.protein" : {
+      "comment" : "Weekly summary: protein intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        }
+      }
+    },
+    "weeklySummary.rpe %@ %lld" : {
+      "comment" : "Weekly summary: average session RPE and the number of ratings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnittlicher RPE %1$@ (%2$lld Bewertungen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average RPE %1$@ (%2$lld ratings)"
+          }
+        }
+      }
+    },
+    "weeklySummary.sessions" : {
+      "comment" : "Weekly summary: number of sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions"
+          }
+        }
+      }
+    },
+    "weeklySummary.sport %@ %lld %@ %@" : {
+      "comment" : "Weekly summary: a sport, its number of sessions, time and distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld × · %3$@ · %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld × · %3$@ · %4$@"
+          }
+        }
+      }
+    },
+    "weeklySummary.strength %lld %@ %lld %@" : {
+      "comment" : "Weekly summary: strength workouts, time, working sets and volume.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft: %1$lld × · %2$@ · %3$lld Arbeitssätze · %4$@ Volumen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength: %1$lld × · %2$@ · %3$lld working sets · %4$@ volume"
+          }
+        }
+      }
+    },
+    "weeklySummary.time" : {
+      "comment" : "Weekly summary: total training time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "weeklySummary.title" : {
+      "comment" : "Weekly summary: page and card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenrückblick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly review"
+          }
+        }
+      }
+    },
+    "weeklySummary.training" : {
+      "comment" : "Weekly summary: training card heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "weeklySummary.unscored %lld" : {
+      "comment" : "Weekly summary: sessions without a load value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheiten ohne Belastungswert (z. B. fehlende Schwellen): %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions without a load (e.g. missing thresholds): %lld"
+          }
+        }
+      }
+    },
     "workout.addExercise" : {
       "comment" : "Workout screen: opens the exercise picker.",
       "localizations" : {
