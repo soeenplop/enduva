@@ -23,9 +23,11 @@ export function useDishDraft(
     const saved = loadDishDraft(userId, target);
     setOffer(saved && JSON.stringify(saved) !== initialJson ? saved : null);
   }
+  // Editing while the earlier draft is still offered replaces it: the banner goes and this form's state is kept.
+  if (offer && currentJson !== initialJson) setOffer(null);
 
   useEffect(() => {
-    // Until the user continues or discards an earlier draft, it stays as it was.
+    // Until the user continues, discards or edits, an earlier draft stays as it was.
     if (offer !== null) return;
     if (currentJson !== initialJson) storeDishDraft(userId, JSON.parse(currentJson) as DishDraft);
     else clearDishDraft(userId, target);
