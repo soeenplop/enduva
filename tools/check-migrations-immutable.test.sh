@@ -44,4 +44,7 @@ g tag -f base >/dev/null
 echo 'select 222;' >"$repo/db/migrations/20260102000000_two.sql"
 g add -A && g commit -qm 'edit again'
 run 'a file listed earlier can not change again' fail
+echo '20260102000000_two.sql failed twice' >"$repo/db/migrations/replaced.txt"
+g add -A && g commit -qm 'reword its line'
+run 'rewording an earlier entry does not allow another change' fail
 echo 'check-migrations-immutable test passed.'

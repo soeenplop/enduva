@@ -14,9 +14,12 @@ set -euo pipefail
 base="${1:?base commit is required}"
 cd "$(dirname "$0")/.."
 
-# File names this change adds to the list of replaced, never-applied migrations.
-replaced="$(git diff --no-renames -U0 "$base...HEAD" -- db/migrations/replaced.txt |
-  sed -nE 's/^\+([0-9]{14}_[a-z0-9_]+\.sql)([[:space:]].*)?$/\1/p')"
+# File names this change adds to the list of replaced, never-applied migrations: in the list now, not on the base.
+# One exception per file: a name already listed on the base can't be used again by editing its line.
+names() { sed -nE 's/^([0-9]{14}_[a-z0-9_]+\.sql)([[:space:]].*)?$/\1/p' | sort -u; }
+listed_now="$(git show HEAD:db/migrations/replaced.txt 2>/dev/null | names || true)"
+listed_before="$(git show "$(git merge-base "$base" HEAD)":db/migrations/replaced.txt 2>/dev/null | names || true)"
+replaced="$(comm -23 <(printf '%s\n' "$listed_now") <(printf '%s\n' "$listed_before"))"
 changes="$(git diff --name-status --no-renames --diff-filter=a "$base...HEAD" -- db/migrations/ | grep '\.sql' || true)"
 refused=''
 while IFS= read -r change; do
