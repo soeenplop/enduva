@@ -163,8 +163,8 @@ function Editor({ userId, entry, dish }: Props & { dish: Dish }) {
     );
     if (!result.ok) {
       if (!dishSaved) return setState({ error: writeErrorText(result.error) });
-      // The batch is saved. A portion changed elsewhere needs a reload (the stale guard above refuses a retry), any
-      // other failure only another save (#628).
+      // The batch is saved. A portion changed elsewhere stays as it is: the stale guard above refuses a retry, and a
+      // reload starts from the saved batch with nothing to recalculate. Any other failure needs another save (#628).
       return setState({
         error:
           result.error === 'conflict'
