@@ -38,6 +38,7 @@ struct MainView: View {
                         },
                         consents: consents,
                         plan: { planCalendar(day: nil) },
+                        weeklySummary: weeklySummaryScreen,
                         strength: healthSync.strength.map { model in
                             { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
                         },
@@ -298,6 +299,20 @@ struct MainView: View {
 }
 
 extension MainView {
+    /// The weekly summary screen on the current session.
+    fileprivate func weeklySummaryScreen() -> AnyView {
+        AnyView(WeeklySummaryView(fetch: loadWeeklySummary, consents: consents).id(auth.sessionId))
+    }
+
+    /// The weekly summary of `week` from the server, read on the session current at the start; a stale result is dropped.
+    fileprivate func loadWeeklySummary(week: String?) async throws -> WeeklySummaryReport {
+        let session = auth.sessionId
+        let summary = try await APIWeeklySummarySource(client: auth.sessionClient(forSession: session))
+            .summary(week: week)
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return summary
+    }
+
     /// Passes `value` through and sends the changed plan to the Watch.
     fileprivate func planChanged<Value>(_ value: Value) -> Value {
         Task { await healthSync.syncWorkoutSchedule(auth: auth) }

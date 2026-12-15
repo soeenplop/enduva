@@ -5616,6 +5616,413 @@ extension Components {
                 case tsb
             }
         }
+        /// - Remark: Generated from `#/components/schemas/WeeklySummary`.
+        public struct WeeklySummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/weekStart`.
+            public var weekStart: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/weekEnd`.
+            public var weekEnd: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/complete`.
+            public var complete: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/training`.
+            public struct trainingPayload: Codable, Hashable, Sendable {
+                /// The week’s planned training sessions of the user’s plans; null without any
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan`.
+                public struct planPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/planned`.
+                    public var planned: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/done`.
+                    public var done: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/skipped`.
+                    public var skipped: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/open`.
+                    public var open: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/completionPercent`.
+                    public var completionPercent: Swift.Int
+                    /// Creates a new `planPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - planned:
+                    ///   - done:
+                    ///   - skipped:
+                    ///   - open:
+                    ///   - completionPercent:
+                    public init(
+                        planned: Swift.Int,
+                        done: Swift.Int,
+                        skipped: Swift.Int,
+                        open: Swift.Int,
+                        completionPercent: Swift.Int
+                    ) {
+                        self.planned = planned
+                        self.done = done
+                        self.skipped = skipped
+                        self.open = open
+                        self.completionPercent = completionPercent
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case planned
+                        case done
+                        case skipped
+                        case open
+                        case completionPercent
+                    }
+                }
+                /// The week’s planned training sessions of the user’s plans; null without any
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan`.
+                public var plan: Components.Schemas.WeeklySummary.trainingPayload.planPayload?
+                /// Endurance activities and strength workouts
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sessions`.
+                public var sessions: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/durationS`.
+                public var durationS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/distanceM`.
+                public var distanceM: Swift.Double
+                /// Sum of the scored sessions’ TSS-equivalent load
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/load`.
+                public var load: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/unscoredSessions`.
+                public var unscoredSessions: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/averageRpe`.
+                public var averageRpe: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/rpeRatings`.
+                public var rpeRatings: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload`.
+                public struct sportsPayloadPayload: Codable, Hashable, Sendable {
+                    /// Activity sport: run, ride, hike, swim_pool, swim_open_water, other
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/sport`.
+                    public var sport: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/sessions`.
+                    public var sessions: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/durationS`.
+                    public var durationS: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/distanceM`.
+                    public var distanceM: Swift.Double
+                    /// Creates a new `sportsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - sport: Activity sport: run, ride, hike, swim_pool, swim_open_water, other
+                    ///   - sessions:
+                    ///   - durationS:
+                    ///   - distanceM:
+                    public init(
+                        sport: Swift.String,
+                        sessions: Swift.Int,
+                        durationS: Swift.Double,
+                        distanceM: Swift.Double
+                    ) {
+                        self.sport = sport
+                        self.sessions = sessions
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case sport
+                        case sessions
+                        case durationS
+                        case distanceM
+                    }
+                }
+                /// Endurance volume per sport, most time first
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sports`.
+                public typealias sportsPayload = [Components.Schemas.WeeklySummary.trainingPayload.sportsPayloadPayload]
+                /// Endurance volume per sport, most time first
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sports`.
+                public var sports: Components.Schemas.WeeklySummary.trainingPayload.sportsPayload
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength`.
+                public struct strengthPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/workouts`.
+                    public var workouts: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/durationS`.
+                    public var durationS: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/workingSets`.
+                    public var workingSets: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/volumeKg`.
+                    public var volumeKg: Swift.Double
+                    /// Creates a new `strengthPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - workouts:
+                    ///   - durationS:
+                    ///   - workingSets:
+                    ///   - volumeKg:
+                    public init(
+                        workouts: Swift.Int,
+                        durationS: Swift.Double,
+                        workingSets: Swift.Int,
+                        volumeKg: Swift.Double
+                    ) {
+                        self.workouts = workouts
+                        self.durationS = durationS
+                        self.workingSets = workingSets
+                        self.volumeKg = volumeKg
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case workouts
+                        case durationS
+                        case workingSets
+                        case volumeKg
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength`.
+                public var strength: Components.Schemas.WeeklySummary.trainingPayload.strengthPayload
+                /// Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness`.
+                public struct fitnessPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/ctl`.
+                    public var ctl: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/ctlChange`.
+                    public var ctlChange: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/tsb`.
+                    public var tsb: Swift.Double
+                    /// Creates a new `fitnessPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - ctl:
+                    ///   - ctlChange:
+                    ///   - tsb:
+                    public init(
+                        ctl: Swift.Double,
+                        ctlChange: Swift.Double? = nil,
+                        tsb: Swift.Double
+                    ) {
+                        self.ctl = ctl
+                        self.ctlChange = ctlChange
+                        self.tsb = tsb
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case ctl
+                        case ctlChange
+                        case tsb
+                    }
+                }
+                /// Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness`.
+                public var fitness: Components.Schemas.WeeklySummary.trainingPayload.fitnessPayload?
+                /// Creates a new `trainingPayload`.
+                ///
+                /// - Parameters:
+                ///   - plan: The week’s planned training sessions of the user’s plans; null without any
+                ///   - sessions: Endurance activities and strength workouts
+                ///   - durationS:
+                ///   - distanceM:
+                ///   - load: Sum of the scored sessions’ TSS-equivalent load
+                ///   - unscoredSessions:
+                ///   - averageRpe:
+                ///   - rpeRatings:
+                ///   - sports: Endurance volume per sport, most time first
+                ///   - strength:
+                ///   - fitness: Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                public init(
+                    plan: Components.Schemas.WeeklySummary.trainingPayload.planPayload? = nil,
+                    sessions: Swift.Int,
+                    durationS: Swift.Double,
+                    distanceM: Swift.Double,
+                    load: Swift.Double? = nil,
+                    unscoredSessions: Swift.Int,
+                    averageRpe: Swift.Double? = nil,
+                    rpeRatings: Swift.Int,
+                    sports: Components.Schemas.WeeklySummary.trainingPayload.sportsPayload,
+                    strength: Components.Schemas.WeeklySummary.trainingPayload.strengthPayload,
+                    fitness: Components.Schemas.WeeklySummary.trainingPayload.fitnessPayload? = nil
+                ) {
+                    self.plan = plan
+                    self.sessions = sessions
+                    self.durationS = durationS
+                    self.distanceM = distanceM
+                    self.load = load
+                    self.unscoredSessions = unscoredSessions
+                    self.averageRpe = averageRpe
+                    self.rpeRatings = rpeRatings
+                    self.sports = sports
+                    self.strength = strength
+                    self.fitness = fitness
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case plan
+                    case sessions
+                    case durationS
+                    case distanceM
+                    case load
+                    case unscoredSessions
+                    case averageRpe
+                    case rpeRatings
+                    case sports
+                    case strength
+                    case fitness
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/training`.
+            public var training: Components.Schemas.WeeklySummary.trainingPayload
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition`.
+            public struct nutritionPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysLogged`.
+                public var daysLogged: Swift.Int
+                /// Mean per logged day
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake`.
+                public struct averageIntakePayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/kcal`.
+                    public var kcal: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/proteinG`.
+                    public var proteinG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/carbsG`.
+                    public var carbsG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/fatG`.
+                    public var fatG: Swift.Double
+                    /// Creates a new `averageIntakePayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kcal:
+                    ///   - proteinG:
+                    ///   - carbsG:
+                    ///   - fatG:
+                    public init(
+                        kcal: Swift.Double,
+                        proteinG: Swift.Double,
+                        carbsG: Swift.Double,
+                        fatG: Swift.Double
+                    ) {
+                        self.kcal = kcal
+                        self.proteinG = proteinG
+                        self.carbsG = carbsG
+                        self.fatG = fatG
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kcal
+                        case proteinG
+                        case carbsG
+                        case fatG
+                    }
+                }
+                /// Mean per logged day
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake`.
+                public var averageIntake: Components.Schemas.WeeklySummary.nutritionPayload.averageIntakePayload?
+                /// Mean target over the logged days that have one
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget`.
+                public struct averageTargetPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/kcal`.
+                    public var kcal: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/proteinG`.
+                    public var proteinG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/carbsG`.
+                    public var carbsG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/fatG`.
+                    public var fatG: Swift.Double
+                    /// Creates a new `averageTargetPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kcal:
+                    ///   - proteinG:
+                    ///   - carbsG:
+                    ///   - fatG:
+                    public init(
+                        kcal: Swift.Double,
+                        proteinG: Swift.Double,
+                        carbsG: Swift.Double,
+                        fatG: Swift.Double
+                    ) {
+                        self.kcal = kcal
+                        self.proteinG = proteinG
+                        self.carbsG = carbsG
+                        self.fatG = fatG
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kcal
+                        case proteinG
+                        case carbsG
+                        case fatG
+                    }
+                }
+                /// Mean target over the logged days that have one
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget`.
+                public var averageTarget: Components.Schemas.WeeklySummary.nutritionPayload.averageTargetPayload?
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysWithTarget`.
+                public var daysWithTarget: Swift.Int
+                /// Logged days with energy within 10 % of the target
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysOnTarget`.
+                public var daysOnTarget: Swift.Int
+                /// Creates a new `nutritionPayload`.
+                ///
+                /// - Parameters:
+                ///   - daysLogged:
+                ///   - averageIntake: Mean per logged day
+                ///   - averageTarget: Mean target over the logged days that have one
+                ///   - daysWithTarget:
+                ///   - daysOnTarget: Logged days with energy within 10 % of the target
+                public init(
+                    daysLogged: Swift.Int,
+                    averageIntake: Components.Schemas.WeeklySummary.nutritionPayload.averageIntakePayload? = nil,
+                    averageTarget: Components.Schemas.WeeklySummary.nutritionPayload.averageTargetPayload? = nil,
+                    daysWithTarget: Swift.Int,
+                    daysOnTarget: Swift.Int
+                ) {
+                    self.daysLogged = daysLogged
+                    self.averageIntake = averageIntake
+                    self.averageTarget = averageTarget
+                    self.daysWithTarget = daysWithTarget
+                    self.daysOnTarget = daysOnTarget
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case daysLogged
+                    case averageIntake
+                    case averageTarget
+                    case daysWithTarget
+                    case daysOnTarget
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition`.
+            public var nutrition: Components.Schemas.WeeklySummary.nutritionPayload
+            /// What stands out, most important first: plan_complete, plan_missed, no_training, high_rpe, kcal_on_target, kcal_above_target, kcal_below_target, protein_low, few_days_logged, no_nutrition
+            ///
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/highlights`.
+            public var highlights: [Swift.String]
+            /// Creates a new `WeeklySummary`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - weekEnd:
+            ///   - complete:
+            ///   - training:
+            ///   - nutrition:
+            ///   - highlights: What stands out, most important first: plan_complete, plan_missed, no_training, high_rpe, kcal_on_target, kcal_above_target, kcal_below_target, protein_low, few_days_logged, no_nutrition
+            public init(
+                weekStart: Swift.String,
+                weekEnd: Swift.String,
+                complete: Swift.Bool,
+                training: Components.Schemas.WeeklySummary.trainingPayload,
+                nutrition: Components.Schemas.WeeklySummary.nutritionPayload,
+                highlights: [Swift.String]
+            ) {
+                self.weekStart = weekStart
+                self.weekEnd = weekEnd
+                self.complete = complete
+                self.training = training
+                self.nutrition = nutrition
+                self.highlights = highlights
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case weekEnd
+                case complete
+                case training
+                case nutrition
+                case highlights
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Vo2maxTrend`.
         public struct Vo2maxTrend: Codable, Hashable, Sendable {
             /// Oldest first
