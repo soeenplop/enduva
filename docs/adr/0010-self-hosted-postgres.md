@@ -577,7 +577,19 @@ changes:
   file (`food-catalog`, `privacy-log`) may keep running as orphans until the cleanup; nothing connects to them.
 - **Bucket check:** `tools/supabase-auth-bootstrap.mjs` creates (`--apply`) and verifies (`--verify`) the Storage
   buckets through the Storage API, so the deploy job needs a `SUPABASE_SECRET_KEY` secret instead of
-  `SUPABASE_DB_URL`.
+  `SUPABASE_DB_URL`. `--buckets` does the buckets alone, without the Management API, so preparing the cutover can't
+  change Auth.
+- **Storage sweeps during the cutover:** while `AUTH_USERS_CREATED_AFTER` is set, the worker pauses the sweeps that
+  delete objects no row names (stream revisions, import originals, meal photos). The old stack's objects share the
+  buckets and the new database names none of them, so they survive until the point of no return.
+- **Gate before any write:** `db-migrate` checks the whole ledger against the files (not only the baseline) before
+  bootstrap, and under the gate never creates a missing database.
+- **A migration that fails in production** never committed, so a PR may fix or remove it in place if it lists the file
+  in `db/migrations/replaced.txt` (the immutability check allows exactly that); `db-migrate` refuses the changed
+  checksum should production have applied it after all.
+- **Local image stack:** the API, the worker, `db-migrate` and `db-backup` of `deploy/compose.yaml` (and so the
+  verifier) join the local database's compose network instead of going through the host, whose loopback-published
+  port a Linux container can't reach.
 - **Restore without psql in the API image:** the issued-at cutoff is written as `postgres` through `psql` in the
   database container (`app.auth_cutoff` forces row-level security and has no write policy, so the migrator can't).
 - **Runbooks:** [`database.md`](../runbooks/database.md) (access, backups, restore including the privacy replay, the

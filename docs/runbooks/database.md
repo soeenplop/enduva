@@ -73,7 +73,10 @@ order; don't start the API or the worker before step 7 succeeds.
    The roles file reports `role "postgres" already exists`; nothing else may fail.
 5. **`db-migrate`:** `dc up db-migrate`. It sets the login passwords and grants and checks the restored history
    against the deployed migration set; it applies only files newer than the dump. It must end with
-   `database migrated`.
+   `database migrated`. If it refuses with `The database is behind the receipt's baseline` (the dump predates a
+   migration deployed since), run it once without the deploy's gate: `dc run --rm -e DB_MIGRATION_GATE= db-migrate`.
+   It still applies only the deployed image's files, in order, and refuses an applied file whose checksum differs; the
+   gate only guards against a deploy that was verified against another database.
 6. **Storage.** Where objects were lost, restore the buckets from their copies (G1.4; until then there are none).
 7. **Issued-at cutoff and replay.**
 

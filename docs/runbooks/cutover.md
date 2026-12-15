@@ -30,16 +30,16 @@ Nothing here changes what runs in production.
    | `DB_WORKER_PASSWORD` | login `enduva_worker_login` |
    | `DB_BACKUP_PASSWORD` | login `enduva_backup` |
    | `FOOD_CATALOG_APP_PASSWORD` | already set; kept, now the catalog login of the one database |
-   | `AUTH_USERS_CREATED_AFTER` | the current time in UTC, `date -u +%Y-%m-%dT%H:%M:%SZ`. Until it is removed, the API refuses every Auth user created at or before it, so no session from before the switch writes into the new database |
+   | `AUTH_USERS_CREATED_AFTER` | the current time in UTC, `date -u +%Y-%m-%dT%H:%M:%SZ`. Until it is removed, the API refuses every Auth user created at or before it, so no session from before the switch writes into the new database. The worker also pauses its Storage sweeps, which would otherwise delete the old stack's objects that the new database doesn't name; a rollback needs them |
 
    Save without deploying.
 2. **GitHub → Settings → Environments → `production`:** add the secret `SUPABASE_SECRET_KEY`, a dedicated production
    secret key (Supabase dashboard → API Keys → Secret keys → new key, e.g. "pipeline"). The deploy job reads the
    Storage buckets with it. Keep `SUPABASE_DB_URL` until step 5.
-3. **Storage buckets.** No migration creates them any more. From a checkout, with the owner's Supabase access token:
-   `SUPABASE_SECRET_KEY=… node tools/supabase-auth-bootstrap.mjs` (dry run, the other variables as in
-   [supabase-bootstrap.md](supabase-bootstrap.md)). If it lists differing buckets, run it again with `--apply`. The
-   deploy job fails on any difference.
+3. **Storage buckets.** No migration creates them any more. From a checkout, with the project ref and the secret key
+   of step 2: `SUPABASE_PROJECT_REF=… SUPABASE_SECRET_KEY=… node tools/supabase-auth-bootstrap.mjs --buckets` (a dry
+   run). If it lists differing buckets, run it again with `--apply`. `--buckets` uses only the Storage API and never
+   changes the Auth configuration. The deploy job fails on any difference.
 4. **Sign out everywhere:** on the iPhone (its sign-out also revokes the Watch) and on the web. No client should hold
    a session across the switch.
 
@@ -90,7 +90,8 @@ From here the old data has no account any more, so recovery is forward only.
 1. Supabase dashboard → Authentication → Users: delete the old account.
 2. Create the account again: Authentication → Users → **Add user** → Create new user (same e-mail, auto-confirm).
 3. Dokploy → Environment: remove `AUTH_USERS_CREATED_AFTER`, then redeploy (Dokploy → **Deploy**: the stored
-   compose with the same digests; `db-migrate` finds nothing to apply).
+   compose with the same digests; `db-migrate` finds nothing to apply). The worker's Storage sweeps run again: within
+   an hour they remove the old stack's stream revisions, import originals and meal photos that no row names.
 4. Sign in on the iPhone, the web and the Watch, reconnect Hevy (Settings → Hevy, the API key) and let it re-sync.
 5. Comment the result in #608: run link, checks of step 3, time of the switch.
 
@@ -118,6 +119,6 @@ From here the old data has no account any more, so recovery is forward only.
    ```
 
    Auth (`auth`) and Storage (`storage`) stay.
-6. **Supabase Storage:** delete the objects of accounts that no longer exist: in each bucket, the folders named after
-   the old account's user ID.
+6. **Supabase Storage:** delete what the sweeps don't cover (`avatars`, `exports`): the folders named after the old
+   account's user ID.
 7. **Supabase database password:** rotate it (Dashboard → Database → Settings). Nothing of ours uses it any more.
