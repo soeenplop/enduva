@@ -1,8 +1,9 @@
 # Receipt-gated production deploy (roadmap 0.12b/0.12c; 06-deployment.md, "Pipeline"). The main pipeline
 # (images.yml) calls it once the isolated candidate verifier has written the production receipt for this SHA. It
-# checks the sign-up lock, migrates production (receipt-gated), deploys the same image digests to Dokploy and runs
-# the smoke tests. Its secrets are the `production` environment's (docs/runbooks/deploy.md), so only this job and the
-# pipeline's read-only `baseline` job can read them.
+# checks the sign-up lock and the Storage buckets, checks the receipt, deploys the same image digests to Dokploy with
+# the receipt's baseline as `db-migrate`'s gate (which migrates before the API and the worker start, ADR-0010) and runs
+# the smoke tests. Its secrets are the `production` environment's (docs/runbooks/deploy.md), so only this job can read
+# them.
 name: deploy-production
 
 on:
@@ -28,8 +29,7 @@ jobs:
     environment:
       name: production
       url: https://app.enduva.de
-    # The production lock: no two production writes overlap, and the migrations and the deploy of the same digests
-    # run in this one job, so nothing changes the migration history between the receipt check and the deploy.
+    # The production lock: no two production deploys overlap. db-migrate checks the history itself, in the database.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -60,21 +60,19 @@ jobs:
           fi
       - if: steps.fresh.outputs.current == 'true'
         uses: ./.github/actions/setup
-      - if: steps.fresh.outputs.current == 'true'
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 3.2.0
       - name: Inputs to files
         if: steps.fresh.outputs.current == 'true'
         run: |
           printf '%s' "$RECEIPT_JSON" >"$RUNNER_TEMP/receipt.json"
           printf '%s' "$DIGESTS_JSON" >"$RUNNER_TEMP/digests.json"
-      # Production hosts go live only with the sign-up lock active (G1.0): no write at all otherwise.
-      - name: Sign-up lock is active
+      # Production hosts go live only with the sign-up lock active (G1.0) and the Storage buckets as tools/storage-buckets.mjs
+      # lists them (ADR-0010: no migration creates them any more): no write at all otherwise.
+      - name: Sign-up lock is active, buckets are in place
         if: steps.fresh.outputs.current == 'true'
         env:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: node tools/supabase-auth-bootstrap.mjs --verify
       # Deployments an earlier, cancelled or timed-out job left queued or running in Dokploy finish first.
       - name: Dokploy is idle
@@ -84,25 +82,12 @@ jobs:
           DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
         run: deploy/scripts/deploy.sh --wait-idle
-      # Refuses (no production write) unless the receipt matches this SHA, the digests, the migration set and the
-      # applied production history (deploy/scripts/db-push.sh). A stale receipt, e.g. on a re-run after the
-      # migrations succeeded but the deploy failed, is refused here: re-run all jobs to re-verify.
-      - name: Migrate production (receipt-gated)
+      # Refuses (no production write) unless the receipt is a passed production receipt for this SHA, these digests and
+      # this migration set. Its baseline goes to db-migrate, which refuses before any write if the database's history
+      # doesn't start with it (re-run all jobs to re-verify).
+      - name: Receipt gate
         if: steps.fresh.outputs.current == 'true'
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        # `supabase db push` loads supabase/config.toml, whose local-only signing_keys_path must exist; the
-        # throwaway key is never sent anywhere.
-        run: |
-          pnpm --filter @enduva/db db:keys
-          RECEIPT="$RUNNER_TEMP/receipt.json" DIGESTS="$RUNNER_TEMP/digests.json" deploy/scripts/db-push.sh
-      # The worker's smoke job must be newer than this, measured on the database's clock.
-      - name: Deploy start
-        id: start
-        if: steps.fresh.outputs.current == 'true'
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: echo "since=$(psql "$SUPABASE_DB_URL" -Atc 'select now()')" >>"$GITHUB_OUTPUT"
+        run: node tools/receipt-gate.mjs --receipt "$RUNNER_TEMP/receipt.json" --sha "$SHA" --digests "$RUNNER_TEMP/digests.json"
       - name: Deploy the same image digests
         if: steps.fresh.outputs.current == 'true'
         env:
@@ -110,7 +95,7 @@ jobs:
           DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           TITLE: ${{ github.sha }} (run ${{ github.run_id }}.${{ github.run_attempt }})
-        run: DIGESTS="$RUNNER_TEMP/digests.json" deploy/scripts/deploy.sh
+        run: DIGESTS="$RUNNER_TEMP/digests.json" RECEIPT="$RUNNER_TEMP/receipt.json" deploy/scripts/deploy.sh
       - name: Smoke tests
         if: steps.fresh.outputs.current == 'true'
         env:
@@ -118,6 +103,4 @@ jobs:
           WEB_URL: https://app.enduva.de
           LANDING_URL: https://enduva.de
           TILES_URL: https://tiles.enduva.de
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          SINCE: ${{ steps.start.outputs.since }}
         run: deploy/scripts/smoke.sh
