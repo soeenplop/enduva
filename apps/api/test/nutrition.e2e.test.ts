@@ -198,9 +198,6 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
       tdeeKcal: Math.round(expected.tdeeKcal),
       medicationKcal: 0,
       proteinCapped: false,
-      baseKcal: Math.round(expected.totalKcal),
-      trainingKcal: 0,
-      trainingKcalAdded: 0,
     });
     // The breakdown (#654): BMR 1770, × 1.55, − 550 kcal for 0.5 kg/week, above the floor.
     expect(day.target?.breakdown).toEqual({
@@ -290,10 +287,11 @@ describe.skipIf(auth === undefined)('nutrition goal and targets API (e2e, local 
     });
     expect(measured.target!.tdeeKcal).toBe(measured.target!.bmrKcal + 200);
     expect(measured.target!.totalKcal).toBe(measured.target!.tdeeKcal);
-    // The deprecated fields installed app builds still require are still sent and add up (#515).
-    expect(measured.trainingSessions).toBe(0);
-    expect(measured.target).toMatchObject({ trainingKcal: 400, trainingKcalAdded: 200 });
-    expect(measured.target!.baseKcal! + measured.target!.trainingKcalAdded!).toBe(measured.target!.totalKcal);
+    // The deprecated pre-#496 fields are gone (#515).
+    expect(measured).not.toHaveProperty('trainingSessions');
+    expect(measured.target).not.toHaveProperty('baseKcal');
+    expect(measured.target).not.toHaveProperty('trainingKcal');
+    expect(measured.target).not.toHaveProperty('trainingKcalAdded');
 
     // Today's running total is replaced; a 1-day window uses only today.
     await putActive(user, [{ date: DAY, kcal: 1000 }]);

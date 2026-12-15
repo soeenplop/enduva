@@ -25,7 +25,6 @@ vi.mock('../src/nutrition/targets.js', () => ({
     missing: [],
     weightKg: targets.weightKg,
     bodyFatPercent: null,
-    trainingSessions: 0,
     target: { totalKcal: 2400, proteinG: 140, carbsG: 300, medicationKcal: targets.medicationKcal },
   }),
 }));

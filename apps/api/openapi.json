@@ -23607,13 +23607,6 @@
               "null"
             ]
           },
-          "trainingSessions": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "activeEnergy": {
             "description": "The measured active energy when the goal’s activity source is `measure`; left out otherwise",
             "$ref": "#/components/schemas/MeasuredActiveEnergy"
@@ -23670,27 +23663,6 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2."
-          },
-          "baseKcal": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "trainingKcal": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "trainingKcalAdded": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
           },
           "proteinG": {
             "type": "integer",
