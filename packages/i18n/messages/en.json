@@ -1239,6 +1239,7 @@
   "plan_generate_keep": "Keep plan",
   "plan_generate_retry": "Discard and try again",
   "plan_generate_discard": "Discard",
+  "plan_generate_discarding": "Discarding the plan…",
   "plan_generate_discard_error": "Couldn’t discard the plan. Please try again.",
   "plan_generate_ai_consent": "Creating plans needs your consent to “AI training analysis and coach”.",
   "plan_generate_health_consent": "Health data processing is off, so AI plan creation isn't available.",

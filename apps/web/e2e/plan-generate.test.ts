@@ -97,6 +97,9 @@ describe.skipIf(stack === undefined)(
       expect(await week2.getByText('70 min · 12 km').isVisible()).toBe(true);
       expect(await page.getByRole('region', { name: 'Week 3' }).count()).toBe(0);
       expect(await planNames(user)).toMatchObject([{ name: 'Base Builder', source: 'ai' }]);
+      // The plan is already saved: leaving is Keep or Discard, not Back.
+      const back = page.getByRole('link', { name: 'Back to the plan' });
+      expect(await back.count()).toBe(0);
 
       // Retry: the first plan is deleted before the next one is generated.
       await page.getByRole('button', { name: 'Discard and try again' }).click();
@@ -107,6 +110,7 @@ describe.skipIf(stack === undefined)(
       await page.getByRole('button', { name: 'Discard', exact: true }).click();
       await page.getByRole('heading', { level: 2, name: 'Base Builder' }).waitFor({ state: 'detached' });
       expect(await planNames(user)).toEqual([]);
+      await back.waitFor();
 
       await submit.click();
       await page.getByRole('button', { name: 'Keep plan' }).click();

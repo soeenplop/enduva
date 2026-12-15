@@ -2,7 +2,7 @@ import type { PlannedSession, TrainingPlanDetail } from '@enduva/api-client';
 import { PLAN_GENERATION_MAX_WEEKS, type PlanGenerationRequest, trainingExperiences } from '@enduva/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { box, sportName } from '../activities/ui';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
@@ -59,6 +59,8 @@ const useToday = () => useSyncExternalStore(subscribeToToday, localToday, () => 
 function CreatePlanPage() {
   const { userId } = Route.useRouteContext();
   const today = useToday();
+  // The API saves the plan as it generates it: while one is generated or shown, Keep and Discard are the way out.
+  const [locked, setLocked] = useState(false);
   return (
     <>
       <PageHeader
@@ -66,17 +68,19 @@ function CreatePlanPage() {
         title={m.plan_generate_title()}
         subtitle={m.plan_generate_subtitle()}
         actions={
-          <Link to="/plan" search={{}} className={`${secondaryButton} min-h-11 gap-2`}>
-            <Icon name="arrowBack" size={18} />
-            {m.plan_generate_back()}
-          </Link>
+          !locked && (
+            <Link to="/plan" search={{}} className={`${secondaryButton} min-h-11 gap-2`}>
+              <Icon name="arrowBack" size={18} />
+              {m.plan_generate_back()}
+            </Link>
+          )
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         {today === null ? (
           <p className="text-muted">{m.plan_loading()}</p>
         ) : (
-          <CreatePlan userId={userId} today={today} />
+          <CreatePlan userId={userId} today={today} onLock={setLocked} />
         )}
       </div>
     </>
@@ -85,7 +89,11 @@ function CreatePlanPage() {
 
 type Status = 'idle' | 'generating' | 'discarding' | 'discard_failed' | GenerateError;
 
-function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string }>) {
+function CreatePlan({
+  userId,
+  today,
+  onLock,
+}: Readonly<{ userId: string; today: string; onLock: (locked: boolean) => void }>) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -98,6 +106,8 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
   const toggle = (sport: Sport, on: boolean) =>
     set({ sports: on ? [...choices.sports, sport] : choices.sports.filter((s) => s !== sport) });
   const missingSports = choices.focus !== 'strength' && choices.sports.length === 0;
+  const locked = plan !== null || busy;
+  useEffect(() => onLock(locked), [locked, onLock]);
 
   async function generate() {
     setStatus('generating');
@@ -294,6 +304,7 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
         <PlanPreview
           plan={plan}
           busy={busy}
+          discarding={status === 'discarding'}
           failed={status === 'discard_failed'}
           onKeep={() => void navigate({ to: '/plan', search: { week: mondayOf(plan.startDate) } })}
           onDiscard={() => void discard(plan.id)}
@@ -307,6 +318,7 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
 function PlanPreview({
   plan,
   busy,
+  discarding,
   failed,
   onKeep,
   onDiscard,
@@ -314,6 +326,7 @@ function PlanPreview({
 }: Readonly<{
   plan: TrainingPlanDetail;
   busy: boolean;
+  discarding: boolean;
   failed: boolean;
   onKeep: () => void;
   onDiscard: () => void;
@@ -364,6 +377,11 @@ function PlanPreview({
         <button type="button" className={`${secondaryButton} h-11`} disabled={busy} onClick={onDiscard}>
           {m.plan_generate_discard()}
         </button>
+        {discarding && (
+          <p role="status" className="text-muted">
+            {m.plan_generate_discarding()}
+          </p>
+        )}
         {failed && (
           <p role="alert" className="text-danger">
             {m.plan_generate_discard_error()}
