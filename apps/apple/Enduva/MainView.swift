@@ -18,7 +18,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             SwiftUI.Tab("tab.today", systemImage: "calendar", value: Tab.today) {
-                HomeView(name: profile?.displayName, email: email) { tab = .profile }
+                homeTab { tab = $0 }
             }
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
                 NavigationStack {
@@ -299,6 +299,30 @@ struct MainView: View {
 }
 
 extension MainView {
+    /// The Today tab (#674) on the current session: the training load, the plan week and today's nutrition, read like
+    /// the other tabs; a stale result is dropped.
+    fileprivate func homeTab(open: @escaping (Tab) -> Void) -> some View {
+        let session = auth.sessionId
+        let plan = APIPlanSource(client: auth.sessionClient(forSession: session))
+        return HomeView(
+            name: profile?.displayName, email: email, openProfile: { open(.profile) },
+            sources: HomeView.Sources(
+                trainingLoad: loadTrainingLoad,
+                planWeek: { monday in
+                    let week = try await plan.week(from: monday, to: PlanDays.add(6, to: monday))
+                    guard auth.isSessionActive(session) else { throw CancellationError() }
+                    return week
+                },
+                nutrition: { await healthSync.nutrition?.today() }),
+            links: HomeView.Links(
+                training: { open(.training) }, nutrition: { open(.nutrition) },
+                planCalendar: { planCalendar(day: nil) }),
+            consents: consents, activities: healthSync.activities, workouts: healthSync.strength?.history ?? [],
+            lastSync: healthSync.lastCatchUpAt, nutritionReady: healthSync.nutrition != nil
+        )
+        .id(session)
+    }
+
     /// The weekly summary screen on the current session.
     fileprivate func weeklySummaryScreen() -> AnyView {
         AnyView(WeeklySummaryView(fetch: loadWeeklySummary, consents: consents).id(auth.sessionId))

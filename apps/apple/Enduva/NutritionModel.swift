@@ -49,7 +49,8 @@ final class NutritionModel {
     @ObservationIgnored let diary: Diary
     /// The recipe or dish being created or edited and not saved yet (#663).
     @ObservationIgnored lazy var drafts = DishDraftStore(account: diary.account)
-    @ObservationIgnored private let remote: any NutritionRemote
+    /// The nutrition API; also read for today's targets on the Today tab (`NutritionModel+Today`).
+    @ObservationIgnored let remote: any NutritionRemote
     /// Sends the outbox and pulls; nil when no sync ran (e.g. signed out).
     @ObservationIgnored private let sync: @MainActor () async -> SyncOutcome?
     /// Writes the diary to Apple Health and reads weights from it; nil without Health (fixtures).
