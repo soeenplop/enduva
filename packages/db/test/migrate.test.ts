@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { pendingMigrations, readMigrations, statementKeywords, urlAs } from '../src/migrate.js';
+import { checkGate, parseGate, pendingMigrations, readMigrations, statementKeywords, urlAs } from '../src/migrate.js';
 
 const file = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256, sql: '' });
 const row = (version: string, sha256 = `hash-${version}`) => ({ version, name: 'x', sha256 });
@@ -31,6 +31,49 @@ describe('pendingMigrations', () => {
   it('refuses a database that has a migration this set does not know', () => {
     expect(() => pendingMigrations([file('1')], [row('1'), row('2')])).toThrow('not in this migration set');
     expect(() => pendingMigrations([file('1'), file('3')], [row('1'), row('2')])).toThrow('not in this migration set');
+  });
+});
+
+describe('checkGate', () => {
+  const v = (n: number) => `2026010100000${n}`;
+  const h = (n: number) => String(n).repeat(64);
+  const files = [1, 2, 3].map((n) => ({ version: v(n), name: 'x', sha256: h(n), sql: '' }));
+  const set = Object.fromEntries(files.map((f) => [`${f.version}_x.sql`, f.sha256]));
+  const ledger = (...ns: number[]) => ns.map((n) => ({ version: v(n), name: 'x', sha256: h(n) }));
+  const gate = (...ns: number[]) => ({ baseline: ns.map((n) => ({ version: v(n), sha256: h(n) })), migrations: set });
+
+  it('passes the baseline itself and the baseline followed by applied candidate files (a resumed deploy)', () => {
+    expect(() => checkGate(files, [], gate())).not.toThrow();
+    expect(() => checkGate(files, ledger(1), gate(1))).not.toThrow();
+    expect(() => checkGate(files, ledger(1, 2), gate(1))).not.toThrow();
+  });
+
+  it('refuses a database behind or beside the baseline', () => {
+    expect(() => checkGate(files, [], gate(1))).toThrow('behind the receipt');
+    expect(() => checkGate(files, [{ ...ledger(1)[0]!, sha256: h(9) }], gate(1))).toThrow('differs from the receipt');
+    expect(() => checkGate(files, ledger(2), gate(1))).toThrow('differs from the receipt');
+  });
+
+  it('refuses files other than the receipt set', () => {
+    expect(() => checkGate(files.slice(0, 2), [], gate())).toThrow('files differ from the receipt');
+    expect(() => checkGate([...files.slice(0, 2), { ...files[2]!, sha256: h(9) }], [], gate())).toThrow(
+      'files differ from the receipt',
+    );
+  });
+});
+
+describe('parseGate', () => {
+  const sha = 'a'.repeat(64);
+  it('reads the rendered JSON and refuses anything else', () => {
+    const json = JSON.stringify({
+      baseline: [{ version: '20260101000001', sha256: sha }],
+      migrations: { '20260101000001_x.sql': sha },
+    });
+    expect(parseGate(json).baseline).toEqual([{ version: '20260101000001', sha256: sha }]);
+    expect(() => parseGate('{')).toThrow('not JSON');
+    expect(() => parseGate('{"baseline":[],"migrations":{"x.sql":"y"}}')).toThrow('no valid baseline');
+    expect(() => parseGate('{"baseline":[{"version":"1"}],"migrations":{}}')).toThrow('no valid baseline');
+    expect(() => parseGate('null')).toThrow('no valid baseline');
   });
 });
 

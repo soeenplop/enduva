@@ -119,7 +119,7 @@ describe('roles', () => {
     );
     expect(rows.map((row) => row.privilege)).toEqual([
       'catalog_owner: catalog (create), extensions',
-      'enduva_api: app, catalog, extensions, privacy_log',
+      'enduva_api: app, catalog, enduva_migrations, extensions, privacy_log',
       'enduva_backup: app, catalog, enduva_migrations, extensions, pgboss, privacy_log',
       'enduva_definer: app (create), pgboss',
       'enduva_migrator: enduva_migrations (create)',

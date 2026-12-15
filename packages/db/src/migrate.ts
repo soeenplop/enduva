@@ -3,6 +3,8 @@
 //
 //   1. Bootstrap, as the container's superuser: creates the database if it is missing and runs db/bootstrap.sql (roles,
 //      passwords, schemas, extensions).
+//   0. Gate (production): before anything is written, the ledger must start with exactly the baseline the deploy's
+//      receipt was verified against, and the files must be exactly the receipt's migration set (MigrationGate).
 //   2. Migrate, as `enduva_migrator`: applies every file of db/migrations the database doesn't have yet, in name order,
 //      each in one transaction together with its row in the ledger `enduva_migrations.applied`, so ledger and schema
 //      never disagree. Each file starts as `enduva_owner`; one that creates another owner's objects switches itself.
@@ -30,7 +32,21 @@ export interface MigrateOptions {
   readonly passwords: Readonly<Record<LoginRole, string>>;
   /** The directory with `bootstrap.sql` and `migrations/` (db/ in the repository). */
   readonly sqlDir: string;
+  /** The deploy's receipt gate. Without it (local development, CI) the runner checks only the ledger itself. */
+  readonly gate?: MigrationGate;
   readonly log?: (message: string) => void;
+}
+
+/**
+ * What the production receipt was verified with (ADR-0010 → Production gate), rendered into the compose file by the
+ * deploy. The database's ledger must start with `baseline`; what follows must be a prefix of the remaining files, which
+ * the runner checks anyway. A re-run after a failure in the middle therefore continues where it stopped.
+ */
+export interface MigrationGate {
+  /** The applied history the candidate was verified against, in order. Empty for the first deployment. */
+  readonly baseline: readonly Pick<AppliedMigration, 'version' | 'sha256'>[];
+  /** The candidate's migration set: file name → SHA-256. */
+  readonly migrations: Readonly<Record<string, string>>;
 }
 
 export interface MigrationFile {
@@ -89,11 +105,63 @@ export function pendingMigrations(
   return files.slice(applied.length);
 }
 
+/** Refuses a run the deploy's receipt doesn't cover. Throws a MigrationError naming the first problem. */
+export function checkGate(
+  files: readonly MigrationFile[],
+  applied: readonly AppliedMigration[],
+  gate: MigrationGate,
+): void {
+  const set = Object.fromEntries(files.map((file) => [`${file.version}_${file.name}.sql`, file.sha256]));
+  const sameSet =
+    Object.keys(set).length === Object.keys(gate.migrations).length &&
+    Object.entries(set).every(([file, sha256]) => gate.migrations[file] === sha256);
+  if (!sameSet) throw new MigrationError('The migration files differ from the receipt: deploy the verified image');
+  for (const [index, expected] of gate.baseline.entries()) {
+    const row = applied[index];
+    if (row === undefined)
+      throw new MigrationError(`The database is behind the receipt's baseline: ${expected.version} is not applied`);
+    if (row.version !== expected.version || row.sha256 !== expected.sha256)
+      throw new MigrationError(`The database differs from the receipt's baseline at ${row.version}: re-verify`);
+  }
+}
+
+/** Parses a gate as the deploy renders it (JSON). Throws a MigrationError if it isn't one. */
+export function parseGate(json: string): MigrationGate {
+  const hex = /^[0-9a-f]{64}$/;
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    throw new MigrationError('The migration gate is not JSON');
+  }
+  const { baseline, migrations } = (value ?? {}) as Partial<Record<keyof MigrationGate, unknown>>;
+  const validBaseline =
+    Array.isArray(baseline) &&
+    baseline.every(
+      (row: unknown) =>
+        typeof row === 'object' &&
+        row !== null &&
+        /^\d{14}$/.test(String((row as { version?: unknown }).version)) &&
+        hex.test(String((row as { sha256?: unknown }).sha256)),
+    );
+  const validSet =
+    typeof migrations === 'object' &&
+    migrations !== null &&
+    !Array.isArray(migrations) &&
+    Object.entries(migrations).every(([file, sha256]) => FILE_NAME.test(file) && hex.test(String(sha256)));
+  if (!validBaseline || !validSet) throw new MigrationError('The migration gate has no valid baseline and set');
+  return {
+    baseline: (baseline as { version: string; sha256: string }[]).map(({ version, sha256 }) => ({ version, sha256 })),
+    migrations: migrations as Record<string, string>,
+  };
+}
+
 /** Bootstraps and migrates the database. Resolves to the files it applied; running it again applies none. */
 export async function migrateDatabase({
   adminUrl,
   passwords,
   sqlDir,
+  gate,
   log = () => undefined,
 }: MigrateOptions): Promise<AppliedMigration[]> {
   const files = await readMigrations(sqlDir);
@@ -102,6 +170,13 @@ export async function migrateDatabase({
   const admin = await connect(adminUrl);
   try {
     await admin.query('select pg_advisory_lock($1)', [RUN_LOCK]);
+    const before = await readLedger(admin);
+    // One line a deploy can take as its baseline when the API can't report it (docs/runbooks/deploy.md).
+    log(`ledger ${JSON.stringify(before.map(({ version, sha256 }) => ({ version, sha256 })))}`);
+    if (gate !== undefined) {
+      checkGate(files, before, gate);
+      log(`gate passed: baseline of ${gate.baseline.length}, ${files.length} files`);
+    }
     await bootstrap(admin, await readFile(join(sqlDir, 'bootstrap.sql'), 'utf8'), passwords);
     log('bootstrapped');
     const migrator = await connect(urlAs(adminUrl, 'enduva_migrator', passwords.enduva_migrator));
@@ -122,6 +197,18 @@ export async function migrateDatabase({
   } finally {
     await admin.end();
   }
+}
+
+/** The ledger as the superuser sees it before bootstrap; empty on a new database. */
+async function readLedger(client: pg.Client): Promise<AppliedMigration[]> {
+  const { rows } = await client.query<{ exists: boolean }>(
+    "select to_regclass('enduva_migrations.applied') is not null as exists",
+  );
+  if (rows[0]?.exists !== true) return [];
+  const ledger = await client.query<AppliedMigration>(
+    'select version, name, sha256 from enduva_migrations.applied order by version',
+  );
+  return ledger.rows;
 }
 
 /**

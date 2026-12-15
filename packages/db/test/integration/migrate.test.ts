@@ -8,7 +8,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { localPasswords } from '../../scripts/local.mjs';
-import { bootstrap, migrateDatabase } from '../../src/migrate.js';
+import { bootstrap, type MigrationGate, migrateDatabase, readMigrations } from '../../src/migrate.js';
 import { scratchDatabase, type ScratchDatabase } from './scratch-database.js';
 
 const repositorySql = fileURLToPath(new URL('../../../../db', import.meta.url));
@@ -90,6 +90,26 @@ it('refuses a short password and names the role, not the value', async () => {
     sqlDir,
   });
   await expect(run).rejects.toThrow('The password of enduva_backup needs at least 16 characters');
+});
+
+it('runs under the receipt gate only from the receipt baseline, and changes nothing when it refuses', async () => {
+  const files = await readMigrations(sqlDir);
+  const migrations = Object.fromEntries(files.map((f) => [`${f.version}_${f.name}.sql`, f.sha256]));
+  const applied = await scratch.query<{ version: string; sha256: string }>(
+    'select version, sha256 from enduva_migrations.applied order by version',
+  );
+  const withGate = (gate: MigrationGate) =>
+    migrateDatabase({ adminUrl: scratch.url, passwords: localPasswords, sqlDir, gate });
+  expect(await withGate({ baseline: applied, migrations })).toEqual([]);
+  // A baseline the database is ahead of passes too (a resumed deploy); one it differs from refuses before bootstrap.
+  expect(await withGate({ baseline: applied.slice(0, 1), migrations })).toEqual([]);
+  await scratch.query('alter role enduva_backup createdb');
+  await expect(withGate({ baseline: [], migrations: {} })).rejects.toThrow('files differ from the receipt');
+  const ahead = [...applied, { version: '29991231000000', sha256: 'f'.repeat(64) }];
+  await expect(withGate({ baseline: ahead, migrations })).rejects.toThrow('behind the receipt');
+  const rows = await scratch.query("select rolcreatedb from pg_roles where rolname = 'enduva_backup'");
+  expect(rows).toEqual([{ rolcreatedb: true }]);
+  expect(await migrate()).toEqual([]);
 });
 
 it('sends the passwords only once the server logs neither statements nor their parameters', async () => {

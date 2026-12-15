@@ -126,3 +126,6 @@ create table if not exists enduva_migrations.applied (
   applied_at timestamptz not null default now()
 );
 alter table enduva_migrations.applied owner to enduva_migrator;
+-- The API reports the ledger (`GET /v1/health/migrations`): what the deploy pipeline verifies a candidate against.
+grant usage on schema enduva_migrations to enduva_api;
+grant select (version, name, sha256) on enduva_migrations.applied to enduva_api;
