@@ -22,6 +22,7 @@ struct NutritionView: View {
     @State private var editing: SyncItem<DiaryEntryData>?
     @State private var loggingWeight = false
     @State private var recognizing: RecognitionLaunch?
+    @State private var explaining = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -168,6 +169,13 @@ struct NutritionView: View {
             case .loaded(let targets):
                 summary(totals, target: targets.target)
                 if targets.target == nil { missing(targets.missing) }
+                if let target = targets.target {
+                    Button("nutrition.breakdown.open") { explaining = true }
+                        .font(.footnote).accessibilityIdentifier("nutrition.breakdown.open")
+                        .sheet(isPresented: $explaining) {
+                            TargetBreakdownView(target: target, share: targets.activeEnergy?.share)
+                        }
+                }
                 if let target = targets.target, let active = targets.activeEnergy {
                     if let rest = target.restingKcal {
                         Text("nutrition.targets.resting \(NutritionFormat.kcal(Double(rest)))")

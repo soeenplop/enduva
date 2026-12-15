@@ -11562,6 +11562,516 @@
           }
         }
       }
+    },
+    "nutrition.breakdown.open" : {
+      "comment" : "Diary: button under the kcal target that opens its breakdown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie wird dieses Ziel berechnet?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How is this target calculated?"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.title" : {
+      "comment" : "Target breakdown sheet: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily target"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.done" : {
+      "comment" : "Target breakdown sheet: closes it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr" : {
+      "comment" : "Target breakdown: basal metabolic rate row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grundumsatz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basal metabolic rate"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr.mifflin %@ %@ %@ %@" : {
+      "comment" : "Target breakdown: Mifflin–St Jeor inputs: weight in kg, height in cm, age in years, sex.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mifflin–St Jeor: %1$@ kg, %2$@ cm, %3$@ Jahre, %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mifflin–St Jeor: %1$@ kg, %2$@ cm, %3$@ years, %4$@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.bmr.katch %@ %@" : {
+      "comment" : "Target breakdown: Katch–McArdle inputs: weight in kg, body fat in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katch–McArdle: %1$@ kg bei %2$@ %% Körperfett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katch–McArdle: %1$@ kg at %2$@ %% body fat"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.male" : {
+      "comment" : "Target breakdown: sex in the BMR inputs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "männlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "male"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.female" : {
+      "comment" : "Target breakdown: sex in the BMR inputs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weiblich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "female"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.sex.unknown" : {
+      "comment" : "Target breakdown: no sex set, the BMR uses the average of both.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlecht nicht angegeben (Mittelwert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sex not set (average of both)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.resting" : {
+      "comment" : "Target breakdown: Apple Health resting energy row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruheenergie (Apple Health)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting energy (Apple Health)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.resting.detail" : {
+      "comment" : "Target breakdown: what the resting energy row means.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statt des Grundumsatzes: Schnitt der vollständigen Tage der letzten 7 Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used instead of the basal metabolic rate: average of complete days in the last 7 days"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity" : {
+      "comment" : "Target breakdown: activity energy row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.level %@ %@" : {
+      "comment" : "Target breakdown: the activity level and its factor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: × %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: × %2$@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.fallback %@" : {
+      "comment" : "Target breakdown: measured activity without data uses a factor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Aktivkalorien aus Apple Health: × %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active calories from Apple Health yet: × %@"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.activity.measured %@" : {
+      "comment" : "Target breakdown: the share of measured active calories counted, as a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ der gemessenen Aktivkalorien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of the measured active calories"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.sedentary" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzend (überwiegend sitzend)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sedentary (mostly sitting)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.light" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leicht aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lightly active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.moderate" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mäßig aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderately active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.active" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.level.veryActive" : {
+      "comment" : "Target breakdown: activity level.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very active"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.tdee" : {
+      "comment" : "Target breakdown: daily energy expenditure sum.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesbedarf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily energy expenditure"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal" : {
+      "comment" : "Target breakdown: weight goal row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewichtsziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight goal"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.lose %@" : {
+      "comment" : "Target breakdown: weight loss pace in kg per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg pro Woche abnehmen (7.700 kcal pro kg)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lose %@ kg per week (7,700 kcal per kg)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.gain %@" : {
+      "comment" : "Target breakdown: weight gain pace in kg per week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg pro Woche zunehmen (7.700 kcal pro kg)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain %@ kg per week (7,700 kcal per kg)"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.goal.maintain" : {
+      "comment" : "Target breakdown: the goal keeps the weight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your weight"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.floor" : {
+      "comment" : "Target breakdown: the minimum intake raised the target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestzufuhr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum intake"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.floor.detail %@" : {
+      "comment" : "Target breakdown: the floor in kcal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Ziel liegt nie unter %@ kcal: deinem Grundumsatz und mindestens 1.500 kcal für Männer, sonst 1.200 kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The target never goes below %@ kcal: your basal metabolic rate, and at least 1,500 kcal for men or 1,200 kcal otherwise"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.medication" : {
+      "comment" : "Target breakdown: medication row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medikation"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medication"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.total" : {
+      "comment" : "Target breakdown: the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily target"
+          }
+        }
+      }
+    },
+    "nutrition.breakdown.note" : {
+      "comment" : "Target breakdown: accuracy and medical disclaimer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind Schätzwerte aus Bevölkerungsstudien: für eine einzelne Person können sie um etwa ein Zehntel abweichen. Keine medizinische Beratung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These are population estimates: for one person they can be off by about a tenth. Not medical advice."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
