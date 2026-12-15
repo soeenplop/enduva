@@ -532,8 +532,14 @@ variant where this ADR describes a more elaborate one (owner: a running product 
   role itself (`set role catalog_owner`, `privacy_log_owner`, `enduva_definer`).
 - **Runner:** the ledger `enduva_migrations.applied` keeps each file's SHA-256 and the runner refuses an applied file
   whose content changed. The receipt gate on the expected baseline and `GET /v1/health/migrations` are step 4.
-- **Passwords:** bootstrap reads the login passwords from transaction-local settings (`enduva.password.<role>`) that
-  the runner sets, not from psql variables, so no shell or psql is needed in the image.
+- **Passwords:** the runner computes each login's SCRAM-SHA-256 verifier and passes it in a transaction-local
+  setting (`enduva.verifier.<role>`), not a psql variable, so no shell or psql is needed in the image and no plaintext
+  password reaches the server or its log; bootstrap refuses anything but a verifier. Server logging (including
+  `auto_explain`) is off for that transaction as well.
+- **Transaction control in migrations:** the runner splits each file the way PostgreSQL's lexer does and refuses
+  transaction control and `BEGIN ATOMIC` bodies before running it. At run time, the ledger row is written first with a
+  deferred check that fails any commit before the runner marks the file complete, and the statements run one by one
+  with a transaction ID check after each.
 - **Catalog access:** the API and the worker read the catalog in their normal request or job transaction (their roles
   have `SELECT` on `catalog`). `food_catalog_app` is the login of the import jobs and the scheduled catalog sync only;
   it may replace the BLS rows, write OFF products through `catalog.off_import_products()`, prune OFF products and keep
