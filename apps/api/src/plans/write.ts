@@ -145,11 +145,12 @@ export async function updateSession(
   const status = open ? (originalDate === null ? 'planned' : 'moved') : requested;
 
   const s = merged.data;
-  const storedTargets = keepTargets ? current.targets : s.targets;
+  // Kept targets aren't written: the session read serves a readable projection of what may be stored (#605).
+  const targetsSet = keepTargets ? sql`targets` : sql`${JSON.stringify(s.targets)}::jsonb`;
   await tx.execute(
     sql`update app.planned_sessions
         set date = ${s.date}, original_date = ${originalDate}, sort_order = ${s.sortOrder}, title = ${s.title},
-            notes = ${s.notes}, targets = ${JSON.stringify(storedTargets)}::jsonb, kind = ${s.kind}, sport = ${s.sport},
+            notes = ${s.notes}, targets = ${targetsSet}, kind = ${s.kind}, sport = ${s.sport},
             routine_id = ${s.routineId}, status = ${status}
         where id = ${id}`,
   );

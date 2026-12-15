@@ -521,7 +521,9 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     await admin.execute(sql`update app.planned_sessions set targets = '{"durationS": "long"}' where id = ${id}`);
     const res = await send(user, 'patch', `/v1/planned-sessions/${id}`, { title: 'Easy' });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ title: 'Easy' });
+    // The answer is a valid session: the unreadable field reads as null, the readable ones stay.
+    expect(PlannedSession.parse(res.body)).toMatchObject({ title: 'Easy', targets: { durationS: null } });
+    expect((await sessionOf(user, id)).targets).toMatchObject({ durationS: null });
     const stored = await admin.execute<{ targets: unknown }>(
       sql`select targets from app.planned_sessions where id = ${id}`,
     );
