@@ -82,7 +82,7 @@ struct IngredientPicker: View {
                     }
                 }
             }
-            .sheet(isPresented: $recognizing, onDismiss: { if recognized { dismiss() } }) {
+            .sheet(isPresented: $recognizing, onDismiss: closeAfterRecognition) {
                 if let recognition {
                     RecognitionSheet(
                         center: recognition, date: model.date, request: nil,
@@ -141,6 +141,11 @@ struct IngredientPicker: View {
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func matches(_ name: String) -> Bool { trimmed.isEmpty || name.localizedStandardContains(trimmed) }
+
+    /// Closes the picker too once the recognition's items were added.
+    private func closeAfterRecognition() {
+        if recognized { dismiss() }
+    }
 
     private func picked(_ ingredients: [DishIngredient]) {
         add(ingredients)
