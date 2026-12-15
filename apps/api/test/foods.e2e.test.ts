@@ -38,6 +38,7 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
     this.calls.push(barcode);
     if (this.down || barcode === UNREACHABLE) throw new OffUnavailableError('down');
     if (barcode === RATE_LIMITED) throw new OffRateLimitedError('user rate limit');
+    if (barcode === '2999100000980') return { product_name: 'Empty barcode', nutriments: {} };
     if (barcode === SCANNED)
       return {
         code: SCANNED,
@@ -56,6 +57,7 @@ const offApi: OffProducts & { calls: string[]; down: boolean } = {
         code: UPC,
         lang: 'en',
         product_name: 'Test cola',
+        nutriments: { 'energy-kcal_100g': 0 },
         quantity: '330 ml',
         product_quantity_unit: 'ml',
         nutrition_data_per: '100g',
@@ -314,6 +316,14 @@ describe.skipIf(auth === undefined)('food catalog (e2e, local Supabase)', () => 
       expect((await search('q=testmusli')).items[0]).toMatchObject({ source: 'off', ref: SCANNED });
     });
 
+    it('does not cache a barcode with no nutrients', async () => {
+      expect((await get('/v1/foods/off/2999100000980')).status).toBe(404);
+      const stored = await withAdmin((client) =>
+        client.query("select from app.off_products where barcode='2999100000980'"),
+      );
+      expect(stored.rowCount).toBe(0);
+    });
+
     it('stores UPC-A zero-padded to EAN-13', async () => {
       const res = await get(`/v1/foods/off/${UPC}`);
       expect(res.status).toBe(200);
@@ -524,10 +534,12 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
     }
     await provisionFoodCatalog({ ownerUrl, appPassword });
     owner = new pg.Pool({ connectionString: ownerUrl, max: 1 });
-    await owner.query('select app.off_import_products($1::jsonb, false)', [JSON.stringify(REGRESSION_PRODUCTS)]);
+    await owner.query('select app.off_import_products($1::jsonb, false)', [
+      JSON.stringify(REGRESSION_PRODUCTS.map((product) => ({ ...product, nutriments: { fat_100g: 0 } }))),
+    ]);
     await owner.query(`
       insert into app.bls_foods (code) values ('Z999991'), ('Z999992');
-      insert into app.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{}');
+      insert into app.bls_nutrients (bls_code, values) values ('Z999991', '{"ENERCC": 370}'), ('Z999992', '{"ENERCC": 35}');
       insert into app.bls_translations (bls_code, locale, name, aliases) values
         ('Z999991', 'de', 'Hafer Flocken', '{}'), ('Z999991', 'en', 'Oat flakes', '{}'),
         ('Z999992', 'de', 'Obstpüree', '{"Apfel Mus"}');
@@ -697,7 +709,9 @@ describe.skipIf(auth === undefined)('dedicated food catalog (e2e, plain Postgres
       { code: '2999100000177', product_name_de: 'Test B', last_modified_t: 1700000000, display: { de: 'B' } },
       { code: '2999100000177', product_name_de: 'Older', last_modified_t: 'unknown', display: { de: 'Older' } },
     ];
-    await owner!.query('select app.off_import_products($1::jsonb, false)', [JSON.stringify(products)]);
+    await owner!.query('select app.off_import_products($1::jsonb, false)', [
+      JSON.stringify(products.map((product) => ({ ...product, nutriments: { fat_100g: 0 } }))),
+    ]);
     const result = await owner!.query(
       "select display->>'de' as label from app.off_products where barcode in ('2999100000160','2999100000177') order by barcode",
     );
