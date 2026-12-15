@@ -95,6 +95,8 @@ struct NutritionView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
+        // The recipe and dish forms below add ingredients by AI recognition too (#649).
+        .environment(\.recognitionCenter, recognition)
     }
 
     /// "Log weight", with the latest weight next to the scale when there is one.

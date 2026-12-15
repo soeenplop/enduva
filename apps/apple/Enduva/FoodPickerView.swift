@@ -98,7 +98,11 @@ struct FoodPickerView: View {
                 }
             }
             .navigationDestination(item: $scanned) { code in
-                BarcodeFoodView(model: model, meal: meal, barcode: code, done: { dismiss() })
+                BarcodeFoodView(model: model, barcode: code) { food in
+                    AmountView(
+                        model: model, meal: meal, source: food.source, ref: food.ref, local: food, via: .barcode,
+                        done: { dismiss() })
+                }
             }
             .sheet(isPresented: $creatingRecipe) { RecipeForm(model: model, target: .recipe(nil)) }
             .sheet(item: $editingRecipe) { recipe in RecipeForm(model: model, target: .recipe(recipe)) }

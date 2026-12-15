@@ -1,6 +1,40 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "recognition.ingredients.tooMany %lld" : {
+      "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es passen nur noch %lld Zutaten dazu. Lass einige Bestandteile weg."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %lld more ingredients fit. Leave out some items."
+          }
+        }
+      }
+    },
+    "recognition.ingredients.confirm" : {
+      "comment" : "Recognition review for a recipe or dish: adds the kept items as ingredients.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Zutaten hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add as ingredients"
+          }
+        }
+      }
+    },
     "foodPref.country" : {
       "localizations" : {
         "de" : {

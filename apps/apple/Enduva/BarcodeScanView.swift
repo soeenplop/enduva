@@ -106,12 +106,12 @@ private struct DataScanner: UIViewControllerRepresentable {
     }
 }
 
-/// A scanned barcode: its food to log, or, if the catalog doesn't know it, a custom food to create.
-struct BarcodeFoodView: View {
+/// A scanned barcode: its food, to log to the diary or add to a recipe or dish (`found`, #649), or, if the catalog
+/// doesn't know it, a custom food to create.
+struct BarcodeFoodView<Found: View>: View {
     let model: NutritionModel
-    let meal: DiaryMeal
     let barcode: String
-    let done: () -> Void
+    @ViewBuilder let found: (LoggableFood) -> Found
 
     @State private var lookup: NutritionModel.BarcodeLookup?
     @State private var creating = false
@@ -120,9 +120,7 @@ struct BarcodeFoodView: View {
         Group {
             switch lookup {
             case .found(let food):
-                AmountView(
-                    model: model, meal: meal, source: food.source, ref: food.ref, local: food, via: .barcode, done: done
-                )
+                found(food)
             case .notFound:
                 message("nutrition.barcode.notFound \(barcode)") {
                     Button("nutrition.barcode.create") { creating = true }
