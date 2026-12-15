@@ -129,13 +129,22 @@ public final class NutritionWidgetPublisher {
         reload()
     }
 
-    /// Writes `snapshot` if it belongs to the bound account and differs from the stored one. Targets that are unknown
-    /// now (offline) keep the ones stored for the same day.
-    public func publish(_ snapshot: NutritionWidgetSnapshot) {
+    /// Publishes today as `diary`'s store has it, never a screen's half-loaded day, so backgrounding the app before
+    /// the diary loaded keeps the real totals. A failed read writes nothing. `target` is what the API answered for
+    /// today; `targetsKnown` false (offline, a failed or no read) keeps the targets stored for the day.
+    public func publish(today diary: Diary, target: DailyNutritionTarget?, targetsKnown: Bool) async {
+        guard let day = try? await diary.day(diary.today) else { return }
+        publish(NutritionWidgetSnapshot(account: diary.account, day: day, target: target), targetsKnown: targetsKnown)
+    }
+
+    /// Writes `snapshot` if it belongs to the bound account and differs from the stored one. Its targets replace the
+    /// stored ones when `targetsKnown`, so an answer without a target (a profile value missing) clears them; otherwise
+    /// the targets stored for the same day are kept.
+    public func publish(_ snapshot: NutritionWidgetSnapshot, targetsKnown: Bool) {
         guard snapshot.account == account else { return }
         var snapshot = snapshot
         let stored = store.read()
-        if snapshot.targets == nil, let stored, stored.account == snapshot.account, stored.date == snapshot.date {
+        if !targetsKnown, let stored, stored.account == snapshot.account, stored.date == snapshot.date {
             snapshot.targets = stored.targets
         }
         guard snapshot != stored, (try? store.write(snapshot)) != nil else { return }

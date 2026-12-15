@@ -19,11 +19,11 @@ struct RootView: View {
         }
         // The widgets never show a signed-out account's diary, also after a sign-out that ended an earlier launch.
         .task {
-            if auth.state == .signedOut { HealthSyncController.nutritionWidget.clear() }
+            if auth.state == .signedOut { healthSync.nutritionWidget.clear() }
         }
         .onChange(of: auth.state) { _, state in
             guard state == .signedOut else { return }
-            HealthSyncController.nutritionWidget.clear()
+            healthSync.nutritionWidget.clear()
             Task { await healthSync.disableBackgroundSync() }
         }
         .onChange(of: healthDataWithdrawn) { _, withdrawn in

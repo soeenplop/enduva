@@ -169,6 +169,31 @@ import Testing
         #expect(try ActivityEntity.decode(payload) == refreshed)
     }
 
+    /// The nutrition widgets' snapshot goes when an account switch starts (#668): a setup for the next account that
+    /// never completes leaves nothing readable, and a late write of the previous account's diary is dropped.
+    @Test func anAccountSwitchClearsTheWidgetSnapshotBeforeTheNextAccountIsSetUp() async throws {
+        let auth = signedInAsA()
+        let controller = HealthSyncController(healthStore: UnavailableHealthStore())
+        let store = NutritionWidgetStore(
+            file: FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID()).json"))
+        controller.nutritionWidget = NutritionWidgetPublisher(store: store) {}
+        let accountA = try #require(UUID(uuidString: profileA.id))
+        await controller.configure(
+            accountId: accountA, session: auth.sessionId, auth: auth, consents: ConsentsModel(auth: auth))
+        let snapshotA = NutritionWidgetSnapshot(
+            account: accountA, date: "2026-12-15", kcal: 900, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 0, targets: nil)
+        controller.nutritionWidget.publish(snapshotA, targetsKnown: true)
+        #expect(store.read() == snapshotA)
+        let sessionA = auth.sessionId
+        await switchToB(auth)
+        // B's setup runs with a session that is no longer current, so it never opens B's diary.
+        await controller.configure(
+            accountId: UUID(), session: sessionA, auth: auth, consents: ConsentsModel(auth: auth))
+        #expect(store.read() == nil)
+        controller.nutritionWidget.publish(snapshotA, targetsKnown: true)
+        #expect(store.read() == nil)
+    }
+
     private let profileA = Profile(
         id: UUID().uuidString.lowercased(), goals: [], locale: .en, localeChosen: true, timeZone: "Europe/Berlin",
         role: .user, version: 1)

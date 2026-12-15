@@ -67,31 +67,55 @@ import Testing
         var reloads = 0
         let publisher = NutritionWidgetPublisher(store: store) { reloads += 1 }
         publisher.bind(account: account)
-        publisher.publish(snapshot(account, targets: targets))
+        publisher.publish(snapshot(account, targets: targets), targetsKnown: true)
         var offline = snapshot(account, targets: nil)
         offline.waterMl = 1_000
-        publisher.publish(offline)
+        publisher.publish(offline, targetsKnown: false)
         #expect(store.read()?.targets == targets && store.read()?.waterMl == 1_000)
-        publisher.publish(offline)
+        publisher.publish(offline, targetsKnown: false)
         #expect(reloads == 2)
         // A new day doesn't carry over yesterday's targets.
-        publisher.publish(snapshot(account, date: "2026-12-16", targets: nil))
+        publisher.publish(snapshot(account, date: "2026-12-16", targets: nil), targetsKnown: false)
         #expect(store.read()?.targets == nil)
+    }
+
+    @Test func anAnswerWithoutATargetClearsTheStoredTargets() {
+        let store = store()
+        let publisher = NutritionWidgetPublisher(store: store) {}
+        publisher.bind(account: account)
+        publisher.publish(snapshot(account, targets: targets), targetsKnown: true)
+        publisher.publish(snapshot(account, targets: nil), targetsKnown: true)
+        #expect(store.read()?.targets == nil && store.read()?.kcal == 1_234.4)
+    }
+
+    /// The day comes from the diary's store, whatever a screen has loaded.
+    @Test func publishesTodayFromTheDiarysStore() async throws {
+        let engine = try SyncEngine(
+            container: SyncEngine.inMemoryContainer(), account: account, transport: FakeSyncServer())
+        let diary = Diary(engine: engine)
+        try await diary.quickAdd(
+            name: nil, nutrients: DiaryNutrients(energyKcal: 500), meal: .breakfast, date: diary.today)
+        try await diary.addWater(ml: 250, date: diary.today)
+        let store = store()
+        let publisher = NutritionWidgetPublisher(store: store) {}
+        publisher.bind(account: account)
+        await publisher.publish(today: diary, target: nil, targetsKnown: false)
+        #expect(store.read()?.date == diary.today && store.read()?.kcal == 500 && store.read()?.waterMl == 250)
     }
 
     @Test func signOutClearsTheSnapshotAndDropsLateWritesOfTheOldAccount() {
         let store = store()
         let publisher = NutritionWidgetPublisher(store: store) {}
         publisher.bind(account: account)
-        publisher.publish(snapshot(account, targets: targets))
+        publisher.publish(snapshot(account, targets: targets), targetsKnown: true)
         publisher.clear()
         #expect(store.read() == nil)
         // A diary load of the signed-out account that finishes late writes nothing.
-        publisher.publish(snapshot(account, targets: targets))
+        publisher.publish(snapshot(account, targets: targets), targetsKnown: true)
         #expect(store.read() == nil)
         // Another account's writes are refused while this one is bound, and its snapshot is removed on binding.
         publisher.bind(account: other)
-        publisher.publish(snapshot(account, targets: targets))
+        publisher.publish(snapshot(account, targets: targets), targetsKnown: true)
         #expect(store.read() == nil)
         try? store.write(snapshot(account, targets: targets))
         let next = NutritionWidgetPublisher(store: store) {}
