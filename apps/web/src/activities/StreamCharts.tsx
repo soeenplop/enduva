@@ -32,10 +32,11 @@ const FILL: Record<ChartKind, string> = {
   elevation: 'color-mix(in srgb, var(--enduva-color-primary-container) 18%, transparent)',
 };
 
-function chartTitle(kind: ChartKind): string {
-  switch (kind) {
+function chartTitle(series: ChartSeries): string {
+  switch (series.kind) {
     case 'pace':
-      return m.activity_chart_pace();
+      // The axis shows bare clock values: the title carries the unit, as on iOS (`Pace (min/km)`).
+      return `${m.activity_chart_pace()} (min/${(series.unitM ?? 1000) === 1000 ? 'km' : `${series.unitM} m`})`;
     case 'speed':
       return m.activity_chart_speed();
     case 'heartRate':
@@ -113,7 +114,7 @@ function SeriesChart({ series }: Readonly<{ series: ChartSeries }>) {
   const geometry = useMemo(() => buildChartGeometry(series, CHART_BOX), [series]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const title = chartTitle(series.kind);
+  const title = chartTitle(series);
   // For inverted pace charts, `min` seconds is the fastest pace and `max` seconds is the slowest.
   const minText = formatChartValue(series, series.min, locale);
   const avgText = formatChartValue(series, series.avg, locale);
