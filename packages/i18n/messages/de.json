@@ -936,6 +936,7 @@
   "diary_unit": "Einheit",
   "diary_unit_g": "Gramm",
   "diary_unit_ml": "Milliliter",
+  "diary_whole_package": "Gesamt",
   "diary_amount": "Menge",
   "diary_amount_invalid": "Gib eine Menge über 0 ein (höchstens 10 kg oder 100 Portionen).",
   "diary_log_submit": "Ins Tagebuch eintragen",

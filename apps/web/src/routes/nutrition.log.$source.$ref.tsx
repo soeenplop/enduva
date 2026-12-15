@@ -26,6 +26,7 @@ import { addEntry, addFavourite, removeFavourite } from '../nutrition/diary.func
 import { formatDay, grams, kcal, mealName, ServingQuickPicks, useToday, writeErrorText } from '../nutrition/DiaryUi';
 import { customFoodsQuery, diaryLastLoggedQuery, favouritesQuery, foodQuery, loaded } from '../nutrition/queries';
 import { Attributions, formatAmount, kcalPer100, servingName } from '../nutrition/ui';
+import { WholePackageButton } from '../nutrition/WholePackageButton';
 import { type Status, useWrite } from '../nutrition/write';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -264,6 +265,15 @@ function LogForm({
             </select>
           </label>
         </div>
+        <WholePackageButton
+          food={food}
+          unit={unit}
+          count={count}
+          onSelect={() => {
+            setUnit('package');
+            setQuantity('1');
+          }}
+        />
         {unit !== 'base' && (
           <ServingQuickPicks current={count} onSelect={(value) => setQuantity(formatQuantityInput(value))} />
         )}
