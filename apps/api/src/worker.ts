@@ -13,8 +13,8 @@
 // `HEVY_KEY_ENCRYPTION_KEY`, it works the `hevy-sync` queue (src/hevy/sync.ts). With an AI
 // provider, it writes the pending activity and workout analyses (src/ai/training/analysis.ts, workout-analysis.ts) every
 // `ANALYSIS_INTERVAL_MS` and works
-// the pending food recognitions (src/ai/nutrition/recognition.ts) every `RECOGNITION_INTERVAL_MS`; with Storage, the
-// hourly cleanup also sweeps meal photos past their retention.
+// the pending food recognitions (src/ai/nutrition/recognition.ts) every `RECOGNITION_INTERVAL_MS`; with Storage, it
+// sweeps meal photos no recognition needs any more every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -54,7 +54,7 @@ import { openAiModels } from './ai/models.js';
 import { analysePending } from './ai/training/analysis.js';
 import { analysePendingWorkouts } from './ai/training/workout-analysis.js';
 import { analyseOverallPending } from './ai/overall/analysis.js';
-import { recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
+import { MEAL_PHOTO_SWEEP_INTERVAL_MINUTES, recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { workerRetryWithinQuota } from './ai/usage.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
@@ -179,16 +179,29 @@ const purgeSyncData = async (): Promise<void> => {
     logger.error({ err: safeError(error) }, 'activity import cleanup failed, retrying on the next run');
     captureError(error);
   }
+};
+await purgeSyncData();
+const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);
+
+// Meal photos (#590): swept every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`, not hourly, so a Storage write that finishes
+// after the API aborted its upload (and found the recognition gone, finished or its account deleted) is removed within
+// minutes. The bucket only holds photos still waiting for their first call, so a run is cheap; runs don't overlap.
+let mealPhotoSweepRunning = false;
+const sweepPhotos = async (): Promise<void> => {
+  if (streamStorage === undefined || mealPhotoSweepRunning) return;
+  mealPhotoSweepRunning = true;
   try {
     const removed = await sweepMealPhotos(db, streamStorage);
     if (removed > 0) logger.info({ removed }, 'meal photos swept');
   } catch (error) {
     logger.error({ err: safeError(error), ...statusOf(error) }, 'meal photo sweep failed, retrying on the next run');
     captureError(error);
+  } finally {
+    mealPhotoSweepRunning = false;
   }
 };
-await purgeSyncData();
-const syncPurgeTimer = setInterval(() => void purgeSyncData(), SYNC_PURGE_INTERVAL_MS);
+await sweepPhotos();
+const mealPhotoSweepTimer = setInterval(() => void sweepPhotos(), MEAL_PHOTO_SWEEP_INTERVAL_MINUTES * 60_000);
 
 // File imports (ADR-0003 → File import), one at a time per worker: parsing runs in its own thread. Only the job id and
 // the outcome code are logged, never file content. A failure that isn't the file's is retried by pg-boss and recorded
@@ -567,6 +580,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(deletionTimer);
     clearInterval(authReconcileTimer);
     clearInterval(syncPurgeTimer);
+    clearInterval(mealPhotoSweepTimer);
     clearInterval(loadTimer);
     clearInterval(analysisTimer);
     clearInterval(recognitionTimer);

@@ -7,9 +7,9 @@
 //
 // Photo retention: a meal photo (`meal-photos/<user_id>/<id>`) is uploaded through a short-lived API upload link,
 // sent once without its metadata in the first call, and deleted right after it, whatever the outcome; the refinement
-// doesn't need it. The hourly sweep (`sweepMealPhotos`) removes any recognition photo whose recognition is no longer
-// awaiting a photo or its first call (or whose account is deleted/deleting), and any other object older than
-// `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, unknown paths). A photo a queued first call still needs is
+// doesn't need it. The sweep (`sweepMealPhotos`, every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`) removes any recognition
+// photo whose recognition is no longer awaiting a photo or its first call (or whose account is deleted/deleting), and
+// any other object older than `MEAL_PHOTO_RETENTION_HOURS` (label scans never read, unknown paths). A photo a queued first call still needs is
 // kept however old, so a worker outage doesn't turn into `photo_missing`.
 //
 // Dishes (#612): the model groups a dish's ingredients. A recognition created with `dishes` stores the groups
@@ -55,6 +55,12 @@ export const mealPhotoPath = (userId: string, recognitionId: string) =>
 export const MEAL_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 /** Longest any object in `meal-photos` is kept (label scans still use 2-hour Storage upload URLs). */
 export const MEAL_PHOTO_RETENTION_HOURS = 3;
+/**
+ * How often the worker runs `sweepMealPhotos` (#590). Short, because it is also what reconciles a Storage write that
+ * finished after the API aborted its upload: such a photo can land after its recognition finished or failed, after a
+ * consent withdrawal removed it, or after the account was deleted, and only the sweep removes it then.
+ */
+export const MEAL_PHOTO_SWEEP_INTERVAL_MINUTES = 5;
 
 const MAX_ITEMS = 40;
 const MAX_QUESTIONS = 3;

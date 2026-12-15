@@ -757,6 +757,21 @@ describe.skipIf(auth === undefined)('AI food recognition (e2e, local Supabase)',
     expect(await storage.download(MEAL_PHOTO_BUCKET, deletedLabelPath)).toBeUndefined();
   });
 
+  it('sweeps a photo whose aborted upload finished in Storage only after its recognition failed (#590)', async () => {
+    const user = await newUser('health_data', 'ai_nutrition');
+    const { recognition } = AiRecognitionUpload.parse((await create(user, { photo: true, text: 'Pizza' })).body);
+    // The upload was aborted (`503`), the client submitted anyway and the worker found no photo.
+    await submit(user, recognition.id);
+    expect((await work(user, recognition.id, 'nutrition-recognition-photo-de')).outcome).toBe('failed');
+    // Then the aborted Storage write lands.
+    const path = `${user.userId}/${recognition.id}`;
+    await storage.upload(MEAL_PHOTO_BUCKET, path, TEST_PHOTO, 'image/jpeg');
+
+    expect(await sweepMealPhotos(worker, storage)).toBeGreaterThanOrEqual(1);
+    expect(await storage.download(MEAL_PHOTO_BUCKET, path)).toBeUndefined();
+    expect(await view(user, recognition.id)).toMatchObject({ status: 'failed', error: 'photo_missing' });
+  });
+
   it('releases an abandoned upload’s quota reservation at the submission deadline', async () => {
     const user = await newUser('health_data', 'ai_nutrition');
     const abandonedId = crypto.randomUUID();

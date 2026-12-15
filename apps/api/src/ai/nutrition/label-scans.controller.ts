@@ -35,8 +35,8 @@ type Claims = NonNullable<IdentifiedRequest['claims']>;
  * Nutrition label scans (#472): a photo of a nutrition facts table pre-fills the custom-food form. The photo takes the
  * 3.8a path (a signed upload into `meal-photos/<user_id>/labels/<id>`, metadata stripped, sent once through the egress gate
  * on the vision model, counted against the quota), but the read is synchronous like routine generation: the user
- * waits on the form. The photo is deleted right after the read, whatever its outcome; the hourly sweep removes one
- * that was never read. Nothing is stored: the client saves the custom food through the custom-food API.
+ * waits on the form. The photo is deleted right after the read, whatever its outcome; the meal photo sweep removes
+ * one that was never read. Nothing is stored: the client saves the custom food through the custom-food API.
  */
 @Controller('ai/nutrition/label-scans')
 export class NutritionLabelScansController {
