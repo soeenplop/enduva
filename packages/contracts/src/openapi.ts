@@ -42,6 +42,8 @@ import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
 import {
+  CombineEntriesRequest,
+  CombineEntriesResult,
   CookRecipe,
   CustomFood,
   CustomFoodData,
@@ -57,6 +59,8 @@ import {
   DishPortionRequest,
   DishPortionResult,
   DishRestRequest,
+  DishTitleRequest,
+  DishTitleSuggestion,
   DishToRecipeRequest,
   DishToRecipeResult,
   FavouriteFood,
@@ -1348,6 +1352,20 @@ export const openApiDocument = createDocument(
       },
       '/v1/custom-foods': customFoodPaths.collection,
       '/v1/custom-foods/{id}': customFoodPaths.item,
+      '/v1/ai/nutrition/dish-titles': {
+        post: {
+          operationId: 'suggestDishTitle',
+          summary: 'Suggest a name for a dish of the given foods',
+          description:
+            'One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.',
+          requestBody: { required: true, content: { 'application/json': { schema: DishTitleRequest } } },
+          responses: {
+            '200': json('The suggested name', DishTitleSuggestion, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/ai/nutrition/label-scans': {
         post: {
           operationId: 'createNutritionLabelScan',
@@ -1429,6 +1447,29 @@ export const openApiDocument = createDocument(
       },
       '/v1/dishes': dishPaths.collection,
       '/v1/dishes/{id}': dishPaths.item,
+      '/v1/dishes/from-entries': {
+        post: {
+          operationId: 'combineDiaryEntries',
+          summary: 'Combine logged foods into a dish',
+          description:
+            'In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.',
+          requestBody: { required: true, content: { 'application/json': { schema: CombineEntriesRequest } } },
+          responses: {
+            '201': json(
+              'The dish and the entry that replaces the combined ones',
+              CombineEntriesResult,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem(
+              '`bad_request`: invalid body, entries of different days, or an entry that can’t be combined',
+            ),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: an entry doesn’t exist (any more)'),
+            '412': problem('`precondition_failed`: an entry changed since the given version'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/dishes/{id}/portions': {
         post: {
           operationId: 'logDishPortion',
