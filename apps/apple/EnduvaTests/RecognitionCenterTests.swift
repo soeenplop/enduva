@@ -48,7 +48,8 @@ import Testing
         #expect(await queue.all().isEmpty)
 
         // A start for a closed sheet stores nothing.
-        let late = await center.start(text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredients: session)
+        let late = await center.start(
+            text: "Chili", photo: nil, meal: .dinner, date: "2026-12-08", ingredients: session)
         if case .started = late { Issue.record("A closed sheet's recognition started") }
         #expect(await queue.all().isEmpty)
     }
