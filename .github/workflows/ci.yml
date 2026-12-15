@@ -278,7 +278,7 @@ jobs:
   # One macOS runner for the Xcode project (0.11a): build the iPhone app, which embeds and so also builds the Watch
   # app, run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch tests"), then the
   # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
-  # iOS/watchOS 27, so this needs Xcode 27.2 (XCODE_VERSION).
+  # iOS/watchOS 27, so this needs Xcode 27.2 or newer (XCODE_VERSIONS, in order of preference).
   # Runner (docs/runbooks/apple-ci.md): pushes and pull requests from this repository run on the owner's self-hosted
   # Mac (mac-runner labels); fork pull requests always run on the GitHub-hosted `xcode-27` image, and so does
   # everything while the repository variable APPLE_SELF_HOSTED is 'false' (set it when the Mac is offline).
@@ -295,7 +295,8 @@ jobs:
         && fromJSON('["self-hosted","macOS","ARM64","mac-runner"]') || 'xcode-27' }}
     timeout-minutes: 45
     env:
-      XCODE_VERSION: '27.2'
+      # Accepted Xcode versions, preferred first: the self-hosted Mac has 27.3, the hosted `xcode-27` image 27.2.
+      XCODE_VERSIONS: '27.3 27.2'
     defaults:
       run:
         working-directory: apps/apple
@@ -305,18 +306,20 @@ jobs:
           persist-credentials: false
       # The hosted image has /Applications/Xcode_<version>.app; on the self-hosted Mac, any installed Xcode of that
       # version counts (e.g. /Applications/Xcode.app).
-      - name: Select Xcode ${{ env.XCODE_VERSION }}
+      - name: Select Xcode (${{ env.XCODE_VERSIONS }})
         run: |
-          for app in "/Applications/Xcode_$XCODE_VERSION.app" /Applications/Xcode*.app; do
-            [ -d "$app/Contents/Developer" ] || continue
-            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
-            if [ "$version" = "$XCODE_VERSION" ]; then
-              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-              echo "Using $app"
-              exit 0
-            fi
+          for wanted in $XCODE_VERSIONS; do
+            for app in "/Applications/Xcode_$wanted.app" /Applications/Xcode*.app; do
+              [ -d "$app/Contents/Developer" ] || continue
+              version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+              if [ "$version" = "$wanted" ]; then
+                echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+                echo "Using $app ($version)"
+                exit 0
+              fi
+            done
           done
-          echo "::error::No Xcode $XCODE_VERSION in /Applications on runner $RUNNER_NAME. Install it there."
+          echo "::error::No Xcode in /Applications on runner $RUNNER_NAME matches $XCODE_VERSIONS. Install one there."
           exit 1
       - name: Toolchain versions
         run: |
