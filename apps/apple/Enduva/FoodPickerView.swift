@@ -26,6 +26,13 @@ struct FoodPickerView: View {
         NavigationStack {
             List {
                 if !trimmed.isEmpty { searchSection }
+                DishDraftSection(drafts: model.drafts, recipes: model.recipes) { target in
+                    switch target {
+                    case .newRecipe: creatingRecipe = true
+                    case .recipe(let id): editingRecipe = model.recipes.first { $0.id == id }
+                    case .newDish: creatingDish = true
+                    }
+                }
                 leftoversSection
                 if !favourites.isEmpty {
                     Section("nutrition.favourites") {

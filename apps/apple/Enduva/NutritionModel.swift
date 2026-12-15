@@ -47,6 +47,8 @@ final class NutritionModel {
     private(set) var entryFoods: [String: LoggableFood] = [:]
 
     @ObservationIgnored let diary: Diary
+    /// The recipe or dish being created or edited and not saved yet (#663).
+    @ObservationIgnored let drafts: DishDraftStore
     @ObservationIgnored private let remote: any NutritionRemote
     /// Sends the outbox and pulls; nil when no sync ran (e.g. signed out).
     @ObservationIgnored private let sync: @MainActor () async -> SyncOutcome?
@@ -61,9 +63,11 @@ final class NutritionModel {
 
     init(
         diary: Diary, remote: any NutritionRemote, sync: @escaping @MainActor () async -> SyncOutcome?,
-        health: HealthNutritionSync? = nil, activeEnergy: HealthActiveEnergySync? = nil
+        health: HealthNutritionSync? = nil, activeEnergy: HealthActiveEnergySync? = nil,
+        drafts: DishDraftStore = DishDraftStore()
     ) {
         self.diary = diary
+        self.drafts = drafts
         self.remote = remote
         self.sync = sync
         self.health = health

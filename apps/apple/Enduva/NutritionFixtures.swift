@@ -119,7 +119,11 @@
                 } catch {
                     fatalError("The fixture's in-memory store failed: \(error)")
                 }
-                model = NutritionModel(diary: Diary(engine: engine), remote: server, sync: { await engine.sync() })
+                // The fixtures keep their dish draft apart from the app's, and start without one.
+                let drafts = DishDraftStore(defaults: UserDefaults(suiteName: "enduva.fixtures") ?? .standard)
+                drafts.clear()
+                model = NutritionModel(
+                    diary: Diary(engine: engine), remote: server, sync: { await engine.sync() }, drafts: drafts)
                 recognition = RecognitionCenter(
                     nutrition: model, queue: RecognitionQueue(directory: nil),
                     remote: RecognitionFixtures.MockAI(server: server), access: { .allowed })
