@@ -545,9 +545,16 @@ export const labelScanLock = (userId: string, scanId: string) =>
  * recognition still `awaiting_upload` past the submit deadline is failed with `upload_missing` there first, under its
  * row lock, so a submit that holds the row finishes first and one that comes later finds it failed: the sweep never
  * removes a photo a submit has just queued. An over-age first call claimed by a run within its lease is left to that
- * run, which deletes the photo itself; the claim fails it once the sweep did. Returns how many were removed.
+ * run, which deletes the photo itself; the claim fails it once the sweep did. A user whose check or removal fails
+ * (one batched Storage call per user) goes to `onUserError` and is retried on the next run; the sweep goes on with the
+ * next user, so one failure never holds back everyone else's photos. Returns how many were removed.
  */
-export async function sweepMealPhotos(db: Database, storage: Storage, now = new Date()): Promise<number> {
+export async function sweepMealPhotos(
+  db: Database,
+  storage: Storage,
+  onUserError: (userId: string, error: unknown) => void,
+  now = new Date(),
+): Promise<number> {
   const retentionCutoff = now.getTime() - MEAL_PHOTO_RETENTION_HOURS * 3_600_000;
   const unknownCutoff = now.getTime() - UNKNOWN_PHOTO_GRACE_MS;
   const stale: string[] = [];
@@ -571,7 +578,17 @@ export async function sweepMealPhotos(db: Database, storage: Storage, now = new 
   }
   let removed = 0;
   for (const [userId, { recognitions, labels }] of byUser) {
-    removed += await withWorkerTx(db, userId, async (tx) => {
+    try {
+      removed += await sweepUser(userId, recognitions, labels);
+    } catch (error) {
+      onUserError(userId, error);
+    }
+  }
+  if (stale.length > 0) await storage.remove(MEAL_PHOTO_BUCKET, stale);
+  return removed + stale.length;
+
+  function sweepUser(userId: string, recognitions: { path: string; id: string }[], labels: Label[]) {
+    return withWorkerTx(db, userId, async (tx) => {
       const active = await isAccountActive(tx);
       const remove: string[] = [];
       if (!active) remove.push(...recognitions.map((r) => r.path));
@@ -611,6 +628,4 @@ export async function sweepMealPhotos(db: Database, storage: Storage, now = new 
       return remove.length;
     });
   }
-  if (stale.length > 0) await storage.remove(MEAL_PHOTO_BUCKET, stale);
-  return removed + stale.length;
 }

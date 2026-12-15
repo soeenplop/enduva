@@ -191,7 +191,13 @@ const sweepPhotos = async (): Promise<void> => {
   if (streamStorage === undefined || mealPhotoSweepRunning) return;
   mealPhotoSweepRunning = true;
   try {
-    const removed = await sweepMealPhotos(db, streamStorage);
+    const removed = await sweepMealPhotos(db, streamStorage, (userId, error) => {
+      logger.error(
+        { err: safeError(error), ...statusOf(error) },
+        'meal photo sweep failed for a user, retrying on the next run',
+      );
+      captureError(error, { userId });
+    });
     if (removed > 0) logger.info({ removed }, 'meal photos swept');
   } catch (error) {
     logger.error({ err: safeError(error), ...statusOf(error) }, 'meal photo sweep failed, retrying on the next run');

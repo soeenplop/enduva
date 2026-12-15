@@ -61,6 +61,10 @@ vi.mock('@enduva/db', async (importOriginal) => {
 });
 
 const USER = '00000000-0000-4000-8000-000000000001';
+/** A sweep in a test fails on any user's error. */
+const failOnUserError = (_userId: string, error: unknown) => {
+  throw error;
+};
 const CHEESE = { de: /Käse/, en: /cheese/i } as const;
 const total = (items: readonly { grams: number }[]) => items.reduce((sum, item) => sum + item.grams, 0);
 
@@ -417,7 +421,7 @@ describe('meal photos', () => {
       remove: async (_bucket: string, paths: readonly string[]) => void removed.push(...paths),
     } as unknown as Storage;
 
-    expect(await sweepMealPhotos({} as Database, storage, now)).toBe(5);
+    expect(await sweepMealPhotos({} as Database, storage, failOnUserError, now)).toBe(5);
     expect(removed.sort()).toEqual(
       [oldLabel, `${activeUser}/${finishedId}`, `${deletedUser}/${deletedId}`, deletedLabel, 'u/stale-unknown'].sort(),
     );
