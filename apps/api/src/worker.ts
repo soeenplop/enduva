@@ -14,7 +14,8 @@
 // provider, it writes the pending activity and workout analyses (src/ai/training/analysis.ts, workout-analysis.ts) every
 // `ANALYSIS_INTERVAL_MS` and works
 // the pending food recognitions (src/ai/nutrition/recognition.ts) every `RECOGNITION_INTERVAL_MS`; with Storage, it
-// sweeps meal photos no recognition needs any more every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`.
+// sweeps meal photos no recognition needs any more every `MEAL_PHOTO_SWEEP_INTERVAL_MINUTES`. It queues the weekly
+// plan adaptations hourly and works them (src/plans/adaptation.ts), with the AI explanation when a provider is set.
 import { createDatabase } from '@enduva/db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import type pg from 'pg';
@@ -53,6 +54,7 @@ import { analysePendingWorkouts } from './ai/training/workout-analysis.js';
 import { analyseOverallPending } from './ai/overall/analysis.js';
 import { MEAL_PHOTO_SWEEP_INTERVAL_MINUTES, recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { workerRetryWithinQuota } from './ai/usage.js';
+import { adaptPendingPlans, queueDueAdaptations } from './plans/adaptation.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
 import {
@@ -400,6 +402,49 @@ if (aiModels !== undefined) {
   recognitionTimer = setInterval(() => void recognize(), RECOGNITION_INTERVAL_MS);
 }
 
+// Weekly plan adaptation (task 4.5): every hour the current week of each active plan past its first week is queued
+// once (the user's local week boundary passes at different hours), and pending adaptations, also requested ones, are
+// worked every `ADAPTATION_INTERVAL_MS`. Without an AI provider the rule-based adaptation runs alone. One run at a
+// time; counts only in the log.
+const ADAPTATION_QUEUE_INTERVAL_MS = 60 * 60 * 1000;
+const ADAPTATION_INTERVAL_MS = 15_000;
+const adaptationDeps = {
+  db,
+  models: aiModels,
+  quota: env.AI_DAILY_QUOTA,
+  beforeRetry: workerRetryWithinQuota(env.AI_DAILY_QUOTA),
+};
+let adapting = false;
+const adaptPlans = async (): Promise<void> => {
+  if (adapting) return;
+  adapting = true;
+  try {
+    const jobs = await adaptPendingPlans(adaptationDeps, (error) => {
+      logger.error({ err: safeError(error) }, 'a plan adaptation failed');
+      captureError(error);
+    });
+    if (jobs > 0) logger.info({ jobs }, 'plan adaptations worked');
+  } catch (error) {
+    logger.error({ err: safeError(error) }, 'listing plan adaptations failed, retrying on the next run');
+    captureError(error);
+  } finally {
+    adapting = false;
+  }
+};
+const queueAdaptations = async (): Promise<void> => {
+  try {
+    const queued = await queueDueAdaptations(db);
+    if (queued > 0) logger.info({ queued }, 'weekly plan adaptations queued');
+  } catch (error) {
+    logger.error({ err: safeError(error) }, 'queueing plan adaptations failed, retrying on the next run');
+    captureError(error);
+  }
+  await adaptPlans();
+};
+await queueAdaptations();
+const adaptationQueueTimer = setInterval(() => void queueAdaptations(), ADAPTATION_QUEUE_INTERVAL_MS);
+const adaptationTimer = setInterval(() => void adaptPlans(), ADAPTATION_INTERVAL_MS);
+
 // Account deletion needs the Auth Admin API, and it and the data export need Storage. Without the credentials (local
 // image checks) neither runs; requested deletions and exports stay pending, and deleted accounts stay refused.
 const DELETION_INTERVAL_MS = 15_000;
@@ -559,6 +604,8 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(analysisTimer);
     clearInterval(recognitionTimer);
     clearInterval(hevyTimer);
+    clearInterval(adaptationQueueTimer);
+    clearInterval(adaptationTimer);
     void boss
       .stop()
       .then(() => pool.end())

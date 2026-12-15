@@ -4867,7 +4867,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, plan_not_active, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -4879,7 +4879,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, plan_not_active, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -6132,6 +6132,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/sessions`.
             public var sessions: [Components.Schemas.PlannedSession]
+            /// The latest weekly adaptation, if any; only with an active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/adaptation`.
+            public var adaptation: Components.Schemas.PlanAdaptation?
             /// Creates a new `TrainingPlanDetail`.
             ///
             /// - Parameters:
@@ -6148,6 +6152,7 @@ extension Components {
             ///   - createdAt:
             ///   - updatedAt:
             ///   - sessions: By day, then order
+            ///   - adaptation: The latest weekly adaptation, if any; only with an active `health_data` consent
             public init(
                 id: Swift.String,
                 name: Swift.String,
@@ -6161,7 +6166,8 @@ extension Components {
                 aiModel: Swift.String? = nil,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date,
-                sessions: [Components.Schemas.PlannedSession]
+                sessions: [Components.Schemas.PlannedSession],
+                adaptation: Components.Schemas.PlanAdaptation? = nil
             ) {
                 self.id = id
                 self.name = name
@@ -6176,6 +6182,7 @@ extension Components {
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
                 self.sessions = sessions
+                self.adaptation = adaptation
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -6191,6 +6198,7 @@ extension Components {
                 case createdAt
                 case updatedAt
                 case sessions
+                case adaptation
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSession`.
@@ -6663,6 +6671,158 @@ extension Components {
                 case distanceM
                 case zone
                 case workout
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanAdaptation`.
+        public struct PlanAdaptation: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/planId`.
+            public var planId: Swift.String
+            /// The first day of the plan week it adapts (7-day blocks from the plan’s start)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/weekStart`.
+            public var weekStart: Swift.String
+            /// Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/status`.
+            public var status: Swift.String
+            /// Known values: `scheduled` (the weekly run), `manual` (the user asked)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/trigger`.
+            public var trigger: Swift.String
+            /// Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/reasons`.
+            public var reasons: [Swift.String]
+            /// The share of the planned volume kept; null until decided
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/volumePercent`.
+            public var volumePercent: Swift.Int?
+            /// The highest heart-rate zone the week targets; null for no cap
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/maxZone`.
+            public var maxZone: Swift.Int?
+            /// A short AI explanation in the user’s language, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/summary`.
+            public var summary: Swift.String?
+            /// The eased sessions, by day
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/changes`.
+            public var changes: [Components.Schemas.PlanAdaptationChange]
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/prompt`.
+            public var prompt: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/model`.
+            public var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/requestedAt`.
+            public var requestedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `PlanAdaptation`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - planId:
+            ///   - weekStart: The first day of the plan week it adapts (7-day blocks from the plan’s start)
+            ///   - status: Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`
+            ///   - trigger: Known values: `scheduled` (the weekly run), `manual` (the user asked)
+            ///   - reasons: Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one
+            ///   - volumePercent: The share of the planned volume kept; null until decided
+            ///   - maxZone: The highest heart-rate zone the week targets; null for no cap
+            ///   - summary: A short AI explanation in the user’s language, if any
+            ///   - changes: The eased sessions, by day
+            ///   - prompt:
+            ///   - model:
+            ///   - requestedAt:
+            ///   - completedAt:
+            public init(
+                id: Swift.String,
+                planId: Swift.String,
+                weekStart: Swift.String,
+                status: Swift.String,
+                trigger: Swift.String,
+                reasons: [Swift.String],
+                volumePercent: Swift.Int? = nil,
+                maxZone: Swift.Int? = nil,
+                summary: Swift.String? = nil,
+                changes: [Components.Schemas.PlanAdaptationChange],
+                prompt: Swift.String? = nil,
+                model: Swift.String? = nil,
+                requestedAt: Foundation.Date,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.planId = planId
+                self.weekStart = weekStart
+                self.status = status
+                self.trigger = trigger
+                self.reasons = reasons
+                self.volumePercent = volumePercent
+                self.maxZone = maxZone
+                self.summary = summary
+                self.changes = changes
+                self.prompt = prompt
+                self.model = model
+                self.requestedAt = requestedAt
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case planId
+                case weekStart
+                case status
+                case trigger
+                case reasons
+                case volumePercent
+                case maxZone
+                case summary
+                case changes
+                case prompt
+                case model
+                case requestedAt
+                case completedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange`.
+        public struct PlanAdaptationChange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/before`.
+            public var before: Components.Schemas.SessionTargetsView
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/after`.
+            public var after: Components.Schemas.SessionTargetsView
+            /// Creates a new `PlanAdaptationChange`.
+            ///
+            /// - Parameters:
+            ///   - sessionId:
+            ///   - date:
+            ///   - title:
+            ///   - before:
+            ///   - after:
+            public init(
+                sessionId: Swift.String,
+                date: Swift.String,
+                title: Swift.String? = nil,
+                before: Components.Schemas.SessionTargetsView,
+                after: Components.Schemas.SessionTargetsView
+            ) {
+                self.sessionId = sessionId
+                self.date = date
+                self.title = title
+                self.before = before
+                self.after = after
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sessionId
+                case date
+                case title
+                case before
+                case after
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSessionList`.

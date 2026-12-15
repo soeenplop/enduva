@@ -19,6 +19,7 @@ export const AI_FEATURES = {
   overall_analysis: { purpose: 'ai_coach', model: 'smart' },
   routine_generation: { purpose: 'ai_coach', model: 'smart' },
   plan_generation: { purpose: 'ai_coach', model: 'smart' },
+  plan_adaptation: { purpose: 'ai_coach', model: 'smart' },
   coach_chat: { purpose: 'ai_coach', model: 'smart' },
   nutrition_recognition: { purpose: 'ai_nutrition', model: 'vision' },
 } as const satisfies Record<string, AiFeatureConfig>;

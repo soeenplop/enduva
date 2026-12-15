@@ -94,6 +94,41 @@ generates once more and then answers `ai_output_invalid`; nothing invalid is sav
 `rest` session, so the calendar shows rest days explicitly. Structured interval workouts and linking strength sessions
 to the user's routines are left to later tasks (4.4 and follow-ups).
 
+### Adaptation (task 4.5)
+
+Once a week the upcoming plan week is eased when the past week calls for it. **Rules decide, the model only words
+it.** `adaptationDecision` (`packages/domain/src/plan/adaptation.ts`) reads the past plan week (the 7-day block before
+the current one): the planned training time done (`done` sessions), the session RPEs of the activities and workouts in
+it, and the load series (CTL/ATL/TSB, the TSS-equivalent aggregate of ADR-0006) at the week's start:
+
+| Reason | Trigger | Volume kept | Zone cap |
+| --- | --- | --- | --- |
+| `missed_week` | under 25 % of the planned time done | 60 % | 2 |
+| `low_completion` | under 60 % done | 80 % | none |
+| `high_rpe` | average RPE ≥ 8 over at least two ratings | 85 % | 3 |
+| `high_fatigue` | TSB below −max(20, 0.4 × CTL) | 80 % | 3 |
+
+Several reasons combine to the smallest volume and the lowest cap (never below 50 %). A load series is
+**low-confidence** when CTL is 0 or more than half of the 42-day window's load is estimated (estimated thresholds,
+summary data) or more than half of its sessions have no load (e.g. no thresholds); it is then context only and never
+triggers `high_fatigue`. Adaptation only eases: it never adds volume or intensity, and only the targets of open
+sessions from today to the week's end change (duration, distance, zone; a structured workout keeps its steps with
+fewer repeats and its heart-rate zones capped).
+
+The rule-based result (`adaptSessions`) is always valid. With the `ai_coach` consent and quota left, the model gets the
+reasons, the bounds and the sessions with that suggestion, rewrites the targets (e.g. keeps the long run and cuts the
+intervals instead) and writes a two- or three-sentence explanation. Its rewrite must pass `withinAdaptationBounds` (no
+session longer, farther or in a higher zone than planned, no zone above the cap, the week at most its volume share
+plus 5 minutes); otherwise it is retried once and then the rule-based result stands.
+
+`app.plan_adaptations` holds one row per plan week, which is also the job queue: the worker queues the current week of
+every active plan past its first week hourly (`app.queue_due_plan_adaptations()`, so each user's local week boundary is
+caught), and `POST /v1/plans/{id}/adaptations` queues it on demand; both are idempotent per plan week. A row records
+the reasons, the bounds, the explanation and each changed session's targets before and after, so the plan shows what
+changed and why (`adaptation` in `GET /v1/plans/{id}`). Its reasons are derived from health data: it needs the
+`health_data` consent (without it the run is `skipped` and the plan reads without it) and goes with the health-data
+purge.
+
 ## Consequences
 
 - 4.2 writes `source = 'ai'` plans through the same tables, with their prompt and model (see Generation). 4.4 adds the WorkoutKit schedule id. 4.5 reads planned vs. done sessions and `targets`.
