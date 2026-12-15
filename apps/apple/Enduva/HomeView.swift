@@ -30,6 +30,8 @@ struct HomeView: View {
     var workouts: [LoggedWorkout] = []
     /// The last Apple Health catch-up of this device.
     var lastSync: Date?
+    /// Whether the diary is set up; on a cold launch it comes after the tab first appears, so nutrition loads then.
+    var nutritionReady = false
 
     @State private var training = HomeLoad<TrainingLoadSnapshot>.loading
     @State private var plan = HomeLoad<PlanWeek>.loading
@@ -57,6 +59,9 @@ struct HomeView: View {
             }
             .refreshable { await load() }
             .onAppear { Task { await load() } }
+            .onChange(of: nutritionReady) { _, ready in
+                if ready { Task { await loadNutrition() } }
+            }
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -80,17 +85,25 @@ struct HomeView: View {
     }
 
     /// Reads the training load, this week's plan and today's nutrition at once; a failed read keeps what is shown.
+    /// Without the health-data consent only the plan is read.
     private func load() async {
         guard let sources else { return }
         let monday = PlanDays.monday(of: today)
-        async let trainingResult = HomeLoad.of { try await sources.trainingLoad() }
+        let health = health
+        async let trainingResult = health ? HomeLoad.of { try await sources.trainingLoad() } : nil
         async let planResult = HomeLoad.of { try await sources.planWeek(monday) }
-        async let nutritionResult = sources.nutrition()
+        async let nutritionResult = health ? sources.nutrition() : nil
         let (newTraining, newPlan, newNutrition) = await (trainingResult, planResult, nutritionResult)
-        if health, let newTraining { training = training.replaced(by: newTraining) }
+        if let newTraining { training = training.replaced(by: newTraining) }
         if let newPlan { plan = plan.replaced(by: newPlan) }
         // Nil while the diary isn't set up yet (e.g. the account is still loading): it stays loading.
-        if health, let newNutrition { nutrition = .loaded(newNutrition) }
+        if let newNutrition { nutrition = .loaded(newNutrition) }
+    }
+
+    /// Reads today's nutrition once the diary is set up.
+    private func loadNutrition() async {
+        guard health, let sources, let newNutrition = await sources.nutrition() else { return }
+        nutrition = .loaded(newNutrition)
     }
 
     /// The ISO 8601 week number ("KW"), the same in every locale.

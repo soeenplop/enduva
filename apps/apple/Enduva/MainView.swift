@@ -318,7 +318,7 @@ extension MainView {
                 training: { open(.training) }, nutrition: { open(.nutrition) },
                 planCalendar: { planCalendar(day: nil) }),
             consents: consents, activities: healthSync.activities, workouts: healthSync.strength?.history ?? [],
-            lastSync: healthSync.lastCatchUpAt
+            lastSync: healthSync.lastCatchUpAt, nutritionReady: healthSync.nutrition != nil
         )
         .id(session)
     }
