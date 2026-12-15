@@ -68,7 +68,8 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
   const today = useSyncExternalStore(subscribeToToday, localToday, () => null);
   const consents = useQuery(consentsQuery(userId));
   const health = healthGranted(consents.data);
-  const on = today !== null && health;
+  // Wait for the consents before reading health data; only a failed load leaves the decision to the API.
+  const on = today !== null && !consents.isPending && health;
   const day = today ?? '2000-01-01';
   const monday = mondayOf(day);
   const timeZone = today === null ? 'UTC' : browserTimeZone();

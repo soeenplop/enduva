@@ -216,11 +216,13 @@ function SessionCard({
                 {targetLine(session.targets) !== '' && (
                   <p className="text-small text-muted">{targetLine(session.targets)}</p>
                 )}
-                <p className="flex flex-wrap gap-1">
-                  {session.status === 'done' && <span className={pill}>{m.plan_status_done()}</span>}
-                  {session.status === 'skipped' && <span className={pill}>{m.plan_status_skipped()}</span>}
-                  {adapted.has(session.id) && <span className={pill}>{m.today_adapted()}</span>}
-                </p>
+                {(session.status === 'done' || session.status === 'skipped' || adapted.has(session.id)) && (
+                  <p className="flex flex-wrap gap-1">
+                    {session.status === 'done' && <span className={pill}>{m.plan_status_done()}</span>}
+                    {session.status === 'skipped' && <span className={pill}>{m.plan_status_skipped()}</span>}
+                    {adapted.has(session.id) && <span className={pill}>{m.today_adapted()}</span>}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
