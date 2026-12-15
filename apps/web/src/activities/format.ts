@@ -57,9 +57,9 @@ export function formatHours(seconds: number, locale: string): string {
   return h > 0 ? `${integer.format(h)} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-/** A pace: `4:38 /km` or `1:55 /100 m`. */
+/** A pace: `4:38 min/km` or `1:55 min/100 m`. */
 export const formatPace = ({ unitM, seconds }: NonNullable<ActivityRow['pace']>) =>
-  `${formatClock(seconds)} /${unitM === 1000 ? 'km' : `${unitM} m`}`;
+  `${formatClock(seconds)} min/${unitM === 1000 ? 'km' : `${unitM} m`}`;
 
 /** Formats pace (or speed for rides) from a normalized speed in m/s. */
 export function formatSpeedForSport(mps: number, sport: ActivityRow['sport'], locale: string): string | null {

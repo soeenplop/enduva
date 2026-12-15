@@ -370,12 +370,12 @@ describe('detail format and edit helpers', () => {
     expect(formatCadence(178.4, 'run')).toBe('178 spm');
     expect(formatCadence(86.2, 'ride')).toBe('86 rpm');
     expect(formatEnergy(842.6, 'en')).toBe('843 kcal');
-    expect(formatSegmentPace(1000, 278, 'run', 'en')).toBe('4:38 /km');
+    expect(formatSegmentPace(1000, 278, 'run', 'en')).toBe('4:38 min/km');
     expect(formatSegmentPace(1000, 120, 'ride', 'en')).toBe('30.0 km/h');
-    expect(formatSegmentPace(100, 115, 'swim_pool', 'en')).toBe('1:55 /100 m');
-    expect(formatSpeedForSport(4.0, 'run', 'en')).toBe('4:10 /km');
+    expect(formatSegmentPace(100, 115, 'swim_pool', 'en')).toBe('1:55 min/100 m');
+    expect(formatSpeedForSport(4.0, 'run', 'en')).toBe('4:10 min/km');
     expect(formatSpeedForSport(10.0, 'ride', 'en')).toBe('36.0 km/h');
-    expect(formatSpeedForSport(1.0, 'swim_pool', 'en')).toBe('1:40 /100 m');
+    expect(formatSpeedForSport(1.0, 'swim_pool', 'en')).toBe('1:40 min/100 m');
     expect(formatSpeedForSport(0, 'run', 'en')).toBeNull();
     expect(formatFullStart('2026-11-29T15:30:00Z', 'en', 'Europe/Berlin')).toContain('16:30');
   });
