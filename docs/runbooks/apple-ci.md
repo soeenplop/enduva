@@ -30,9 +30,10 @@ The check name stays `apple` on both runners, so the `main` ruleset needs no cha
 
 - The mac-runner runners registered to this repository with the labels above (currently `mac-runner-1` and
   `mac-runner-2`).
-- **Xcode 27.2** in `/Applications` (any name, e.g. `Xcode.app`). The job's first step picks the installed Xcode
-  whose version equals `XCODE_VERSION` in `ci.yml` and fails with a clear error if there is none. Bumping
-  `XCODE_VERSION` means installing that Xcode on the Mac first.
+- **Xcode 27.3 or 27.2** in `/Applications` (any name, e.g. `Xcode.app`). The job's first step picks the installed
+  Xcode whose version matches `XCODE_VERSIONS` in `ci.yml` (space-separated, preferred first) and fails with a clear
+  error if there is none. Add a new version to the front of `XCODE_VERSIONS` before (or right after) updating Xcode
+  on the Mac.
 - The **iOS simulator runtime** of that Xcode (Xcode → Settings → Components).
 - `jq` (macOS ships it in `/usr/bin`).
 
