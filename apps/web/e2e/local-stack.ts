@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
+import { localUrl } from '../../../packages/db/scripts/local.mjs';
 import { waitForApi } from './api-readiness.js';
 
-// The LOCAL Supabase stack only (`pnpm --filter @enduva/db db:start`), never a hosted project, plus the API built
-// from this checkout. Users are synthetic. ENDUVA_SUPABASE_WORKDIR points at another local stack's directory.
+// The LOCAL stack only (`pnpm --filter @enduva/db db:start`), never a hosted project: the application database
+// (db/compose.yaml), Auth and Storage from the local Supabase stack, and the API built from this checkout. Users are
+// synthetic. ENDUVA_SUPABASE_WORKDIR points at another local Supabase stack's directory.
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -15,9 +17,9 @@ export interface LocalStack {
   readonly publishableKey: string;
   readonly secretKey: string;
   readonly mailUrl: string;
-  readonly poolerUrl: string;
-  /** The local Postgres as `postgres`, for the privacy event log's stand-in database. */
-  readonly dbUrl: string;
+  /** The application database as the API's and the worker's login (db/bootstrap.sql). */
+  readonly apiUrl: string;
+  readonly workerUrl: string;
 }
 
 /** Cloudflare's documented test token, accepted by the test secret in supabase/config.toml. */
@@ -34,18 +36,15 @@ export function localStack(): LocalStack | undefined {
         timeout: 15_000,
       }),
     ) as Record<string, string | undefined>;
-    const { API_URL, PUBLISHABLE_KEY, SECRET_KEY, MAILPIT_URL, DB_URL } = status;
-    if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY || !MAILPIT_URL || !DB_URL) return undefined;
-    // The transaction pooler as the API login (supabase/seed.sql), next to the database port.
-    const dbPort = Number(new URL(DB_URL).port);
-    const poolerUrl = `postgresql://enduva_api_login.pooler-dev:enduva-local-api@127.0.0.1:${dbPort + 7}/postgres`;
+    const { API_URL, PUBLISHABLE_KEY, SECRET_KEY, MAILPIT_URL } = status;
+    if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY || !MAILPIT_URL) return undefined;
     return {
       authUrl: API_URL,
       publishableKey: PUBLISHABLE_KEY,
       secretKey: SECRET_KEY,
       mailUrl: MAILPIT_URL,
-      poolerUrl,
-      dbUrl: DB_URL,
+      apiUrl: localUrl('enduva_api_login'),
+      workerUrl: localUrl('enduva_worker_login'),
     };
   } catch {
     return undefined;
@@ -89,44 +88,12 @@ export async function onFreePort<T>(start: (port: number) => Promise<T>): Promis
   }
 }
 
-/** Local runtime password of the shared privacy-log stand-in (apps/api test/privacy-log-standin.ts). Not a secret. */
-const PRIVACY_LOG_PASSWORD = 'enduva-local-privacy-log-app';
-
-/**
- * The privacy event log's local stand-in (ADR-0007): the database `enduva_privacy_log` on the local Postgres,
- * provisioned by the built API's provisioning command with the local owner, as in production. Returns the runtime
- * role's URL.
- */
-function privacyLogUrl(stack: LocalStack): string {
-  const owner = new URL(stack.dbUrl);
-  owner.pathname = '/enduva_privacy_log';
-  execFileSync('node', ['dist/privacy-log-provision.js'], {
-    cwd: new URL('../../api/', import.meta.url),
-    env: {
-      ...process.env,
-      PRIVACY_LOG_OWNER_URL: owner.toString(),
-      PRIVACY_LOG_APP_PASSWORD: PRIVACY_LOG_PASSWORD,
-      // The identity every local log shares (apps/api test/privacy-log-standin.ts, ADR-0007).
-      PRIVACY_LOG_INSTANCE_ID: '00000000-0000-4000-8000-00000000e2e0',
-      // Binds the local main database to that identity, so the API accepts privacy writes (ADR-0007).
-      WORKER_DATABASE_URL: `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:${owner.port}/postgres`,
-    },
-    stdio: ['ignore', 'ignore', 'inherit'],
-    timeout: 30_000,
-  });
-  const runtime = new URL(owner);
-  runtime.username = 'privacy_log_app';
-  runtime.password = PRIVACY_LOG_PASSWORD;
-  return runtime.toString();
-}
-
 /** Starts the built API (apps/api/dist) against the local stack, with `env` on top, and waits until it is ready. */
 export async function startApi(stack: LocalStack, env: Record<string, string> = {}) {
-  const privacyLog = privacyLogUrl(stack);
-  return onFreePort((port) => startApiOn(stack, privacyLog, port, env));
+  return onFreePort((port) => startApiOn(stack, port, env));
 }
 
-async function startApiOn(stack: LocalStack, privacyLog: string, port: number, env: Record<string, string>) {
+async function startApiOn(stack: LocalStack, port: number, env: Record<string, string>) {
   const readinessToken = randomUUID();
   const child = spawn('node', ['dist/main.js'], {
     cwd: new URL('../../api/', import.meta.url),
@@ -137,11 +104,10 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number, e
       PORT: String(port),
       API_PUBLIC_URL: `http://127.0.0.1:${port}`,
       LOG_LEVEL: 'warn',
-      DATABASE_URL: stack.poolerUrl,
+      DATABASE_URL: stack.apiUrl,
       AUTH_ISSUER: `${stack.authUrl}/auth/v1`,
       SUPABASE_URL: stack.authUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
-      PRIVACY_LOG_DATABASE_URL: privacyLog,
       // The tests sign in and save more often than a person would.
       THROTTLE_LIMIT: '10000',
       ...env,
@@ -166,18 +132,15 @@ async function startApiOn(stack: LocalStack, privacyLog: string, port: number, e
  * work (a data export, a training load) staying pending. `env` goes on top (an AI provider, say).
  */
 export async function startWorker(stack: LocalStack, env: Record<string, string> = {}) {
-  const dbPort = Number(new URL(stack.dbUrl).port);
-  const privacyLog = privacyLogUrl(stack);
   const child = spawn('node', ['dist/worker.js'], {
     cwd: new URL('../../api/', import.meta.url),
     env: {
       ...process.env,
       NODE_ENV: 'test',
       LOG_LEVEL: 'info',
-      DATABASE_URL: `postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:${dbPort}/postgres`,
+      DATABASE_URL: stack.workerUrl,
       SUPABASE_URL: stack.authUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
-      PRIVACY_LOG_DATABASE_URL: privacyLog,
       ...env,
     },
     stdio: ['ignore', 'pipe', 'inherit'],

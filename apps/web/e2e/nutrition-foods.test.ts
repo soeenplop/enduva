@@ -1,4 +1,4 @@
-// The food search (tasks 3.1, 3.2) end to end, with the BLS and OFF fixtures of supabase/seeds: "Vollkornbrot" in the
+// The food search (tasks 3.1, 3.2) end to end, with the BLS and OFF fixtures of db/seeds: "Vollkornbrot" in the
 // German app and "whole grain bread" in the English one find BLS foods, a brand finds Open Food Facts products, a
 // barcode opens the product, and each dataset's attribution is shown with the results and on the food.
 import { describe, expect, it } from 'vitest';

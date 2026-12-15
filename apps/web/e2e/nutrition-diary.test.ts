@@ -1,4 +1,4 @@
-// The diary (task 3.6) end to end, against the API and the BLS fixtures of supabase/seeds: log a food from the search
+// The diary (task 3.6) end to end, against the API and the BLS fixtures of db/seeds: log a food from the search
 // by serving, quick-add calories and macros, delete an entry, log a weight and see it in the chart, and the hint that
 // links to the consent when the health-data consent is missing. Also custom foods, editing an amount, and old
 // food-search links.
