@@ -1,23 +1,25 @@
-import type { PlannedSession, TrainingPlanDetail } from '@enduva/api-client';
+import type { TrainingPlanDetail } from '@enduva/api-client';
 import { PLAN_GENERATION_MAX_WEEKS, type PlanGenerationRequest, trainingExperiences } from '@enduva/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { box, sportName } from '../activities/ui';
+import { sportName } from '../activities/ui';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { defaultChoices, draftWeeks, withFocus } from '../plan/draft';
-import { discardTrainingPlan, generateTrainingPlan } from '../plan/generate.functions';
-import { sessionIcon, sessionName, targetLine } from '../plan/session';
-import { dayLabel, localToday, mondayOf } from '../plan/week';
+import { defaultChoices, withFocus } from '../plan/draft';
+import { discardTrainingPlan, generateTrainingPlan, keepTrainingPlan, loadPlanDraft } from '../plan/generate.functions';
+import { DraftResume, type DraftState, PlanPreview } from '../plan/PlanDraft';
+import { localToday, mondayOf } from '../plan/week';
 import type { GenerateError } from '../strength/generate.functions';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
-/** AI plan generation (#652): choices → the generated plan as a preview → keep it, or discard it and try again. */
+/**
+ * AI plan generation (#652): choices → the generated plan as a preview → keep it, or discard it and try again. The API
+ * saves it as a draft (#695) that only this page shows until it is kept; one left behind is offered again here.
+ */
 export const Route = createFileRoute('/plan_/new')({
   beforeLoad: ({ context, location }) => {
     if (context.viewer === null) throw redirect({ to: '/sign-in', search: { redirect: location.href } });
@@ -59,8 +61,6 @@ const useToday = () => useSyncExternalStore(subscribeToToday, localToday, () => 
 function CreatePlanPage() {
   const { userId } = Route.useRouteContext();
   const today = useToday();
-  // The API saves the plan as it generates it: while one is generated or shown, Keep and Discard are the way out.
-  const [locked, setLocked] = useState(false);
   return (
     <>
       <PageHeader
@@ -68,46 +68,54 @@ function CreatePlanPage() {
         title={m.plan_generate_title()}
         subtitle={m.plan_generate_subtitle()}
         actions={
-          !locked && (
-            <Link to="/plan" search={{}} className={`${secondaryButton} min-h-11 gap-2`}>
-              <Icon name="arrowBack" size={18} />
-              {m.plan_generate_back()}
-            </Link>
-          )
+          <Link to="/plan" search={{}} className={`${secondaryButton} min-h-11 gap-2`}>
+            <Icon name="arrowBack" size={18} />
+            {m.plan_generate_back()}
+          </Link>
         }
       />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         {today === null ? (
           <p className="text-muted">{m.plan_loading()}</p>
         ) : (
-          <CreatePlan userId={userId} today={today} onLock={setLocked} />
+          <CreatePlan userId={userId} today={today} />
         )}
       </div>
     </>
   );
 }
 
-type Status = 'idle' | 'generating' | 'discarding' | 'discard_failed' | GenerateError;
+type Status = 'idle' | 'generating' | GenerateError;
 
-function CreatePlan({
-  userId,
-  today,
-  onLock,
-}: Readonly<{ userId: string; today: string; onLock: (locked: boolean) => void }>) {
+function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string }>) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [choices, setChoices] = useState(() => defaultChoices(today));
-  /** The generated plan: already saved by the API, so discarding deletes it. */
+  /** The generated plan: a draft the API saved, so keeping accepts it and discarding deletes it. */
   const [plan, setPlan] = useState<TrainingPlanDetail | null>(null);
+  /** A draft from an earlier visit, offered to continue with or discard. */
+  const [earlier, setEarlier] = useState<TrainingPlanDetail | null>(null);
   const [status, setStatus] = useState<Status>('idle');
-  const busy = status === 'generating' || status === 'discarding';
+  const [draftState, setDraftState] = useState<DraftState>('idle');
+  const busy = status === 'generating' || draftState === 'keeping' || draftState === 'discarding';
   const set = (change: Partial<PlanGenerationRequest>) => setChoices((current) => ({ ...current, ...change }));
   const toggle = (sport: Sport, on: boolean) =>
     set({ sports: on ? [...choices.sports, sport] : choices.sports.filter((s) => s !== sport) });
   const missingSports = choices.focus !== 'strength' && choices.sports.length === 0;
-  const locked = plan !== null || busy;
-  useEffect(() => onLock(locked), [locked, onLock]);
+
+  useEffect(() => {
+    let current = true;
+    // Without it the page works as for a first visit.
+    void loadPlanDraft({ data: { userId } })
+      .then((result) => {
+        if (current && result.ok && result.data !== null) setEarlier(result.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [userId]);
 
   async function generate() {
     setStatus('generating');
@@ -120,28 +128,54 @@ function CreatePlan({
         return void leaveOnSessionError(result.error, '/plan/new');
       return setStatus(result.error);
     }
+    // The generation replaced any earlier draft.
+    setEarlier(null);
     setPlan(result.plan);
     setStatus('idle');
-    await queryClient.invalidateQueries({ queryKey: ['plan', userId] });
   }
 
-  /** Deletes the generated plan; `true` once it is gone. */
+  /** Accepts the draft and opens it in the calendar. */
+  async function keep(draft: TrainingPlanDetail) {
+    setDraftState('keeping');
+    const result = await settle(keepTrainingPlan({ data: { userId, id: draft.id } }));
+    if (!result.ok) {
+      if (!leaveOnSessionError(result.error, '/plan/new')) setDraftState('keep_failed');
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ['plan', userId] });
+    await navigate({ to: '/plan', search: { week: mondayOf(draft.startDate) } });
+  }
+
+  /** Deletes the draft; `true` once it is gone. */
   async function discard(id: string): Promise<boolean> {
-    setStatus('discarding');
+    setDraftState('discarding');
     const result = await settle(discardTrainingPlan({ data: { userId, id } }));
     // Already gone (deleted elsewhere) counts as discarded.
     if (!result.ok && result.error !== 'not_found') {
       if (leaveOnSessionError(result.error, '/plan/new')) return false;
-      setStatus('discard_failed');
+      setDraftState('discard_failed');
       return false;
     }
     setPlan(null);
-    setStatus('idle');
-    await queryClient.invalidateQueries({ queryKey: ['plan', userId] });
+    setEarlier(null);
+    setDraftState('idle');
     return true;
   }
 
   const error = status in errorText ? errorText[status as keyof typeof errorText] : undefined;
+
+  if (earlier !== null && plan === null)
+    return (
+      <DraftResume
+        plan={earlier}
+        state={draftState}
+        onContinue={() => {
+          setPlan(earlier);
+          setEarlier(null);
+        }}
+        onDiscard={() => void discard(earlier.id)}
+      />
+    );
 
   return (
     <>
@@ -303,102 +337,12 @@ function CreatePlan({
       {plan !== null && (
         <PlanPreview
           plan={plan}
-          busy={busy}
-          discarding={status === 'discarding'}
-          failed={status === 'discard_failed'}
-          onKeep={() => void navigate({ to: '/plan', search: { week: mondayOf(plan.startDate) } })}
+          state={draftState}
+          onKeep={() => void keep(plan)}
           onDiscard={() => void discard(plan.id)}
           onRetry={() => void discard(plan.id).then((gone) => (gone ? generate() : undefined))}
         />
       )}
     </>
-  );
-}
-
-function PlanPreview({
-  plan,
-  busy,
-  discarding,
-  failed,
-  onKeep,
-  onDiscard,
-  onRetry,
-}: Readonly<{
-  plan: TrainingPlanDetail;
-  busy: boolean;
-  discarding: boolean;
-  failed: boolean;
-  onKeep: () => void;
-  onDiscard: () => void;
-  onRetry: () => void;
-}>) {
-  const locale = getLocale();
-  return (
-    <section aria-labelledby="plan-draft-title" className="flex flex-col gap-4">
-      <h2 id="plan-draft-title" className="text-lead font-bold">
-        {plan.name}
-      </h2>
-      {plan.goal !== null && <p>{plan.goal}</p>}
-      <p className="text-small text-muted">{m.plan_generate_note()}</p>
-      {draftWeeks(plan).map((week) => (
-        <section
-          key={week.number}
-          aria-label={m.plan_generate_week({ number: String(week.number) })}
-          className={`${box} flex flex-col`}
-        >
-          <h3 className="border-b border-border px-4 py-2 font-bold">
-            {m.plan_generate_week({ number: String(week.number) })}
-          </h3>
-          <ul className="divide-y divide-border">
-            {week.days.map((day) => (
-              <li key={day.date} className="flex flex-col gap-1 px-4 py-2 sm:flex-row sm:gap-4">
-                <span className="shrink-0 text-small font-semibold text-muted sm:w-28">
-                  {dayLabel(day.date, locale, { weekday: 'short', day: 'numeric', month: 'short' })}
-                </span>
-                <ul className="flex min-w-0 flex-1 flex-col gap-1">
-                  {day.sessions.length === 0 ? (
-                    <li className="text-small text-muted">{m.plan_day_empty()}</li>
-                  ) : (
-                    day.sessions.map((session) => <DraftSession key={session.id} session={session} />)
-                  )}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={primaryButton} disabled={busy} onClick={onKeep}>
-          {m.plan_generate_keep()}
-        </button>
-        <button type="button" className={`${secondaryButton} h-11`} disabled={busy} onClick={onRetry}>
-          {m.plan_generate_retry()}
-        </button>
-        <button type="button" className={`${secondaryButton} h-11`} disabled={busy} onClick={onDiscard}>
-          {m.plan_generate_discard()}
-        </button>
-        {discarding && (
-          <p role="status" className="text-muted">
-            {m.plan_generate_discarding()}
-          </p>
-        )}
-        {failed && (
-          <p role="alert" className="text-danger">
-            {m.plan_generate_discard_error()}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function DraftSession({ session }: Readonly<{ session: PlannedSession }>) {
-  const targets = targetLine(session.targets);
-  return (
-    <li className="flex items-center gap-2">
-      <Icon name={sessionIcon(session)} size={18} />
-      <span className="font-semibold">{sessionName(session)}</span>
-      {targets !== '' && <span className="text-small text-muted">{targets}</span>}
-    </li>
   );
 }

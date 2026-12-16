@@ -1,4 +1,11 @@
-import { deletePlan, generatePlan, type TrainingPlanDetail } from '@enduva/api-client';
+import {
+  acceptPlan,
+  deletePlan,
+  generatePlan,
+  getPlanDraft,
+  type TrainingPlanDetail,
+  type TrainingPlanDraft,
+} from '@enduva/api-client';
 import { PlanGenerationRequest } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
@@ -10,8 +17,8 @@ import { dropSession } from '../auth/session.server';
 import type { GenerateError } from '../strength/generate.functions';
 import { callApi } from '../strength/api.server';
 
-// AI plan generation (task 4.2, #652). The API answers with the plan it already saved (`active`, source `ai`), so the
-// page shows that plan as the draft: keeping it needs no call, discarding it deletes the plan.
+// AI plan generation (task 4.2, #652). The API saves the generated plan as a draft (#695) that no other page shows:
+// keeping it accepts it (`active`), discarding it deletes it, and one left behind is offered again on the next visit.
 
 /** Like routine generation: the API's two model calls of up to 60 s each, its checks and a margin. */
 const GENERATION_TIMEOUT_MS = 150_000;
@@ -54,7 +61,39 @@ export const generateTrainingPlan = createServerFn({ method: 'POST' })
     return { ok: false, error: 'unavailable' };
   });
 
+const UserInput = z.object({ userId: z.uuid() });
+
+/** The user's draft waiting to be kept or discarded; null without one. */
+export const loadPlanDraft = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof UserInput>) => UserInput.parse(input))
+  .handler(({ context, data: { userId } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/plans/draft',
+      getPlanDraft,
+      200,
+      (res) => (res.data as TrainingPlanDraft).plan ?? null,
+    ),
+  );
+
 const DeleteInput = z.object({ userId: z.uuid(), id: z.uuid() });
+
+/** Keeps a generated plan: the draft becomes an active plan. */
+export const keepTrainingPlan = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof DeleteInput>) => DeleteInput.parse(input))
+  .handler(({ context, data: { userId, id } }) =>
+    callApi(
+      context.session,
+      userId,
+      'POST /v1/plans/{id}/accept',
+      (o) => acceptPlan(id, o),
+      200,
+      (res) => res.data as TrainingPlanDetail,
+    ),
+  );
 
 /** Discards a generated plan: deletes it with its sessions. */
 export const discardTrainingPlan = createServerFn({ method: 'POST' })

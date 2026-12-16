@@ -1,6 +1,7 @@
 // AI plan generation (#652) end to end, against a stand-in for the model provider: the plan page leads to the form,
-// the generated plan shows by week, discarding deletes it (also before a retry), keeping it opens its first week in the
-// calendar, and a missing AI consent shows the consent prompt.
+// the generated plan shows by week as a draft (#695) that no other page lists, discarding deletes it (also before a
+// retry), a draft left behind is offered again, keeping it opens its first week in the calendar, and a missing AI
+// consent shows the consent prompt.
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -72,7 +73,9 @@ const consent = async (user: User, purposes: readonly ('health_data' | 'ai_coach
     });
 };
 const planNames = async (user: User) =>
-  ((await app.call(user, 'GET', '/plans')) as { items: { name: string; source: string }[] }).items;
+  ((await app.call(user, 'GET', '/plans')) as { items: { name: string; source: string; status: string }[] }).items;
+const draftName = async (user: User) =>
+  ((await app.call(user, 'GET', '/plans/draft')) as { plan?: { name: string } }).plan?.name;
 
 describe.skipIf(stack === undefined)(
   `AI plan generation (local Supabase${stack ? '' : ': SKIPPED, not running'})`,
@@ -96,27 +99,55 @@ describe.skipIf(stack === undefined)(
       await week2.getByText('Long run').waitFor();
       expect(await week2.getByText('70 min · 12 km').isVisible()).toBe(true);
       expect(await page.getByRole('region', { name: 'Week 3' }).count()).toBe(0);
-      expect(await planNames(user)).toMatchObject([{ name: 'Base Builder', source: 'ai' }]);
-      // The plan is already saved: leaving is Keep or Discard, not Back.
-      const back = page.getByRole('link', { name: 'Back to the plan' });
-      expect(await back.count()).toBe(0);
+      // A draft: saved, but in no list until it is kept.
+      expect(await planNames(user)).toEqual([]);
+      expect(await draftName(user)).toBe('Base Builder');
 
-      // Retry: the first plan is deleted before the next one is generated.
+      // Retry: the first draft is deleted before the next one is generated.
       await page.getByRole('button', { name: 'Discard and try again' }).click();
       await expect.poll(() => generations).toBe(2);
       await page.getByRole('heading', { level: 2, name: 'Base Builder' }).waitFor();
-      await expect.poll(async () => (await planNames(user)).length).toBe(1);
+      expect(await draftName(user)).toBe('Base Builder');
 
       await page.getByRole('button', { name: 'Discard', exact: true }).click();
       await page.getByRole('heading', { level: 2, name: 'Base Builder' }).waitFor({ state: 'detached' });
-      expect(await planNames(user)).toEqual([]);
-      await back.waitFor();
+      expect(await draftName(user)).toBeUndefined();
 
+      // Leaving with a draft on screen keeps it out of the calendar and offers it again on the next visit.
       await submit.click();
+      await page.getByRole('heading', { level: 2, name: 'Base Builder' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('link', { name: 'Back to the plan' }).click();
+      await page.waitForURL(`${app.origin()}/plan`);
+      expect(await planNames(user)).toEqual([]);
+      await page.goto(`${app.origin()}/plan/new`);
+      await page.getByRole('heading', { level: 2, name: 'A plan you haven’t kept yet' }).waitFor();
+      await page.getByRole('button', { name: 'Continue' }).click();
       await page.getByRole('button', { name: 'Keep plan' }).click();
       await page.waitForURL(`${app.origin()}/plan?week=${MONDAY}`);
       await page.getByRole('listitem', { name: 'Monday, January 7', exact: true }).getByText('Easy run').waitFor();
-      expect(await planNames(user)).toHaveLength(1);
+      expect(await planNames(user)).toMatchObject([{ name: 'Base Builder', source: 'ai', status: 'active' }]);
+      expect(await draftName(user)).toBeUndefined();
+      expect(errors).toEqual([]);
+      await close();
+    });
+
+    it('discards a draft left behind', async () => {
+      const user = await app.newUser();
+      await consent(user, ['health_data', 'ai_coach']);
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/plan/new`);
+      const submit = page.getByRole('button', { name: 'Create plan', exact: true });
+      await page.getByLabel('Start date').fill(MONDAY);
+      await page.getByLabel('Weeks').selectOption('2');
+      await expect.poll(() => submit.isEnabled()).toBe(true);
+      await submit.click();
+      await page.getByRole('heading', { level: 2, name: 'Base Builder' }).waitFor({ timeout: 30_000 });
+      await page.reload();
+      await page.getByRole('heading', { level: 2, name: 'A plan you haven’t kept yet' }).waitFor();
+      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await submit.waitFor();
+      expect(await draftName(user)).toBeUndefined();
+      expect(await planNames(user)).toEqual([]);
       expect(errors).toEqual([]);
       await close();
     });
