@@ -72,5 +72,48 @@ describe.skipIf(stack === undefined)(
       expect(errors).toEqual([]);
       await close();
     });
+
+    it('fixes the picks while naming, ignores Enter without a name and starts over on another day', async () => {
+      const user = await app.newUser();
+      await app.call(user, 'PUT', '/me/consents/health_data', {
+        granted: true,
+        consentVersion: consentVersions.health_data,
+        source: 'web',
+      });
+      for (const entry of [food('Oats', 60, 223), food('Milk', 200, 128), food('Banana', 120, 107)])
+        await app.call(user, 'POST', '/diary/entries', entry, 201);
+
+      const { page, errors, close } = await app.open(user);
+      await page.goto(`${app.origin()}/nutrition?date=${DAY}`);
+      await page.getByRole('region', { name: 'Breakfast' }).getByText('Banana').waitFor();
+      await page.getByRole('button', { name: 'Combine into dish' }).click();
+      for (const name of ['Oats', 'Milk']) await page.getByRole('checkbox', { name: `Select ${name}` }).check();
+      const bar = page.getByRole('region', { name: 'Combine into dish' });
+      await bar.getByRole('button', { name: 'Next' }).click();
+
+      // The naming step fixes the picks.
+      const name = bar.getByLabel('Dish name');
+      await expect.poll(() => name.inputValue()).toBe('Oats & Milk');
+      for (const picked of ['Oats', 'Milk', 'Banana'])
+        expect(await page.getByRole('checkbox', { name: `Select ${picked}` }).isDisabled()).toBe(true);
+
+      // A blank name doesn't save, not even with Enter.
+      await name.fill('   ');
+      expect(await bar.getByRole('button', { name: 'Combine', exact: true }).isDisabled()).toBe(true);
+      await name.press('Enter');
+      await page.waitForTimeout(500);
+      const day = (await app.call(user, 'GET', `/diary/days/${DAY}`)) as unknown as Day;
+      expect(day.entries.map((e) => e.name)).toEqual(['Oats', 'Milk', 'Banana']);
+
+      // Another day starts outside the select mode, and so does coming back.
+      await page.getByRole('link', { name: 'Next day' }).click();
+      await bar.waitFor({ state: 'detached' });
+      await page.getByRole('link', { name: 'Previous day' }).click();
+      await page.getByRole('region', { name: 'Breakfast' }).getByText('Banana').waitFor();
+      await page.getByRole('button', { name: 'Combine into dish' }).waitFor();
+      expect(await page.getByRole('checkbox').count()).toBe(0);
+      expect(errors).toEqual([]);
+      await close();
+    });
   },
 );

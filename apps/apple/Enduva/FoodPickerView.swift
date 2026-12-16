@@ -315,8 +315,16 @@ struct AmountView: View {
         .fjordList()
         .navigationTitle(Text(verbatim: food?.name ?? local?.name ?? ""))
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         .toolbar {
             if let food {
+                // The form's Add button sits below the keyboard while the amount is typed.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("nutrition.add") { Task { await add(food) } }
+                        .fontWeight(.semibold)
+                        .disabled(!isValid(food) || saving).accessibilityIdentifier("nutrition.amount.add.keyboard")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.toggleFavourite(food) }

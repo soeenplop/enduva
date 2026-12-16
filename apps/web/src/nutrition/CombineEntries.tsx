@@ -30,15 +30,19 @@ export const canCombine = (entry: DiaryEntry) =>
     dishId: entry.dishId ?? null,
   });
 
-/** The select mode's state: whether it is on, and the picked entries' ids. */
+/** The select mode's state: whether it is on, whether the picked entries are being named, and their ids. */
 export interface Selection {
   readonly active: boolean;
+  /** The naming step: the picks are fixed until the user goes back. */
+  readonly naming: boolean;
   readonly ids: ReadonlySet<string>;
 }
 
-export const noSelection: Selection = { active: false, ids: new Set() };
+export const noSelection: Selection = { active: false, naming: false, ids: new Set() };
 
+/** The selection with the entry picked or unpicked; unchanged during the naming step. */
 export const toggled = (selection: Selection, id: string): Selection => {
+  if (selection.naming) return selection;
   const ids = new Set(selection.ids);
   if (ids.has(id)) ids.delete(id);
   else ids.add(id);
@@ -60,7 +64,6 @@ export function CombineBar({
   onChange: (selection: Selection) => void;
 }>) {
   const combinable = entries.filter(canCombine);
-  const [naming, setNaming] = useState(false);
   if (combinable.length < COMBINE_MIN_ENTRIES && !selection.active) return null;
   if (!selection.active)
     return (
@@ -68,7 +71,7 @@ export function CombineBar({
         <button
           type="button"
           className={`${secondaryButton} min-h-11`}
-          onClick={() => onChange({ active: true, ids: new Set() })}
+          onClick={() => onChange({ active: true, naming: false, ids: new Set() })}
         >
           {m.diary_combine_start()}
         </button>
@@ -77,10 +80,8 @@ export function CombineBar({
   // In the diary's order, so the dish lists them as they were eaten.
   const picked = combinable.filter((e) => selection.ids.has(e.id));
   const enough = picked.length >= COMBINE_MIN_ENTRIES && picked.length <= COMBINE_MAX_ENTRIES;
-  const leave = () => {
-    setNaming(false);
-    onChange(noSelection);
-  };
+  const leave = () => onChange(noSelection);
+  const setNaming = (naming: boolean) => onChange({ ...selection, naming });
   return (
     <section aria-labelledby="combine-title" className={`${card} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -91,7 +92,7 @@ export function CombineBar({
           {m.diary_combine_selected({ count: picked.length })}
         </span>
       </div>
-      {naming && enough ? (
+      {selection.naming && enough ? (
         <NameForm userId={userId} date={date} picked={picked} onDone={leave} onBack={() => setNaming(false)} />
       ) : (
         <>
@@ -114,6 +115,9 @@ export function CombineBar({
     </section>
   );
 }
+
+/** Whether the naming form can save: not while saving, and only with a name that isn't blank. */
+export const canSaveDish = (pending: boolean, name: string | undefined) => !pending && (name ?? '').trim() !== '';
 
 function NameForm({
   userId,
@@ -157,7 +161,10 @@ function NameForm({
 
   const trimmed = (name ?? '').trim();
   const sum = picked.reduce((total, e) => total + (e.nutrients.energyKcal ?? 0), 0);
+  const ready = canSaveDish(pending, name);
   async function save() {
+    // Enter submits the form even while the button is disabled.
+    if (!ready) return;
     setPending(true);
     const result = await write(
       combineEntries({
@@ -206,7 +213,7 @@ function NameForm({
       </div>
       <p className="text-small text-muted">{m.diary_combine_name_hint()}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={`${primaryButton} min-h-11`} disabled={pending || trimmed === ''}>
+        <button type="submit" className={`${primaryButton} min-h-11`} disabled={!ready}>
           {m.diary_combine_save()}
         </button>
         <button type="button" className={`${secondaryButton} min-h-11`} onClick={onBack}>
