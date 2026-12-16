@@ -8,10 +8,15 @@ import { ADAPT_HIGH_RPE, ADAPT_MIN_RPE_RATINGS } from '../plan/adaptation.js';
 export const SUMMARY_KCAL_TOLERANCE = 0.1;
 /** Average protein below this share of its target counts as low. */
 export const SUMMARY_PROTEIN_LOW_SHARE = 0.9;
-/** Fewer logged days than this make the nutrition numbers a partial picture. */
+/** Fewer logged days than this make the nutrition numbers a partial picture: no verdict against the target. */
 export const SUMMARY_MIN_LOGGED_DAYS = 4;
 /** Below this share of the planned sessions done, the plan week counts as mostly missed. */
 export const SUMMARY_MISSED_SHARE = 0.5;
+
+/** Slack for floating-point rounding, so an intake of exactly ±10 % counts as within the tolerance. */
+const RATIO_EPSILON = 1e-9;
+/** How far `intake` is from `target`, as a share of it (positive above, negative below). */
+const deviation = (intake: number, target: number) => intake / target - 1;
 
 export const summaryHighlights = [
   'plan_complete',
@@ -231,7 +236,9 @@ function nutrition(days: readonly SummaryNutritionDay[]): WeeklyNutrition {
     averageTarget: averageMacros(withTarget.map((d) => d.target)),
     daysWithTarget: withTarget.length,
     daysOnTarget: withTarget.filter(
-      (d) => d.target.kcal > 0 && Math.abs(d.intake.kcal / d.target.kcal - 1) <= SUMMARY_KCAL_TOLERANCE,
+      (d) =>
+        d.target.kcal > 0 &&
+        Math.abs(deviation(d.intake.kcal, d.target.kcal)) <= SUMMARY_KCAL_TOLERANCE + RATIO_EPSILON,
     ).length,
   };
 }
@@ -241,11 +248,16 @@ function highlights(t: WeeklyTraining, n: WeeklyNutrition, input: WeeklySummaryI
   if (t.plan !== null && t.plan.done === t.plan.planned) out.push('plan_complete');
   else if (t.plan !== null && t.plan.done / t.plan.planned < SUMMARY_MISSED_SHARE) out.push('plan_missed');
   if (t.sessions === 0) out.push('no_training');
-  if (t.averageRpe !== null && t.rpeRatings >= ADAPT_MIN_RPE_RATINGS && t.averageRpe >= ADAPT_HIGH_RPE) {
-    out.push('high_rpe');
-  }
+  // The unrounded mean, as the plan adaptation judges it (packages/domain → plan/adaptation).
+  const rpe = [...input.activities, ...input.workouts].flatMap((s) => (s.rpe === null ? [] : [s.rpe]));
+  if (rpe.length >= ADAPT_MIN_RPE_RATINGS && sum(rpe) / rpe.length >= ADAPT_HIGH_RPE) out.push('high_rpe');
   if (n.daysLogged === 0) {
     out.push('no_nutrition');
+    return out;
+  }
+  if (n.daysLogged < SUMMARY_MIN_LOGGED_DAYS) {
+    // Too few days to judge intake against the target either way.
+    out.push('few_days_logged');
     return out;
   }
   // Intake vs. target is judged over the logged days with a target only, so the comparison is like for like.
@@ -253,13 +265,12 @@ function highlights(t: WeeklyTraining, n: WeeklyNutrition, input: WeeklySummaryI
   const intake = averageMacros(judged.map((d) => d.intake));
   const target = n.averageTarget;
   if (intake !== null && target !== null && target.kcal > 0) {
-    const ratio = intake.kcal / target.kcal;
-    if (ratio > 1 + SUMMARY_KCAL_TOLERANCE) out.push('kcal_above_target');
-    else if (ratio < 1 - SUMMARY_KCAL_TOLERANCE) out.push('kcal_below_target');
-    else if (n.daysLogged >= SUMMARY_MIN_LOGGED_DAYS) out.push('kcal_on_target');
+    const off = deviation(intake.kcal, target.kcal);
+    if (off > SUMMARY_KCAL_TOLERANCE + RATIO_EPSILON) out.push('kcal_above_target');
+    else if (off < -SUMMARY_KCAL_TOLERANCE - RATIO_EPSILON) out.push('kcal_below_target');
+    else out.push('kcal_on_target');
     if (target.proteinG > 0 && intake.proteinG < target.proteinG * SUMMARY_PROTEIN_LOW_SHARE) out.push('protein_low');
   }
-  if (n.daysLogged < SUMMARY_MIN_LOGGED_DAYS) out.push('few_days_logged');
   return out;
 }
 

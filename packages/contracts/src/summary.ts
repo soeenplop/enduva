@@ -8,11 +8,18 @@ const day = z.iso.date();
 const count = z.int().min(0);
 const amount = z.number().min(0);
 
+/** Bounds of `week`, so the week's days stay plain four-digit-year dates. */
+export const MIN_SUMMARY_WEEK = '2000-01-01';
+export const MAX_SUMMARY_WEEK = '2100-12-31';
+
 export const WeeklySummaryQuery = z.strictObject({
-  week: day.optional().meta({
-    description:
-      'A day of the week to summarise; the week starts on the user’s week-start day. Default: the last complete week',
-  }),
+  week: day
+    .refine((date) => date >= MIN_SUMMARY_WEEK && date <= MAX_SUMMARY_WEEK, 'from 2000-01-01 to 2100-12-31')
+    .optional()
+    .meta({
+      description:
+        'A day of the week to summarise, from 2000-01-01 to 2100-12-31; the week starts on the user’s week-start day. Default: the last complete week',
+    }),
 });
 export type WeeklySummaryQuery = z.output<typeof WeeklySummaryQuery>;
 

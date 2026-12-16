@@ -2,6 +2,7 @@ import type { WeeklySummary } from '@enduva/api-client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { nextSummaryWeek } from '../src/summary/navigation';
 import { WeeklySummaryView } from '../src/summary/WeeklySummaryView';
 
 // The weekly summary page (task 4.7): highlights, training and nutrition of a fixture week.
@@ -85,5 +86,30 @@ describe('WeeklySummaryView', () => {
     expect(html).toContain('Days logged: 0 of 7');
     expect(html).not.toContain('Strength:');
     expect(html).not.toContain('Fitness (CTL)');
+  });
+
+  it('formats swim distances in metres and singular counts', () => {
+    const html = render(
+      summary({
+        training: {
+          ...summary().training,
+          plan: { planned: 1, done: 1, skipped: 0, open: 0, completionPercent: 100 },
+          rpeRatings: 1,
+          sports: [{ sport: 'swim_pool', sessions: 1, durationS: 1800, distanceM: 1500 }],
+          strength: { workouts: 1, durationS: 3000, workingSets: 1, volumeKg: 100 },
+        },
+      }),
+    );
+    expect(html).toContain('Pool swim: 1 × · 30 min · 1,500 m');
+    expect(html).toContain('1 of 1 planned session done (100 %).');
+    expect(html).toContain('Average RPE 6.5 (1 rating)');
+    expect(html).toContain('1 working set ·');
+  });
+});
+
+describe('nextSummaryWeek', () => {
+  it('steps to the next week only from a complete one', () => {
+    expect(nextSummaryWeek({ weekStart: '2026-11-30', complete: true })).toBe('2026-12-07');
+    expect(nextSummaryWeek({ weekStart: '2026-12-14', complete: false })).toBeUndefined();
   });
 });

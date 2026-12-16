@@ -1478,16 +1478,43 @@
   "summary_highlight_no_nutrition": "No food logged this week.",
   "summary_training": "Training",
   "summary_no_plan": "No planned sessions this week.",
-  "summary_plan": "{done} of {planned} planned sessions done ({percent} %).",
+  "summary_plan": [
+    {
+      "declarations": ["input done", "input planned", "input percent", "local plannedPlural = planned: plural"],
+      "selectors": ["plannedPlural"],
+      "match": {
+        "plannedPlural=one": "{done} of {planned} planned session done ({percent} %).",
+        "plannedPlural=other": "{done} of {planned} planned sessions done ({percent} %)."
+      }
+    }
+  ],
   "summary_plan_skipped": "{count} skipped.",
   "summary_sessions": "Sessions",
   "summary_time": "Time",
   "summary_distance": "Distance",
   "summary_load": "Load",
   "summary_load_unscored": "Sessions without a load (e.g. missing thresholds): {count}",
-  "summary_rpe": "Average RPE {rpe} ({count} ratings)",
+  "summary_rpe": [
+    {
+      "declarations": ["input rpe", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Average RPE {rpe} ({count} rating)",
+        "countPlural=other": "Average RPE {rpe} ({count} ratings)"
+      }
+    }
+  ],
   "summary_sport": "{sport}: {count} × · {time} · {distance}",
-  "summary_strength": "Strength: {count} × · {time} · {sets} working sets · {volume} volume",
+  "summary_strength": [
+    {
+      "declarations": ["input count", "input time", "input sets", "input volume", "local setsPlural = sets: plural"],
+      "selectors": ["setsPlural"],
+      "match": {
+        "setsPlural=one": "Strength: {count} × · {time} · {sets} working set · {volume} volume",
+        "setsPlural=other": "Strength: {count} × · {time} · {sets} working sets · {volume} volume"
+      }
+    }
+  ],
   "summary_fitness": "Fitness (CTL) {ctl} · form (TSB) {tsb} at the end of the week",
   "summary_fitness_change": "Fitness (CTL) {ctl} ({change} this week) · form (TSB) {tsb} at the end of the week",
   "summary_nutrition": "Nutrition",

@@ -125,6 +125,38 @@ describe('weeklySummary', () => {
     expect(summary.nutrition.daysWithTarget).toBe(1);
     expect(summary.highlights).toEqual(['few_days_logged']);
   });
+
+  it('judges no intake against the target with fewer than four logged days', () => {
+    const over = FIXTURE_WEEK.nutrition.slice(0, 3).map((d) => ({ ...d, intake: { ...d.intake, kcal: 4000 } }));
+    expect(weeklySummary({ ...FIXTURE_WEEK, nutrition: over }).highlights).toEqual(['few_days_logged']);
+    const under = FIXTURE_WEEK.nutrition.slice(0, 3).map((d) => ({ ...d, intake: { ...d.intake, kcal: 1000 } }));
+    expect(weeklySummary({ ...FIXTURE_WEEK, nutrition: under }).highlights).toEqual(['few_days_logged']);
+  });
+
+  it('counts exactly ±10 % of the energy target as on target', () => {
+    const at = (kcal: number) =>
+      FIXTURE_WEEK.nutrition.map((d) => ({
+        ...d,
+        intake: { ...d.intake, kcal },
+        target: { ...TARGET, kcal: 2000 },
+      }));
+    for (const kcal of [2200, 1800]) {
+      const summary = weeklySummary({ ...FIXTURE_WEEK, nutrition: at(kcal) });
+      expect(summary.nutrition.daysOnTarget).toBe(5);
+      expect(summary.highlights).toEqual(['kcal_on_target']);
+    }
+    expect(weeklySummary({ ...FIXTURE_WEEK, nutrition: at(2201) }).highlights).toEqual(['kcal_above_target']);
+    expect(weeklySummary({ ...FIXTURE_WEEK, nutrition: at(1799) }).highlights).toEqual(['kcal_below_target']);
+  });
+
+  it('judges RPE by the unrounded mean', () => {
+    // 7.95 rounds to 8.0 for display but is below the threshold of 8.
+    const ratings = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7];
+    const activities = ratings.map((rpe) => ({ sport: 'run', durationS: 600, distanceM: 2000, load: 10, rpe }));
+    const summary = weeklySummary({ ...FIXTURE_WEEK, activities, workouts: [] });
+    expect(summary.training.averageRpe).toBe(8);
+    expect(summary.highlights).not.toContain('high_rpe');
+  });
 });
 
 describe('weekStartOf', () => {
