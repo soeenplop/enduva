@@ -88,6 +88,14 @@ describe('adaptationDecision', () => {
     expect(withinAdaptationBounds(WEEK, adapted, decision)).toBe(true);
   });
 
+  it('never lengthens a short distance by rounding', () => {
+    const short: AdaptableSession[] = [{ kind: 'endurance', targets: targets(10 * 60, 2, 180) }];
+    const decision = adaptationDecision(HIGH_RPE);
+    const adapted = adaptSessions(short, decision);
+    expect(adapted[0]!.targets.distanceM).toBe(180);
+    expect(withinAdaptationBounds(short, adapted, decision)).toBe(true);
+  });
+
   it('needs at least two ratings for high RPE', () => {
     expect(adaptationDecision({ ...ON_PLAN, rpe: [10] }).reasons).toEqual([]);
   });
@@ -153,9 +161,24 @@ describe('withinAdaptationBounds', () => {
     ['a zone above the cap', with_(2, { zone: 4 })],
     ['a zone above the session’s own', with_(0, { zone: 3 })],
     ['a farther session', with_(0, { distanceM: 9000 })],
+    ['a zero duration', with_(0, { durationS: 0 })],
+    ['a negative duration', with_(0, { durationS: -60 })],
+    ['a zero distance', with_(0, { distanceM: 0 })],
+    ['a negative distance', with_(0, { distanceM: -500 })],
+    ['zone 0', with_(0, { zone: 0 })],
+    ['a fractional zone', with_(0, { zone: 1.5 })],
     ['a week over the volume bound', adaptSessions(WEEK, { ...decision, volumeFactor: 1 })],
     ['a missing session', WEEK.slice(1)],
   ])('refuses %s', (_name, rewrite) => {
     expect(withinAdaptationBounds(WEEK, rewrite, decision)).toBe(false);
+  });
+
+  it('refuses targets the plan doesn’t set', () => {
+    const open: AdaptableSession[] = [{ kind: 'endurance', targets: targets(null, null, null) }];
+    const add = (t: Partial<AdaptableSession['targets']>) => [{ ...open[0]!, targets: { ...open[0]!.targets, ...t } }];
+    expect(withinAdaptationBounds(open, open, decision)).toBe(true);
+    expect(withinAdaptationBounds(open, add({ durationS: 30 * 60 }), decision)).toBe(false);
+    expect(withinAdaptationBounds(open, add({ distanceM: 5000 }), decision)).toBe(false);
+    expect(withinAdaptationBounds(open, add({ zone: 2 }), decision)).toBe(false);
   });
 });

@@ -25,7 +25,6 @@ import { type SQL, sql } from 'drizzle-orm';
 
 import { isAccountActive, lockAccountStatus } from '../account-deletion/purge.js';
 import { hasActiveConsent } from '../consent/consent.js';
-import { AI_FEATURES } from '../ai/features.js';
 import type { ModelRegistry } from '../ai/models.js';
 import {
   type AdaptedPlanOutput,
@@ -33,14 +32,22 @@ import {
   planAdaptationPrompt,
   type PlanAdaptationInput,
 } from '../ai/prompts/plan-adaptation.js';
-import { runPrompt } from '../ai/run.js';
-import { withinQuota } from '../ai/usage.js';
+import { withAiEgress } from '../ai/egress.js';
+import { type AiEgress, runPrompt } from '../ai/run.js';
+import { tryLockAiQuota, withinQuota } from '../ai/usage.js';
 import { ProblemException } from '../problem/problem.js';
 import { readSessions } from './read.js';
 
 /** Plans queued per weekly run, and pending adaptations worked per run; the rest wait for the next. */
 const QUEUE_PER_RUN = 200;
 const JOBS_PER_RUN = 10;
+/**
+ * A scheduled adaptation waits this long after it was queued (within the hour after the user's local week boundary)
+ * before it is worked: a session done late on the past week's last day that hasn't synced yet would otherwise count as
+ * missed. Six hours: the week is evaluated in the early morning, before its first day's training, so that session can
+ * still be eased. The user's own request is worked at once.
+ */
+export const ADAPTATION_GRACE_HOURS = 6;
 /** The load series' confidence is judged over this many days before the week. */
 const CONFIDENCE_WINDOW_DAYS = 42;
 /** Planned time of a past training session without a duration. */
@@ -116,13 +123,15 @@ export async function queueDueAdaptations(db: Database, limit = QUEUE_PER_RUN): 
 }
 
 /**
- * Works the oldest pending adaptations, one at a time. A failure marks its row `failed` (the user can ask again), is
- * reported and doesn't stop the others. Returns the number worked.
+ * Works the oldest pending adaptations that are due (`ADAPTATION_GRACE_HOURS`), one at a time. A failure marks its row
+ * `failed` (the user can ask again), is reported and doesn't stop the others. Returns the number worked.
  */
 export async function adaptPendingPlans(deps: AdaptationDeps, report: (error: unknown) => void): Promise<number> {
   const pending = await withWorkerScanTx(deps.db, async (tx) => {
     const { rows } = await tx.execute<{ id: string; user_id: string }>(
-      sql`select id, user_id from app.plan_adaptations where status = 'pending'
+      sql`select id, user_id from app.plan_adaptations
+          where status = 'pending'
+            and (trigger = 'manual' or requested_at <= now() - make_interval(hours => ${ADAPTATION_GRACE_HOURS}))
           order by requested_at limit ${JOBS_PER_RUN}`,
     );
     return rows;
@@ -142,53 +151,111 @@ type Job = {
   readonly week_start: string;
   readonly today: string;
   readonly locale: 'de' | 'en';
+  readonly requested_at: string;
 };
 
 type Outcome = 'applied' | 'unchanged' | 'skipped' | 'gone';
 
-/** Works one pending adaptation. Returns what became of it; throws (after marking it `failed`) if it failed. */
+/** What the job sees: the decision and the week's open sessions, both read in one transaction. */
+type Evaluation = {
+  readonly status: 'ready';
+  readonly job: Job;
+  readonly decision: AdaptationDecision;
+  readonly sessions: readonly PlannedSession[];
+};
+
+/**
+ * Works one pending adaptation. Returns what became of it; throws (after marking it `failed`) if it failed.
+ *
+ * In three steps, so no lock is held during the model call: the job reads the past week and the open sessions; the
+ * model rewrites them through the egress gate in its own transaction (its usage commits there, whatever happens
+ * next); and a short transaction locks the open sessions (`for update`), reads both again and writes. If anything
+ * the job read has changed in between (a session edited, moved or completed, a late sync), the rewrite is dropped and
+ * the rule-based adaptation of what is there now is written instead: deterministic, without a second call.
+ */
 export async function adaptPlanWeek(deps: AdaptationDeps, userId: string, id: string): Promise<Outcome> {
-  const result = await withWorkerTx(deps.db, userId, async (tx) => {
-    // The egress gate's lock order: account, then consents (src/ai/egress.ts), then the job.
-    await lockAccountStatus(tx, 'shared');
-    const active = await isAccountActive(tx);
-    const healthData = active && (await hasActiveConsent(tx, 'health_data'));
-    const aiAllowed =
-      healthData &&
-      deps.models !== undefined &&
-      (await hasActiveConsent(tx, AI_FEATURES.plan_adaptation.purpose)) &&
-      (await withinQuota(tx, deps.quota));
-    const job = (
-      await tx.execute<Job>(
-        sql`select a.plan_id, a.week_start::text, (now() at time zone p.time_zone)::date::text as today, p.locale
-            from app.plan_adaptations a join app.profiles p on p.user_id = a.user_id
-            where a.id = ${id} and a.status = 'pending'
-            for update of a skip locked`,
-      )
-    ).rows[0];
-    if (job === undefined || !active) return { outcome: 'gone' } as const;
-    if (!healthData) {
-      await complete(tx, id, { status: 'skipped' });
-      return { outcome: 'skipped' } as const;
-    }
-    try {
-      // A savepoint, so a SQL error still lets us mark the job failed.
-      const outcome = await tx.transaction((sp) => adapt(deps, sp, userId, id, job, aiAllowed));
-      return { outcome } as const;
-    } catch (error) {
-      await complete(tx, id, { status: 'failed' });
-      return { outcome: 'failed', error } as const;
-    }
-  });
-  if (result.outcome === 'failed') throw result.error;
-  return result.outcome;
+  try {
+    const read = await withWorkerTx(deps.db, userId, async (tx) => {
+      const evaluation = await evaluate(tx, id, false);
+      if (evaluation.status !== 'ready') return evaluation;
+      const { decision, sessions } = evaluation;
+      if (decision.reasons.length === 0 || sessions.length === 0) {
+        await complete(tx, id, { status: 'unchanged', decision });
+        return { status: 'unchanged' } as const;
+      }
+      return { ...evaluation, form: deps.models === undefined ? null : await formOf(tx, evaluation.job, decision) };
+    });
+    if (read.status !== 'ready') return read.status;
+    const suggested = adaptSessions(read.sessions, read.decision);
+    const rewrite =
+      deps.models === undefined
+        ? undefined
+        : await aiRewrite(deps, userId, read.job, read.decision, read.sessions, suggested, read.form);
+    return await withWorkerTx(deps.db, userId, async (tx) => {
+      const now = await evaluate(tx, id, true);
+      if (now.status !== 'ready') return now.status;
+      if (now.job.requested_at !== read.job.requested_at) return 'gone';
+      const unchanged =
+        JSON.stringify(now.decision) === JSON.stringify(read.decision) &&
+        JSON.stringify(now.sessions) === JSON.stringify(read.sessions);
+      return write(tx, id, now, unchanged ? rewrite : undefined);
+    });
+  } catch (error) {
+    await withWorkerTx(deps.db, userId, (tx) =>
+      tx.execute(
+        sql`update app.plan_adaptations set status = 'failed', completed_at = clock_timestamp()
+            where id = ${id} and status = 'pending'`,
+      ),
+    );
+    throw error;
+  }
+}
+
+/**
+ * The pending job, the decision and the week's open training sessions (from today on), behind the gate: the account
+ * active and the `health_data` consent given (a job without it is `skipped`). With `lock`, the job row and the week's
+ * sessions are locked until the transaction ends, before they are read, so no edit slips in before the write.
+ */
+async function evaluate(
+  tx: Transaction,
+  id: string,
+  lock: boolean,
+): Promise<Evaluation | { readonly status: 'gone' | 'skipped' }> {
+  // The egress gate's lock order: account, then consents (src/ai/egress.ts), then the job.
+  await lockAccountStatus(tx, 'shared');
+  const active = await isAccountActive(tx);
+  const healthData = active && (await hasActiveConsent(tx, 'health_data'));
+  const job = (
+    await tx.execute<Job>(
+      sql`select a.plan_id, a.week_start::text, (now() at time zone p.time_zone)::date::text as today, p.locale,
+                 a.requested_at::text
+          from app.plan_adaptations a join app.profiles p on p.user_id = a.user_id
+          where a.id = ${id} and a.status = 'pending'
+          for update of a ${lock ? sql`` : sql`skip locked`}`,
+    )
+  ).rows[0];
+  if (job === undefined || !active) return { status: 'gone' };
+  if (!healthData) {
+    await complete(tx, id, { status: 'skipped' });
+    return { status: 'skipped' };
+  }
+  const week = sql`s.plan_id = ${job.plan_id} and s.date >= greatest(${job.week_start}::date, ${job.today}::date)
+    and s.date < ${job.week_start}::date + 7`;
+  if (lock) await tx.execute(sql`select s.id from app.planned_sessions s where ${week} order by s.id for update`);
+  const decision = adaptationDecision(await pastWeek(tx, job));
+  const sessions = (await readSessions(
+    tx,
+    sql`${week} and s.kind <> 'rest' and s.status in ('planned', 'moved')
+        and s.completed_activity_id is null and s.completed_workout_id is null`,
+  )) as PlannedSession[];
+  return { status: 'ready', job, decision, sessions };
 }
 
 async function complete(
   tx: Transaction,
   id: string,
   fields: {
-    status: 'applied' | 'unchanged' | 'skipped' | 'failed';
+    status: 'applied' | 'unchanged' | 'skipped';
     decision?: AdaptationDecision;
     changes?: readonly PlanAdaptationChange[];
     ai?: { summary: string; prompt: string; modelId: string; locale: string };
@@ -207,42 +274,24 @@ async function complete(
   );
 }
 
-/** The past week's inputs, the decision, and the eased sessions written back. */
-async function adapt(
-  deps: AdaptationDeps,
+type Rewrite = { sessions: PlannedSession[]; summary: string; prompt: string; modelId: string };
+
+/** Writes the eased sessions (the model's rewrite, if given, else the rule-based adaptation) and completes the job. */
+async function write(
   tx: Transaction,
-  userId: string,
   id: string,
-  job: Job,
-  aiAllowed: boolean,
+  { job, decision, sessions }: Evaluation,
+  rewrite: Rewrite | undefined,
 ): Promise<'applied' | 'unchanged'> {
-  const decision = adaptationDecision(await pastWeek(tx, job));
-  // The week's open training sessions from today on; locked so an edit can't slip in between.
-  const sessions = (await readSessions(
-    tx,
-    sql`s.plan_id = ${job.plan_id} and s.kind <> 'rest' and s.status in ('planned', 'moved')
-        and s.date >= greatest(${job.week_start}::date, ${job.today}::date) and s.date < ${job.week_start}::date + 7
-        and s.completed_activity_id is null and s.completed_workout_id is null`,
-  )) as PlannedSession[];
   if (decision.reasons.length === 0 || sessions.length === 0) {
     await complete(tx, id, { status: 'unchanged', decision });
     return 'unchanged';
   }
-  await tx.execute(
-    sql`select 1 from app.planned_sessions where id in (${sql.join(
-      sessions.map((s) => sql`${s.id}::uuid`),
-      sql`, `,
-    )}) for update`,
-  );
-  let adapted = adaptSessions(sessions, decision);
-  let ai: { summary: string; prompt: string; modelId: string; locale: string } | undefined;
-  if (aiAllowed) {
-    const rewrite = await aiRewrite(deps, tx, userId, job, decision, sessions, adapted);
-    if (rewrite !== undefined) {
-      adapted = rewrite.sessions;
-      ai = { summary: rewrite.summary, prompt: rewrite.prompt, modelId: rewrite.modelId, locale: job.locale };
-    }
-  }
+  const adapted = rewrite?.sessions ?? adaptSessions(sessions, decision);
+  const ai =
+    rewrite === undefined
+      ? undefined
+      : { summary: rewrite.summary, prompt: rewrite.prompt, modelId: rewrite.modelId, locale: job.locale };
   const changes: PlanAdaptationChange[] = [];
   for (const [i, before] of sessions.entries()) {
     const after = adapted[i]!;
@@ -405,16 +454,20 @@ export function rewrittenSessions(
   return result;
 }
 
+/**
+ * The model's rewrite, or `undefined` for the rule-based adaptation: without the AI consent or quota, on invalid
+ * output (twice) or a provider failure. Runs in its own egress transaction (account, consents and the user's quota
+ * checked and locked there), so the usage it records commits even if the write that follows fails.
+ */
 async function aiRewrite(
   deps: AdaptationDeps,
-  tx: Transaction,
   userId: string,
   job: Job,
   decision: AdaptationDecision,
   sessions: readonly PlannedSession[],
   suggested: readonly PlannedSession[],
-): Promise<{ sessions: PlannedSession[]; summary: string; prompt: string; modelId: string } | undefined> {
-  const form = await formOf(tx, job, decision);
+  form: number | null,
+): Promise<Rewrite | undefined> {
   const valid = (output: AdaptedPlanOutput) => {
     const rewritten = rewrittenSessions(output, sessions, suggested);
     return (
@@ -423,11 +476,14 @@ async function aiRewrite(
       withinAdaptationBounds(sessions, rewritten, decision)
     );
   };
+  const egress: AiEgress = (user, feature, run) =>
+    withAiEgress(deps.db, user, feature, async (tx) =>
+      (await tryLockAiQuota(tx)) && (await withinQuota(tx, deps.quota)) ? run(tx) : undefined,
+    );
   let outcome;
   try {
     outcome = await runPrompt(
-      // The gate holds in this transaction already (account and consents locked); the call runs in a savepoint.
-      { db: deps.db, models: deps.models, beforeRetry: deps.beforeRetry, egress: (_u, _f, run) => tx.transaction(run) },
+      { db: deps.db, models: deps.models, beforeRetry: deps.beforeRetry, egress },
       planAdaptationPrompt,
       {
         userId,

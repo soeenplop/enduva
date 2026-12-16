@@ -71,9 +71,9 @@ export const AdaptedPlanOutput = z.object({
   sessions: z.array(
     z.object({
       index: z.int(),
-      durationMin: z.number().nullable(),
-      distanceKm: z.number().nullable(),
-      zone: z.int().nullable(),
+      durationMin: z.number().positive().nullable(),
+      distanceKm: z.number().positive().nullable(),
+      zone: z.int().min(1).max(5).nullable(),
     }),
   ),
 });
@@ -81,7 +81,7 @@ export type AdaptedPlanOutput = z.output<typeof AdaptedPlanOutput>;
 
 export const planAdaptationPrompt = definePrompt({
   id: 'plan-adaptation',
-  version: 1,
+  version: 2,
   feature: 'plan_adaptation',
   output: AdaptedPlanOutput,
   render: (input: PlanAdaptationInput, locale) => ({
