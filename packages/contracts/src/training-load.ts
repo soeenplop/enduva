@@ -16,6 +16,18 @@ export const loadModelResponse = z.string().meta({
     'The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit',
 });
 
+export const HR_ZONE_BOUNDARY_COUNT = 4;
+
+/** Four strictly ascending heart-rate boundaries in bpm splitting Z1–Z5 (`[Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]`). */
+export const hrZoneBoundaries = z
+  .array(z.number().min(30).max(250))
+  .min(HR_ZONE_BOUNDARY_COUNT)
+  .max(HR_ZONE_BOUNDARY_COUNT)
+  .refine(
+    (b) => b[0]! < b[1]! && b[1]! < b[2]! && b[2]! < b[3]!,
+    'Heart-rate zone boundaries must be strictly ascending',
+  );
+
 /** The thresholds, each null when unknown or not set. The ranges are the database's checks. */
 const thresholdValues = {
   hrMax: z.number().min(60).max(250).nullable().meta({ description: 'Maximum heart rate, bpm' }),
@@ -28,6 +40,10 @@ const thresholdValues = {
     .nullable()
     .meta({ description: 'Running threshold pace as a speed, m/s' }),
   cssMps: z.number().min(0.2).max(3).nullable().meta({ description: 'Critical swim speed, m/s' }),
+  hrZoneBoundaries: hrZoneBoundaries.nullable().meta({
+    description:
+      'Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR',
+  }),
 };
 
 export const thresholdKeys = ['hrMax', 'hrRest', 'lthr', 'thresholdSpeedMps', 'cssMps'] as const;

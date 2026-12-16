@@ -2,8 +2,15 @@
 // switching to TSS and back through `PATCH /v1/me` recomputes the user's loads and series and leaves other users alone,
 // and the one-off rebuild marker of the …_trimp_load_model migration recomputes every stored load, idempotently.
 import { randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 
-import { type ActivityData, consentVersions, SyncPushResponse, type WorkoutData } from '@enduva/contracts';
+import {
+  type ActivityData,
+  consentVersions,
+  STREAM_FORMAT,
+  SyncPushResponse,
+  type WorkoutData,
+} from '@enduva/contracts';
 import { createDatabase, type Database } from '@enduva/db';
 import { trimpPerMinute, TRIMP_COEFFICIENTS, TRIMP_COEFFICIENTS_UNKNOWN } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -185,6 +192,13 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
     expect((await activityLoad(activityId))!.load).toBeCloseTo(rpe8Hour(TRIMP_COEFFICIENTS.male), 6);
     expect((await workoutLoad(workoutId))!.load).toBeCloseTo(rpe8Hour(TRIMP_COEFFICIENTS.male), 6);
     expect(await seriesLoad(user, date)).toBeCloseTo(2 * rpe8Hour(TRIMP_COEFFICIENTS.male), 6);
+
+    // Changing only sex while already on TRIMP^exp refreshes workout_load as well as activity_load.
+    expect((await patchMe(user, { sex: 'female' })).status).toBe(200);
+    await recompute(user);
+    expect((await activityLoad(activityId))!.load).toBeCloseTo(rpe8Hour(TRIMP_COEFFICIENTS.female), 6);
+    expect((await workoutLoad(workoutId))!.load).toBeCloseTo(rpe8Hour(TRIMP_COEFFICIENTS.female), 6);
+    expect(await seriesLoad(user, date)).toBeCloseTo(2 * rpe8Hour(TRIMP_COEFFICIENTS.female), 6);
   });
 
   it('rebuilds every stored load from its marker, idempotently, and leaves users without one alone', async () => {
@@ -206,6 +220,10 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
       sql`update app.workout_load set load_value = 100, load_model = null where workout_id = ${workoutId}`,
     );
     await admin.execute(sql`insert into app.training_load_rebuild (user_id) values (${user.userId})`);
+    const pendingBeforeRebuild = await http(app)
+      .get(`/v1/training-load?from=${date}&to=${date}`)
+      .set('authorization', bearer(user));
+    expect(pendingBeforeRebuild.body.pending).toBe(true);
 
     const errors: unknown[] = [];
     expect(await recomputePendingLoads(worker, storage, (error) => errors.push(error))).toBeGreaterThan(0);
@@ -238,5 +256,80 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
     await admin.execute(sql`insert into app.training_load_rebuild (user_id) values (${user.userId})`);
     expect(await rebuildUserLoads(worker, storage, user.userId)).toBe(true);
     expect(await pendingFrom(user)).toBe('-infinity');
+  });
+
+  it('exposes custom heart-rate zone boundaries and per-activity load transparency on GET /v1/activities/:id', async () => {
+    const user = await newUser();
+    expect((await patchMe(user, { sex: 'male' })).status).toBe(200);
+    const date = daysAgo(1);
+    const put = await http(app)
+      .put(`/v1/me/thresholds/${date}`)
+      .set('authorization', bearer(user))
+      .send({ hrMax: 190, lthr: 169, hrZoneBoundaries: [125, 145, 162, 178] });
+    expect(put.status).toBe(200);
+    expect(put.body.values).toMatchObject({
+      hrMax: 190,
+      hrRest: null,
+      lthr: 169,
+      hrZoneBoundaries: [125, 145, 162, 178],
+    });
+    expect(put.body.overrides[0].hrZoneBoundaries).toEqual([125, 145, 162, 178]);
+
+    const activityId = await push(
+      user,
+      'activity',
+      activityData({ startedAt: at(date, '08:00'), durationS: 600, movingTimeS: 600, avgHeartRate: 160, rpe: null }),
+    );
+    const streamPayload = gzipSync(
+      JSON.stringify({
+        format: STREAM_FORMAT,
+        time: [0, 10, 20, 30],
+        heartRate: [130, 150, 170, 170],
+      }),
+    );
+    const upload = await http(app)
+      .put(`/v1/activities/${activityId}/streams`)
+      .set('authorization', bearer(user))
+      .set('content-type', 'application/gzip')
+      .send(streamPayload);
+    expect(upload.status).toBe(200);
+
+    const detail = await http(app).get(`/v1/activities/${activityId}`).set('authorization', bearer(user));
+    expect(detail.status).toBe(200);
+    expect(detail.body.heartRateZones).toMatchObject({
+      basis: 'custom',
+      isEstimate: false,
+    });
+    expect(detail.body.heartRateZones.zones.map((z: { minBpm: number | null }) => z.minBpm)).toEqual([
+      null,
+      125,
+      145,
+      162,
+      178,
+    ]);
+    // Resting HR wasn't set, so default 60 bpm makes the TRIMP load an estimate and appears in thresholds.
+    expect(detail.body.trainingLoad).toMatchObject({
+      model: 'trimp',
+      method: 'trimp',
+      isEstimate: true,
+      thresholds: [
+        { key: 'hrMax', value: 190, isEstimate: false },
+        { key: 'hrRest', value: 60, isEstimate: true },
+      ],
+    });
+    expect(detail.body.trainingLoad.value).toBeGreaterThan(0);
+
+    // Switching to TSS immediately reflects hrTSS on GET /v1/activities/:id even before the background worker runs.
+    expect((await patchMe(user, { loadModel: 'tss' })).status).toBe(200);
+    const tssDetail = await http(app).get(`/v1/activities/${activityId}`).set('authorization', bearer(user));
+    expect(tssDetail.body.trainingLoad).toMatchObject({
+      model: 'tss',
+      method: 'hrtss',
+      isEstimate: true,
+      thresholds: [
+        { key: 'lthr', value: 169, isEstimate: false },
+        { key: 'hrRest', value: 60, isEstimate: true },
+      ],
+    });
   });
 });

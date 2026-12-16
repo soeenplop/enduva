@@ -167,7 +167,8 @@ async function refreshStale(
     sql`select w.id from app.workouts w left join app.workout_load l on l.workout_id = w.id
         where w.deleted_at is null and app.local_date(w.started_at, w.time_zone) >= ${from}::date
           and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version
-               or l.load_model is distinct from ${settings.model})`,
+               or l.load_model is distinct from ${settings.model}
+               or (${settings.model} = 'trimp' and ${from}::date = '-infinity'::date))`,
   );
   for (const { id } of workouts) await refreshWorkoutLoad(tx, id, false);
   return { deferredFrom };

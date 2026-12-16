@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ActivityTrainingLoad,
   HealthStatus,
   isProblemCode,
   Me,
@@ -8,6 +9,7 @@ import {
   openApiDocument,
   Problem,
   PROBLEM_CONTENT_TYPE,
+  ThresholdOverrideUpdate,
 } from '../src/index.js';
 
 type Json = Record<string, any>;
@@ -28,6 +30,7 @@ const me = {
   locale: 'de',
   localeChosen: false,
   timeZone: 'Europe/Berlin',
+  loadModel: 'trimp',
   role: 'user',
   onboardingCompletedAt: '2026-11-27T08:00:00.123Z',
   version: 3,
@@ -321,5 +324,21 @@ describe('response schemas', () => {
     expect(Problem.parse(body).code).toBe('some_future_code');
     expect(isProblemCode(body.code)).toBe(false);
     expect(isProblemCode('device_revoked')).toBe(true);
+  });
+
+  it('validates custom heart-rate zone boundaries and accepts open load strings in responses', () => {
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162, 178] }).success).toBe(true);
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 145, 178] }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162] }).success).toBe(false);
+    expect(
+      ActivityTrainingLoad.parse({
+        model: 'future_model',
+        value: 181.2,
+        method: 'future_method',
+        intensityFactor: 1.04,
+        isEstimate: false,
+        thresholds: [{ key: 'future_key', value: 250, isEstimate: true }],
+      }).model,
+    ).toBe('future_model');
   });
 });

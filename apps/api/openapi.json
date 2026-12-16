@@ -20911,6 +20911,20 @@
             ],
             "minimum": 0.2,
             "maximum": 3
+          },
+          "hrZoneBoundaries": {
+            "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 250
+            }
           }
         },
         "additionalProperties": false
@@ -24096,6 +24110,20 @@
                 ],
                 "minimum": 0.2,
                 "maximum": 3
+              },
+              "hrZoneBoundaries": {
+                "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+                "minItems": 4,
+                "maxItems": 4,
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number",
+                  "minimum": 30,
+                  "maximum": 250
+                }
               }
             },
             "required": [
@@ -24103,7 +24131,8 @@
               "hrRest",
               "lthr",
               "thresholdSpeedMps",
-              "cssMps"
+              "cssMps",
+              "hrZoneBoundaries"
             ]
           },
           "estimated": {
@@ -24189,6 +24218,20 @@
             ],
             "minimum": 0.2,
             "maximum": 3
+          },
+          "hrZoneBoundaries": {
+            "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 250
+            }
           }
         },
         "required": [
@@ -24197,7 +24240,8 @@
           "hrRest",
           "lthr",
           "thresholdSpeedMps",
-          "cssMps"
+          "cssMps",
+          "hrZoneBoundaries"
         ]
       },
       "TrainingLoad": {
@@ -26748,6 +26792,9 @@
           },
           "heartRateZones": {
             "$ref": "#/components/schemas/HeartRateZoneDistribution"
+          },
+          "trainingLoad": {
+            "$ref": "#/components/schemas/ActivityTrainingLoad"
           }
         },
         "required": [
@@ -26950,6 +26997,7 @@
       "HeartRateZoneBasis": {
         "type": "string",
         "enum": [
+          "custom",
           "hr_reserve",
           "max_hr",
           "observed_max_hr"
@@ -26993,6 +27041,78 @@
           "maxBpm",
           "seconds",
           "share"
+        ]
+      },
+      "ActivityTrainingLoad": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+          },
+          "value": {
+            "description": "Session load on `model`, or null when unscored",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "method": {
+            "description": "Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intensityFactor": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "description": "True when an estimated threshold, default resting HR or summary average went into `value`"
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityLoadThreshold"
+            },
+            "description": "Thresholds that determined `value` (empty for `srpe_if` or when unscored)"
+          }
+        },
+        "required": [
+          "model",
+          "value",
+          "method",
+          "intensityFactor",
+          "isEstimate",
+          "thresholds"
+        ]
+      },
+      "ActivityLoadThreshold": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`"
+          },
+          "value": {
+            "type": "number",
+            "description": "Threshold value in SI units (bpm or m/s)"
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "description": "True when auto-estimated or defaulted rather than user-set"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "isEstimate"
         ]
       },
       "ActivityAnalysis": {

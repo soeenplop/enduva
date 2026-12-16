@@ -41,11 +41,16 @@ describe('resolveThresholds', () => {
     expect(fallback.lthr).toBeCloseTo(0.89 * tanakaHrMax(35));
     expect(fallback.estimated).toEqual(['hrMax', 'lthr']);
     const own = resolveThresholds(
-      [{ source: 'user', validFrom: '2026-01-01', hrMax: 200 }],
+      [{ source: 'user', validFrom: '2026-01-01', hrMax: 200, hrZoneBoundaries: [125, 145, 162, 178] }],
       '2026-05-01',
       '1990-05-02',
     );
-    expect(own).toEqual({ hrMax: 200, lthr: 178, estimated: ['lthr'] });
+    expect(own).toEqual({
+      hrMax: 200,
+      lthr: 178,
+      hrZoneBoundaries: [125, 145, 162, 178],
+      estimated: ['lthr'],
+    });
   });
 });
 
