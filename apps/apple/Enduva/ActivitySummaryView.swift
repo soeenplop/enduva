@@ -82,7 +82,7 @@ struct ActivitySummaryView: View {
                 Button("activity.edit") { editing = true }.accessibilityIdentifier("activity.edit")
             }
         }
-        .sheet(isPresented: $editing) { ActivityEditView(activity: activity, save: save) }
+        .sheet(isPresented: $editing) { ActivityEditView(activity: activity, save: saveEdit) }
         .confirmationDialog("activity.delete.confirm.text", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("activity.delete.confirm", role: .destructive) { Task { await performDelete() } }
                 .accessibilityIdentifier("activity.delete.confirm")
@@ -133,8 +133,18 @@ struct ActivitySummaryView: View {
         }
     }
 
+    private func saveEdit(_ edit: ActivityEdit) async -> ActivityChange {
+        let result = await save(edit)
+        if result == .synced { await reload() }
+        return result
+    }
+
     private func load() async {
         guard remote == .loading else { return }
+        await reload()
+    }
+
+    private func reload() async {
         do {
             remote = .loaded(try await loadDetail())
         } catch let error as ActivityDetailUnavailable where error.consentRequired {

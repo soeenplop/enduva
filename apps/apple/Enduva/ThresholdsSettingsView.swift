@@ -291,13 +291,23 @@ struct ThresholdsSettingsView: View {
 
     static func summary(_ item: ThresholdOverrideItem) -> String {
         var parts: [String] = []
-        if let val = item.hrMax { parts.append("HRmax \(Int(val.rounded())) bpm") }
-        if let val = item.hrRest { parts.append("HRrest \(Int(val.rounded())) bpm") }
-        if let val = item.lthr { parts.append("LTHR \(Int(val.rounded())) bpm") }
-        if let val = item.thresholdSpeedMps {
-            parts.append("Pace \(ThresholdsFormat.formatValue(key: "thresholdSpeedMps", value: val))")
+        if let val = item.hrMax {
+            parts.append("\(String(localized: "thresholds.short.hrMax")) \(Int(val.rounded())) bpm")
         }
-        if let val = item.cssMps { parts.append("CSS \(ThresholdsFormat.formatValue(key: "cssMps", value: val))") }
+        if let val = item.hrRest {
+            parts.append("\(String(localized: "thresholds.short.hrRest")) \(Int(val.rounded())) bpm")
+        }
+        if let val = item.lthr {
+            parts.append("\(String(localized: "thresholds.short.lthr")) \(Int(val.rounded())) bpm")
+        }
+        if let val = item.thresholdSpeedMps {
+            let formatted = ThresholdsFormat.formatValue(key: "thresholdSpeedMps", value: val)
+            parts.append("\(String(localized: "thresholds.short.pace")) \(formatted)")
+        }
+        if let val = item.cssMps {
+            let formatted = ThresholdsFormat.formatValue(key: "cssMps", value: val)
+            parts.append("\(String(localized: "thresholds.short.css")) \(formatted)")
+        }
         if let zones = item.hrZoneBoundaries {
             let joined = zones.map { "\(Int($0.rounded()))" }.joined(separator: "/")
             parts.append("Z \(joined) bpm")

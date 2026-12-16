@@ -203,7 +203,7 @@ absolute TSB thresholds scale with the active model (`formBands(model)`):
 | Form state: **Fresh** | `TSB > +5` | `TSB > +8.75` |
 | Form state: **Balanced** | `−10 ≤ TSB ≤ +5` | `−17.5 ≤ TSB ≤ +8.75` |
 | Form state: **Fatigued** | `TSB < −10` | `TSB < −17.5` |
-| Plan adaptation `high_fatigue` floor | `TSB < −20` (and `< −0.5 × CTL`) | `TSB < −35` (and `< −0.5 × CTL`) |
+| Plan adaptation `high_fatigue` floor | `TSB < −20` (and `< −0.4 × CTL`) | `TSB < −35` (and `< −0.4 × CTL`) |
 
 `GET /v1/training-load` serves `model` and `formBands` alongside `days`; `GET /v1/summaries/weekly` serves
 `training.loadModel`; AI context blocks and coach tool descriptions carry `scale` (`TRIMP^exp` or `TSS`); and Today,

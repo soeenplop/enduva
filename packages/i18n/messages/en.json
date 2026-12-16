@@ -1632,5 +1632,11 @@
   "thresholds_history_edit": "Load into form",
   "thresholds_history_delete": "Remove",
   "thresholds_error_invalid": "Check your inputs: paces as mm:ss (e.g. 04:30), heart rates in range, and either all four ascending zone boundaries or none (at least one value must be set).",
-  "thresholds_error_unavailable": "Thresholds couldn't be saved right now. Try again."
+  "thresholds_error_unavailable": "Thresholds couldn't be saved right now. Try again.",
+  "thresholds_short_hr_max": "HRmax",
+  "thresholds_short_hr_rest": "Rest",
+  "thresholds_short_lthr": "LTHR",
+  "thresholds_short_pace": "Pace",
+  "thresholds_short_css": "CSS",
+  "thresholds_short_zones": "Zones"
 }

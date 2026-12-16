@@ -111,7 +111,7 @@ export interface SwimSet {
 }
 
 export interface SessionZones {
-  /** How the zone boundaries were derived (`hr_reserve`, `max_hr`, `observed_max_hr`). */
+  /** How the zone boundaries were derived (`custom`, `hr_reserve`, `max_hr`, `observed_max_hr`). */
   readonly basis: string;
   readonly isEstimate: boolean;
   /** Lower bound of zones 2..5, in bpm. */
@@ -350,6 +350,7 @@ export async function streamFacts(
   if (stream === undefined) return {};
   const thresholds = await thresholdsOn(tx, activity.localDate);
   const zones = heartRateZoneDistribution(stream, {
+    boundaries: thresholds.hrZoneBoundaries,
     hrMax: thresholds.hrMax,
     hrRest: thresholds.hrRest,
     isHrMaxEstimated: thresholds.estimated?.includes('hrMax'),

@@ -27,14 +27,15 @@ const badgeClass = (isUserSet: boolean) =>
 
 function formatOverrideSummary(override: ThresholdOverride): string {
   const parts: string[] = [];
-  if (override.hrMax !== null) parts.push(`HRmax ${Math.round(override.hrMax)} bpm`);
-  if (override.hrRest !== null) parts.push(`Rest ${Math.round(override.hrRest)} bpm`);
-  if (override.lthr !== null) parts.push(`LTHR ${Math.round(override.lthr)} bpm`);
+  if (override.hrMax !== null) parts.push(`${m.thresholds_short_hr_max()} ${Math.round(override.hrMax)} bpm`);
+  if (override.hrRest !== null) parts.push(`${m.thresholds_short_hr_rest()} ${Math.round(override.hrRest)} bpm`);
+  if (override.lthr !== null) parts.push(`${m.thresholds_short_lthr()} ${Math.round(override.lthr)} bpm`);
   if (override.thresholdSpeedMps !== null)
-    parts.push(`Pace ${formatThresholdValue('thresholdSpeedMps', override.thresholdSpeedMps)}`);
-  if (override.cssMps !== null) parts.push(`CSS ${formatThresholdValue('cssMps', override.cssMps)}`);
+    parts.push(`${m.thresholds_short_pace()} ${formatThresholdValue('thresholdSpeedMps', override.thresholdSpeedMps)}`);
+  if (override.cssMps !== null)
+    parts.push(`${m.thresholds_short_css()} ${formatThresholdValue('cssMps', override.cssMps)}`);
   if (override.hrZoneBoundaries !== null) {
-    parts.push(`Zones ${override.hrZoneBoundaries.map((b) => Math.round(b)).join(' / ')} bpm`);
+    parts.push(`${m.thresholds_short_zones()} ${override.hrZoneBoundaries.map((b) => Math.round(b)).join(' / ')} bpm`);
   }
   return parts.join(' · ');
 }

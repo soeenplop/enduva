@@ -1632,5 +1632,11 @@
   "thresholds_history_edit": "In Formular laden",
   "thresholds_history_delete": "Entfernen",
   "thresholds_error_invalid": "Prüfe deine Eingaben: Paces als mm:ss (z. B. 04:30), Herzfrequenzen im gültigen Bereich und entweder alle vier aufsteigenden Zonengrenzen oder keine (mindestens ein Wert muss gesetzt sein).",
-  "thresholds_error_unavailable": "Die Schwellen konnten gerade nicht gespeichert werden. Versuche es erneut."
+  "thresholds_error_unavailable": "Die Schwellen konnten gerade nicht gespeichert werden. Versuche es erneut.",
+  "thresholds_short_hr_max": "HFmax",
+  "thresholds_short_hr_rest": "Ruhepuls",
+  "thresholds_short_lthr": "LTHR",
+  "thresholds_short_pace": "Tempo",
+  "thresholds_short_css": "CSS",
+  "thresholds_short_zones": "Zonen"
 }

@@ -1,8 +1,13 @@
 // The AI context builders (#518, src/ai/context): each block from its rows, the nutrition block's consent gate, and
 // the size budget.
+import { Readable } from 'node:stream';
+
+import { STREAM_FORMAT } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import type { ActivityStream } from '@enduva/domain';
 import { describe, expect, it, vi } from 'vitest';
+
+import { serializeStream } from '../src/activities/streams.js';
 
 import { ContextTooLarge, fitToBudget } from '../src/ai/context/budget.js';
 import { comparableSessions, HISTORY_WEEKS, personalRecords, weeklyHistory } from '../src/ai/context/history.js';
@@ -13,10 +18,12 @@ import {
   sessionContext,
   type StoredLap,
   type StoredSession,
+  streamFacts,
   swimSets,
 } from '../src/ai/context/session.js';
 import { recentStrength } from '../src/ai/context/strength.js';
 import { trainingLoadContext } from '../src/ai/context/training-load.js';
+import type { Storage } from '../src/storage/storage.js';
 
 const targets = vi.hoisted(() => ({ weightKg: 70 as number | null, medicationKcal: 0 }));
 vi.mock('../src/nutrition/targets.js', () => ({
@@ -218,6 +225,42 @@ describe('drift', () => {
         ),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('streamFacts', () => {
+  it('uses custom heart-rate zone boundaries from thresholds when configured', async () => {
+    const payload = serializeStream({
+      format: STREAM_FORMAT,
+      time: [0, 10, 20, 30],
+      heartRate: [115, 130, 155, 175],
+    });
+    const storage = {
+      open: async () => Readable.toWeb(Readable.from([payload])),
+    } as unknown as Storage;
+    const tx = fakeTx(
+      [{ id: 'a1', user_id: 'u1', revision: 'r1' }],
+      [
+        {
+          source: 'user',
+          validFrom: '2026-01-01',
+          hrMax: 190,
+          hrRest: 50,
+          lthr: null,
+          thresholdSpeedMps: null,
+          cssMps: null,
+          hrZoneBoundaries: [120, 140, 160, 180],
+        },
+      ],
+      [{ birth_date: null }],
+    );
+    const facts = await streamFacts(tx, storage, { id: 'a1', localDate: '2026-12-09', maxHeartRate: 175 });
+    expect(facts.heartRateZones).toEqual({
+      basis: 'custom',
+      isEstimate: false,
+      boundsBpm: [120, 140, 160, 180],
+      percent: [33, 33, 33, 0, 0],
+    });
   });
 });
 
