@@ -170,6 +170,8 @@ function adaptWorkout<W extends Workout>(workout: W, factor: number, maxZone: nu
 
 /** Rounds seconds to whole minutes, at least one. */
 const minutes = (seconds: number) => Math.max(60, Math.round(seconds / 60) * 60);
+/** Rounds metres to whole 100 m, at least one metre. */
+const hundredMetres = (metres: number) => Math.max(1, Math.round(metres / 100) * 100);
 
 /** One session's targets eased by the decision (the deterministic adaptation). */
 export function adaptTargets<T extends AdaptableTargets>(targets: T, decision: AdaptationDecision): T {
@@ -177,7 +179,8 @@ export function adaptTargets<T extends AdaptableTargets>(targets: T, decision: A
   return {
     ...targets,
     durationS: targets.durationS === null ? null : Math.min(targets.durationS, minutes(targets.durationS * factor)),
-    distanceM: targets.distanceM === null ? null : Math.max(1, Math.round((targets.distanceM * factor) / 100) * 100),
+    distanceM:
+      targets.distanceM === null ? null : Math.min(targets.distanceM, hundredMetres(targets.distanceM * factor)),
     zone: capZone(targets.zone, decision.maxZone),
     workout: targets.workout === null ? null : adaptWorkout(targets.workout, factor, decision.maxZone),
   };
@@ -195,7 +198,8 @@ export function adaptSessions<T extends AdaptableTargets, S extends AdaptableSes
 /**
  * Whether `adapted` (the same sessions, in order, e.g. as the model rewrote them) stays within the decision's bounds:
  * no session longer or farther than before, no zone above the cap (or above the session's own), and the week's
- * training time at most the volume factor of the planned time (plus `ADAPT_BOUND_TOLERANCE_S`).
+ * training time at most the volume factor of the planned time (plus `ADAPT_BOUND_TOLERANCE_S`). A target the plan
+ * doesn't set stays unset, and every target set is a valid one: a positive duration and distance, a zone of 1–5.
  */
 export function withinAdaptationBounds(
   original: readonly AdaptableSession[],
@@ -211,10 +215,13 @@ export function withinAdaptationBounds(
     if (before.kind === 'rest') continue;
     const was = before.targets;
     const is = after.targets;
-    if (was.durationS !== null && (is.durationS === null || is.durationS <= 0 || is.durationS > was.durationS))
-      return false;
+    if (was.durationS !== null && (is.durationS === null || is.durationS > was.durationS)) return false;
+    if (was.durationS === null && is.durationS !== null) return false;
+    if (is.durationS !== null && !(is.durationS > 0)) return false;
     if (was.distanceM !== null && is.distanceM !== null && is.distanceM > was.distanceM) return false;
     if (was.distanceM === null && is.distanceM !== null) return false;
+    if (is.distanceM !== null && !(is.distanceM > 0)) return false;
+    if (is.zone !== null && (!Number.isInteger(is.zone) || is.zone < 1 || is.zone > 5)) return false;
     if (
       is.zone !== null &&
       ((was.zone !== null && is.zone > was.zone) || capZone(is.zone, decision.maxZone) !== is.zone)
