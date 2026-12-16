@@ -11450,13 +11450,57 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld geplanten Einheiten erledigt (%3$lld %%)."
+            "value" : "%1$lld von %#@planned@ erledigt (%3$lld %%)."
+          },
+          "substitutions" : {
+            "planned" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg geplanten Einheit"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg geplanten Einheiten"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld planned sessions done (%3$lld %%)."
+            "value" : "%1$lld of %#@planned@ done (%3$lld %%)."
+          },
+          "substitutions" : {
+            "planned" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg planned session"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg planned sessions"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -11518,13 +11562,57 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Durchschnittlicher RPE %1$@ (%2$lld Bewertungen)"
+            "value" : "Durchschnittlicher RPE %1$@ (%#@ratings@)"
+          },
+          "substitutions" : {
+            "ratings" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Bewertung"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Bewertungen"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Average RPE %1$@ (%2$lld ratings)"
+            "value" : "Average RPE %1$@ (%#@ratings@)"
+          },
+          "substitutions" : {
+            "ratings" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg rating"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ratings"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -11569,13 +11657,57 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kraft: %1$lld × · %2$@ · %3$lld Arbeitssätze · %4$@ Volumen"
+            "value" : "Kraft: %1$lld × · %2$@ · %#@sets@ · %4$@ Volumen"
+          },
+          "substitutions" : {
+            "sets" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Arbeitssatz"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Arbeitssätze"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strength: %1$lld × · %2$@ · %3$lld working sets · %4$@ volume"
+            "value" : "Strength: %1$lld × · %2$@ · %#@sets@ · %4$@ volume"
+          },
+          "substitutions" : {
+            "sets" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg working set"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg working sets"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

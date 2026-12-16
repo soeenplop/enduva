@@ -64,4 +64,10 @@ public struct APIWeeklySummarySource: Sendable {
         else { return nil }
         return TrainingLoadShaping.apiDay(target, calendar: calendar)
     }
+
+    /// The day to ask for the week after the one starting on `weekStart`; nil from the running week (`complete` is
+    /// false) on, since later weeks hold no records yet.
+    public static func nextWeek(_ weekStart: String, complete: Bool) -> String? {
+        complete ? neighbourWeek(weekStart, weeks: 1) : nil
+    }
 }

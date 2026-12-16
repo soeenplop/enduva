@@ -57,21 +57,27 @@ struct WeeklySummaryView: View {
 
     private func weekNavigation(_ summary: WeeklySummaryReport) -> some View {
         HStack(spacing: 8) {
-            step(summary, weeks: -1, label: "weeklySummary.previous", systemImage: "chevron.left")
+            step(
+                APIWeeklySummarySource.neighbourWeek(summary.weekStart, weeks: -1),
+                label: "weeklySummary.previous", systemImage: "chevron.left")
             Text(Self.range(summary)).font(.headline).frame(maxWidth: .infinity)
-            step(summary, weeks: 1, label: "weeklySummary.next", systemImage: "chevron.right")
+            step(
+                APIWeeklySummarySource.nextWeek(summary.weekStart, complete: summary.complete),
+                label: "weeklySummary.next", systemImage: "chevron.right")
         }
     }
 
-    private func step(
-        _ summary: WeeklySummaryReport, weeks: Int, label: LocalizedStringKey, systemImage: String
-    ) -> some View {
+    /// A step to `target`; hidden without one (from the running week on), keeping its room so the range stays put.
+    private func step(_ target: String?, label: LocalizedStringKey, systemImage: String) -> some View {
         Button {
-            week = APIWeeklySummarySource.neighbourWeek(summary.weekStart, weeks: weeks)
+            week = target
         } label: {
             Label(label, systemImage: systemImage).labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.bordered)
+        .opacity(target == nil ? 0 : 1)
+        .disabled(target == nil)
+        .accessibilityHidden(target == nil)
     }
 
     /// "2 Nov – 8 Nov 2026" in the app's language.
@@ -186,11 +192,11 @@ private struct WeeklySummaryTrainingCard: View {
                 Text("weeklySummary.rpe \(number(rpe, digits: 1)) \(training.rpeRatings)").font(.subheadline)
             }
             ForEach(training.sports, id: \.sport) { sport in
-                let name = ActivitySport(rawValue: sport.sport)?.label ?? Text(verbatim: sport.sport)
-                Text(
-                    "weeklySummary.sport \(name) \(sport.sessions) \(hours(sport.durationS)) \(ActivityFormat.distance(sport.distanceM, sport: .run))"
-                )
-                .font(.subheadline)
+                let known = ActivitySport(rawValue: sport.sport)
+                let name = known?.label ?? Text(verbatim: sport.sport)
+                let distance = ActivityFormat.distance(sport.distanceM, sport: known ?? .other)
+                Text("weeklySummary.sport \(name) \(sport.sessions) \(hours(sport.durationS)) \(distance)")
+                    .font(.subheadline)
             }
             if training.strength.workouts > 0 {
                 let strength = training.strength
