@@ -401,7 +401,7 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
     );
     expect(rows).toEqual([{ plan_id: due.id, week_start: today(), trigger: 'scheduled' }]);
     // The user's request finds the queued one.
-    expect(await requested(user, due.id)).toMatchObject({ status: 'pending', trigger: 'scheduled' });
+    expect(await requested(user, due.id)).toMatchObject({ status: 'pending', trigger: 'manual' });
   });
 
   it('works a scheduled adaptation only after the grace period, a requested one at once', async () => {
@@ -437,6 +437,32 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
     );
     await workDue();
     expect(await status(queued)).toBe('applied');
+  });
+
+  it('works a scheduled adaptation at once when the user asks for it within the grace period', async () => {
+    const user = await newUser('health_data');
+    const created = await createPlan(user);
+    const { rows } = await admin.execute<{ id: string; requested_at: string }>(
+      sql`insert into app.plan_adaptations (user_id, plan_id, week_start, trigger)
+          values (${user.userId}, ${created.id}, ${today()}::date, 'scheduled') returning id, requested_at::text`,
+    );
+    const queued = rows[0]!;
+
+    // Idempotent per plan week: the same row, now manual, its `requested_at` unchanged.
+    const asked = await requested(user, created.id);
+    expect(asked).toMatchObject({ id: queued.id, status: 'pending', trigger: 'manual' });
+    const { rows: after } = await admin.execute<{ requested_at: string }>(
+      sql`select requested_at::text from app.plan_adaptations where id = ${queued.id}`,
+    );
+    expect(after[0]!.requested_at).toBe(queued.requested_at);
+    expect(await requested(user, created.id)).toMatchObject({ id: queued.id, status: 'pending', trigger: 'manual' });
+
+    // The worker picks it up at once (also any other user's due rows in the shared database, bounded).
+    const status = async () =>
+      (await admin.execute<{ status: string }>(sql`select status from app.plan_adaptations where id = ${queued.id}`))
+        .rows[0]!.status;
+    for (let run = 0; run < 5 && (await status()) === 'pending'; run++) await adaptPendingPlans(deps(), () => {});
+    expect(await status()).toBe('applied');
   });
 
   it('checks consent, plan and owner, and queues a failed adaptation again', async () => {
