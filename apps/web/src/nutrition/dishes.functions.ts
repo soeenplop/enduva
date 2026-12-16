@@ -1,4 +1,6 @@
 import {
+  combineDiaryEntries,
+  type CombineEntriesResult,
   cookRecipe,
   createDish,
   createRecipe,
@@ -19,12 +21,16 @@ import {
   replaceDish,
   replaceRecipe,
   saveDishAsRecipe,
+  suggestDishTitle,
+  type DishTitleSuggestion,
 } from '@enduva/api-client';
 import {
+  CombineEntriesRequest,
   CookRecipe,
   DishData,
   DishPortionRequest,
   DishRestRequest,
+  DishTitleRequest,
   DishToRecipeRequest,
   RecipeData,
 } from '@enduva/contracts';
@@ -251,5 +257,41 @@ export const getLeftovers = createServerFn({ method: 'GET' })
       (o) => listLeftovers(o),
       200,
       (res) => res.data as DishList,
+    ),
+  );
+
+const CombineInput = z.object({ userId: z.uuid(), request: CombineEntriesRequest });
+const TitleInput = z.object({ userId: z.uuid(), request: DishTitleRequest });
+
+/**
+ * Combines logged foods into a dish (#675): one entry of the new dish replaces them, so the day's totals stay the same.
+ * `conflict` when an entry changed meanwhile, `not_found` when one is gone.
+ */
+export const combineEntries = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof CombineInput>) => CombineInput.parse(input))
+  .handler(({ context, data: { userId, request } }) =>
+    callApi(
+      context.session,
+      userId,
+      'POST /v1/dishes/from-entries',
+      (o) => combineDiaryEntries(request, o),
+      201,
+      (res) => res.data as CombineEntriesResult,
+    ),
+  );
+
+/** A name for the dish: the AI's with its consent, else the first food names (the server decides). */
+export const dishTitle = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof TitleInput>) => TitleInput.parse(input))
+  .handler(({ context, data: { userId, request } }) =>
+    callApi(
+      context.session,
+      userId,
+      'POST /v1/ai/nutrition/dish-titles',
+      (o) => suggestDishTitle(request, o),
+      200,
+      (res) => res.data as DishTitleSuggestion,
     ),
   );

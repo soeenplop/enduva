@@ -13449,6 +13449,210 @@
           }
         }
       }
+    },
+    "combine.open" : {
+      "comment" : "Diary toolbar: opens the sheet to combine logged foods into a dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Gericht zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine into dish"
+          }
+        }
+      }
+    },
+    "combine.title" : {
+      "comment" : "Combine sheet title: pick the logged foods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebensmittel auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select foods"
+          }
+        }
+      }
+    },
+    "combine.select.footer" : {
+      "comment" : "Combine sheet: what selecting does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zwei oder mehr Einträge. Sie werden zu einem Gericht zusammengefasst, die Tagessumme bleibt gleich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select two or more entries. They become one dish; the day’s totals stay the same."
+          }
+        }
+      }
+    },
+    "combine.next" : {
+      "comment" : "Combine sheet: go on to naming the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "combine.name.title" : {
+      "comment" : "Combine sheet, step two: name the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gericht benennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name the dish"
+          }
+        }
+      }
+    },
+    "combine.name" : {
+      "comment" : "Combine sheet: the dish's name field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des Gerichts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dish name"
+          }
+        }
+      }
+    },
+    "combine.name.footer" : {
+      "comment" : "Combine sheet: where the suggested name comes from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit KI-Einwilligung schlägt die KI den Namen vor, sonst die ersten Lebensmittel. Du kannst ihn ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With AI consent, the AI suggests the name, otherwise the first foods do. You can change it."
+          }
+        }
+      }
+    },
+    "combine.meal" : {
+      "comment" : "Combine sheet: the meal of the combined entry.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mahlzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meal"
+          }
+        }
+      }
+    },
+    "combine.foods" : {
+      "comment" : "Combine sheet: section listing the selected foods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "combine.total" : {
+      "comment" : "Combine sheet: the selected foods' total energy.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "combine.save" : {
+      "comment" : "Combine sheet: create the dish and replace the entries.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine"
+          }
+        }
+      }
+    },
+    "combine.failed" : {
+      "comment" : "Combine sheet: the combine was refused, e.g. an entry changed meanwhile.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Ein Eintrag hat sich vielleicht geändert; bitte erneut auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn’t work. An entry may have changed; please select again."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

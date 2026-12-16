@@ -12,7 +12,7 @@ interface AiFeatureConfig {
   readonly model: AiModelRole;
 }
 
-/** Training features fall under the AI training/coach consent, food recognition under the AI nutrition one. */
+/** Training features fall under the AI training/coach consent, food recognition and dish titles under the AI nutrition one. */
 export const AI_FEATURES = {
   activity_analysis: { purpose: 'ai_coach', model: 'smart' },
   workout_analysis: { purpose: 'ai_coach', model: 'smart' },
@@ -22,6 +22,7 @@ export const AI_FEATURES = {
   plan_adaptation: { purpose: 'ai_coach', model: 'smart' },
   coach_chat: { purpose: 'ai_coach', model: 'smart' },
   nutrition_recognition: { purpose: 'ai_nutrition', model: 'vision' },
+  dish_title: { purpose: 'ai_nutrition', model: 'fast' },
 } as const satisfies Record<string, AiFeatureConfig>;
 
 export type AiFeature = keyof typeof AI_FEATURES;

@@ -483,6 +483,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/custom-foods/{id}`.
     /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/delete(deleteCustomFood)`.
     func deleteCustomFood(_ input: Operations.deleteCustomFood.Input) async throws -> Operations.deleteCustomFood.Output
+    /// Suggest a name for a dish of the given foods
+    ///
+    /// One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/dish-titles`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/dish-titles/post(suggestDishTitle)`.
+    func suggestDishTitle(_ input: Operations.suggestDishTitle.Input) async throws -> Operations.suggestDishTitle.Output
     /// Start reading a nutrition label from a photo
     ///
     /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
@@ -630,6 +637,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/dishes/{id}`.
     /// - Remark: Generated from `#/paths//v1/dishes/{id}/delete(deleteDish)`.
     func deleteDish(_ input: Operations.deleteDish.Input) async throws -> Operations.deleteDish.Output
+    /// Combine logged foods into a dish
+    ///
+    /// In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/from-entries`.
+    /// - Remark: Generated from `#/paths//v1/dishes/from-entries/post(combineDiaryEntries)`.
+    func combineDiaryEntries(_ input: Operations.combineDiaryEntries.Input) async throws -> Operations.combineDiaryEntries.Output
     /// Eat a portion of a dish: a diary entry in a meal
     ///
     /// The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.
@@ -2000,6 +2014,21 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Suggest a name for a dish of the given foods
+    ///
+    /// One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/dish-titles`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/dish-titles/post(suggestDishTitle)`.
+    public func suggestDishTitle(
+        headers: Operations.suggestDishTitle.Input.Headers = .init(),
+        body: Operations.suggestDishTitle.Input.Body
+    ) async throws -> Operations.suggestDishTitle.Output {
+        try await suggestDishTitle(Operations.suggestDishTitle.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Start reading a nutrition label from a photo
     ///
     /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
@@ -2343,6 +2372,21 @@ extension APIProtocol {
         try await deleteDish(Operations.deleteDish.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Combine logged foods into a dish
+    ///
+    /// In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/from-entries`.
+    /// - Remark: Generated from `#/paths//v1/dishes/from-entries/post(combineDiaryEntries)`.
+    public func combineDiaryEntries(
+        headers: Operations.combineDiaryEntries.Input.Headers = .init(),
+        body: Operations.combineDiaryEntries.Input.Body
+    ) async throws -> Operations.combineDiaryEntries.Output {
+        try await combineDiaryEntries(Operations.combineDiaryEntries.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Eat a portion of a dish: a diary entry in a meal

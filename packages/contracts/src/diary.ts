@@ -352,3 +352,58 @@ export type DishToRecipeRequest = z.output<typeof DishToRecipeRequest>;
 
 export const DishToRecipeResult = z.object({ recipe: Recipe, dish: Dish }).meta({ id: 'DishToRecipeResult' });
 export type DishToRecipeResult = z.output<typeof DishToRecipeResult>;
+
+// Combining logged foods into a dish afterwards (#675): the selected entries of one day become the ingredients of a
+// new dish, and one entry eating the whole dish replaces them in one transaction, so the day's totals stay the same.
+// The AI may suggest the dish's name (`DishTitleRequest`); the client sends the name the user confirmed.
+
+export const COMBINE_ENTRIES_MAX = RECIPE_MAX_INGREDIENTS;
+
+export const CombineEntriesRequest = z
+  .strictObject({
+    entries: z
+      .array(
+        z.strictObject({ id: z.uuid(), version: z.int().min(1).meta({ description: 'The version the client has' }) }),
+      )
+      .min(2)
+      .max(COMBINE_ENTRIES_MAX)
+      .refine((entries) => new Set(entries.map((e) => e.id)).size === entries.length, { message: 'Distinct entries' })
+      .meta({
+        description:
+          'Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them',
+      }),
+    name: text(200).meta({ description: 'The dish’s name' }),
+    meal: DiaryMeal.meta({ description: 'The meal of the entry that replaces them' }),
+  })
+  .meta({ id: 'CombineEntriesRequest', description: 'Combine logged foods into a dish that replaces them' });
+export type CombineEntriesRequest = z.output<typeof CombineEntriesRequest>;
+
+export const CombineEntriesResult = z
+  .object({
+    dish: Dish.meta({ description: 'The new dish, eaten whole' }),
+    entry: DiaryEntry.meta({ description: 'The entry that replaces the combined ones' }),
+  })
+  .meta({ id: 'CombineEntriesResult' });
+export type CombineEntriesResult = z.output<typeof CombineEntriesResult>;
+
+export const DishTitleRequest = z
+  .strictObject({
+    names: z
+      .array(text(200))
+      .min(1)
+      .max(COMBINE_ENTRIES_MAX)
+      .meta({ description: 'The foods’ names, the only thing sent to the AI provider' }),
+  })
+  .meta({ id: 'DishTitleRequest' });
+export type DishTitleRequest = z.output<typeof DishTitleRequest>;
+
+export const DishTitleSuggestion = z
+  .object({
+    title: z.string().min(1).max(200),
+    source: z.enum(['ai', 'fallback']).meta({
+      description:
+        '`ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed',
+    }),
+  })
+  .meta({ id: 'DishTitleSuggestion', description: 'A suggested dish name; the user can edit it before saving' });
+export type DishTitleSuggestion = z.output<typeof DishTitleSuggestion>;

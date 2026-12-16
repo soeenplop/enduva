@@ -6,6 +6,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { CombineBar, canCombine, noSelection, type Selection, toggled } from '../nutrition/CombineEntries';
 import { addDays, isDay, meals } from '../nutrition/diary';
 import { addWater, removeEntry, removeWater } from '../nutrition/diary.functions';
 import { EntryPicture } from '../nutrition/EntryFood';
@@ -118,6 +119,7 @@ function DayNav({ date, today }: Readonly<{ date: string; today: string | null }
 
 function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
   const query = useQuery(diaryDayQuery(userId, date));
+  const [selection, setSelection] = useState<Selection>(noSelection);
   useAccountGuard([query.data], `/nutrition?date=${date}`);
   if (query.isError) return <LoadError message={m.diary_error()} onRetry={() => void query.refetch()} />;
   if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
@@ -126,8 +128,17 @@ function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
   return (
     <>
       <Totals userId={userId} date={date} totals={day.totals} />
+      <CombineBar userId={userId} date={date} entries={day.entries} selection={selection} onChange={setSelection} />
       {meals.map((meal) => (
-        <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
+        <Meal
+          key={meal}
+          userId={userId}
+          date={date}
+          meal={meal}
+          entries={day.entries.filter((e) => e.meal === meal)}
+          selection={selection}
+          onToggle={(id) => setSelection((current) => toggled(current, id))}
+        />
       ))}
       {day.entries.some((e) => e.foodSource === 'off') && (
         <small className="text-muted">© Open Food Facts · CC BY-SA 3.0</small>
@@ -237,7 +248,16 @@ function Meal({
   date,
   meal,
   entries,
-}: Readonly<{ userId: string; date: string; meal: DiaryMeal; entries: readonly DiaryEntry[] }>) {
+  selection,
+  onToggle,
+}: Readonly<{
+  userId: string;
+  date: string;
+  meal: DiaryMeal;
+  entries: readonly DiaryEntry[];
+  selection: Selection;
+  onToggle: (id: string) => void;
+}>) {
   const id = `meal-${meal}`;
   const sum = entries.reduce((total, e) => total + (e.nutrients.energyKcal ?? 0), 0);
   return (
@@ -264,7 +284,14 @@ function Meal({
       ) : (
         <ul className="divide-y divide-border">
           {entries.map((entry) => (
-            <EntryRow key={entry.id} userId={userId} date={date} entry={entry} />
+            <EntryRow
+              key={entry.id}
+              userId={userId}
+              date={date}
+              entry={entry}
+              selection={selection}
+              onToggle={onToggle}
+            />
           ))}
         </ul>
       )}
@@ -272,7 +299,19 @@ function Meal({
   );
 }
 
-function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: string; entry: DiaryEntry }>) {
+function EntryRow({
+  userId,
+  date,
+  entry,
+  selection,
+  onToggle,
+}: Readonly<{
+  userId: string;
+  date: string;
+  entry: DiaryEntry;
+  selection: Selection;
+  onToggle: (id: string) => void;
+}>) {
   const write = useWrite(['diary', userId], `/nutrition?date=${date}`);
   const [state, setState] = useState<Status>('idle');
   const name = entry.name ?? m.diary_quick_add();
@@ -284,6 +323,16 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
   }
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-entry={entry.id}>
+      {selection.active && (
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-primary"
+          aria-label={m.diary_combine_pick({ name })}
+          checked={selection.ids.has(entry.id)}
+          disabled={!canCombine(entry)}
+          onChange={() => onToggle(entry.id)}
+        />
+      )}
       <EntryPicture userId={userId} entry={entry} />
       <Link
         to="/nutrition/entries/$entryId"
@@ -298,7 +347,7 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
         type="button"
         className={`${secondaryButton} size-11 p-0`}
         aria-label={m.diary_delete_entry({ name })}
-        disabled={state === 'pending'}
+        disabled={state === 'pending' || selection.active}
         onClick={() => void remove()}
       >
         <Icon name="delete" size={18} />

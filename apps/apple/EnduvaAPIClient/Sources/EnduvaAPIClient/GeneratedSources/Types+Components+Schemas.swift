@@ -2241,6 +2241,33 @@ extension Components {
             case handful = "handful"
             case package = "package"
         }
+        /// - Remark: Generated from `#/components/schemas/DishTitleRequest`.
+        public struct DishTitleRequest: Codable, Hashable, Sendable {
+            /// The foods’ names, the only thing sent to the AI provider
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleRequest/names`.
+            public var names: [Swift.String]
+            /// Creates a new `DishTitleRequest`.
+            ///
+            /// - Parameters:
+            ///   - names: The foods’ names, the only thing sent to the AI provider
+            public init(names: [Swift.String]) {
+                self.names = names
+            }
+            public enum CodingKeys: String, CodingKey {
+                case names
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.names = try container.decode(
+                    [Swift.String].self,
+                    forKey: .names
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "names"
+                ])
+            }
+        }
         /// A catalog dataset, or one of the user’s custom foods
         ///
         /// - Remark: Generated from `#/components/schemas/DiaryFoodSource`.
@@ -2582,6 +2609,107 @@ extension Components {
                     "totalGrams",
                     "cookedOn",
                     "finished"
+                ])
+            }
+        }
+        /// Combine logged foods into a dish that replaces them
+        ///
+        /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest`.
+        public struct CombineEntriesRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload`.
+            public struct entriesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload/id`.
+                public var id: Swift.String
+                /// The version the client has
+                ///
+                /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload/version`.
+                public var version: Swift.Int
+                /// Creates a new `entriesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - version: The version the client has
+                public init(
+                    id: Swift.String,
+                    version: Swift.Int
+                ) {
+                    self.id = id
+                    self.version = version
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case id
+                    case version
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.id = try container.decode(
+                        Swift.String.self,
+                        forKey: .id
+                    )
+                    self.version = try container.decode(
+                        Swift.Int.self,
+                        forKey: .version
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "id",
+                        "version"
+                    ])
+                }
+            }
+            /// Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entries`.
+            public typealias entriesPayload = [Components.Schemas.CombineEntriesRequest.entriesPayloadPayload]
+            /// Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entries`.
+            public var entries: Components.Schemas.CombineEntriesRequest.entriesPayload
+            /// The dish’s name
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/name`.
+            public var name: Swift.String
+            /// The meal of the entry that replaces them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/meal`.
+            public var meal: Components.Schemas.DiaryMeal
+            /// Creates a new `CombineEntriesRequest`.
+            ///
+            /// - Parameters:
+            ///   - entries: Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///   - name: The dish’s name
+            ///   - meal: The meal of the entry that replaces them
+            public init(
+                entries: Components.Schemas.CombineEntriesRequest.entriesPayload,
+                name: Swift.String,
+                meal: Components.Schemas.DiaryMeal
+            ) {
+                self.entries = entries
+                self.name = name
+                self.meal = meal
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entries
+                case name
+                case meal
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.entries = try container.decode(
+                    Components.Schemas.CombineEntriesRequest.entriesPayload.self,
+                    forKey: .entries
+                )
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.meal = try container.decode(
+                    Components.Schemas.DiaryMeal.self,
+                    forKey: .meal
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "entries",
+                    "name",
+                    "meal"
                 ])
             }
         }
@@ -9346,6 +9474,40 @@ extension Components {
                 case origin
             }
         }
+        /// A suggested dish name; the user can edit it before saving
+        ///
+        /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion`.
+        public struct DishTitleSuggestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/title`.
+            public var title: Swift.String
+            /// `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai = "ai"
+                case fallback = "fallback"
+            }
+            /// `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/source`.
+            public var source: Components.Schemas.DishTitleSuggestion.sourcePayload
+            /// Creates a new `DishTitleSuggestion`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - source: `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            public init(
+                title: Swift.String,
+                source: Components.Schemas.DishTitleSuggestion.sourcePayload
+            ) {
+                self.title = title
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case title
+                case source
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload`.
         public struct NutritionLabelScanUpload: Codable, Hashable, Sendable {
             /// The scan; submit it after the upload
@@ -10136,6 +10298,33 @@ extension Components {
                 case servings
                 case totalGrams
                 case nutrients
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CombineEntriesResult`.
+        public struct CombineEntriesResult: Codable, Hashable, Sendable {
+            /// The new dish, eaten whole
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesResult/dish`.
+            public var dish: Components.Schemas.Dish
+            /// The entry that replaces the combined ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesResult/entry`.
+            public var entry: Components.Schemas.DiaryEntry
+            /// Creates a new `CombineEntriesResult`.
+            ///
+            /// - Parameters:
+            ///   - dish: The new dish, eaten whole
+            ///   - entry: The entry that replaces the combined ones
+            public init(
+                dish: Components.Schemas.Dish,
+                entry: Components.Schemas.DiaryEntry
+            ) {
+                self.dish = dish
+                self.entry = entry
+            }
+            public enum CodingKeys: String, CodingKey {
+                case dish
+                case entry
             }
         }
         /// - Remark: Generated from `#/components/schemas/DishPortionResult`.

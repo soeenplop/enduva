@@ -291,6 +291,17 @@ room, end as `failed` without the retry.
   only to the catalog lookup (`GET /v1/foods/off/{barcode}`), which fetches unknown products from Open Food Facts.
 - **Stored:** nothing but the usage record. The values only pre-fill the form; the user saves the custom food.
 
+## Dish title suggestions (#675)
+
+- **Consent:** `health_data` + `ai_nutrition`.
+- **When:** in the API, synchronously, when the user combines logged foods into a dish on the web or iPhone
+  (`POST /v1/ai/nutrition/dish-titles`), within the daily AI quota. The quota, the account and both consents are
+  checked right before the call. Without them, with AI switched off, or when the call fails, the server answers with a
+  plain title from the first food names and sends nothing; the iPhone does the same offline.
+- **Sent:** the user's language and the names of the combined foods (at most 50), on the fast model.
+- **Not sent:** anything else: no amounts, nutrients, dates, other diary, body, account or profile data.
+- **Stored:** nothing but the usage record. The title only pre-fills the name field; the user edits and saves the dish.
+
 ## Progression suggestions (task 2.11)
 
 No AI: `GET /v1/routines/{id}/progression` applies double progression (packages/domain) to the last finished workout

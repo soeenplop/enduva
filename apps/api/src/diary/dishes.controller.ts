@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
+  CombineEntriesRequest,
+  type CombineEntriesResult,
   CookRecipe,
   type DiaryEntry,
   type DiaryEntryData,
   type Dish,
-  type DishData,
+  DishData,
   type DishList,
   DishPortionRequest,
   type DishPortionResult,
@@ -17,6 +19,7 @@ import {
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import {
+  combineEntries,
   dishNutrients,
   type DishPortion,
   hasLeftover,
@@ -158,6 +161,63 @@ export class DishesController extends itemController<Dish>(dishEntity, presentDi
   }
 
   /**
+   * Combine logged foods into a dish afterwards (#675), in this transaction: a new dish of the entries' foods, amounts
+   * and snapshots, cooked on their day; the entries tombstoned; and one entry in `meal` eating the whole dish, so the
+   * day's totals stay the same. `404` for an entry that isn't live, `412` for one changed since its given version,
+   * `400` for entries of different days or one that can't be an ingredient (a dish portion, no amount).
+   */
+  @Post('from-entries')
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  async combine(@RequestTx() tx: Transaction, @Body() body: unknown): Promise<CombineEntriesResult> {
+    const input = parse(CombineEntriesRequest, body);
+    await beginHealthWrite(tx);
+    // Ids are validated UUIDs. Locked in id order, so two combines of overlapping entries can't deadlock.
+    const { rows } = await tx.execute<{ row: SyncRow }>(
+      sql`select to_jsonb(t) as row from app.diary_entries t
+          where t.id = any(${`{${input.entries.map((e) => e.id).join(',')}}`}::uuid[]) and t.deleted_at is null
+          order by t.id for update`,
+    );
+    const byId = new Map(rows.map(({ row }) => [row.id, row]));
+    const entries = input.entries.map(({ id, version }) => {
+      const row = byId.get(id);
+      if (row === undefined) throw new ProblemException('not_found');
+      if (row.version !== version) throw new ProblemException('precondition_failed');
+      return resource<DiaryEntryData>(diaryEntryEntity, row);
+    });
+    const date = entries[0]!.date;
+    if (entries.some((e) => e.date !== date)) throw new ProblemException('bad_request');
+    const ingredients = combineEntries(entries);
+    if (ingredients === undefined) throw new ProblemException('bad_request');
+    const dish = DishData.safeParse({
+      recipeId: null,
+      name: input.name,
+      ingredients,
+      servings: null,
+      totalGrams: null,
+      cookedOn: date,
+      finished: false,
+    });
+    // Within each entry's caps, but the sum may exceed what one entry can hold.
+    if (!dish.success) throw new ProblemException('bad_request');
+    const dishRow = await create(tx, dishEntity, dish.data);
+    await write(
+      tx,
+      sql`update app.diary_entries t set deleted_at = now()
+          where t.id = any(${`{${input.entries.map((e) => e.id).join(',')}}`}::uuid[]) and t.deleted_at is null`,
+    );
+    const entryRow = await create(
+      tx,
+      diaryEntryEntity,
+      portionEntry(dish.data, dishRow.id, 1, { date, meal: input.meal }, 'manual'),
+    );
+    return {
+      dish: dishView(dishRow, await eatenShares(tx, dishRow.id)),
+      entry: resource<DiaryEntry>(diaryEntryEntity, entryRow),
+    };
+  }
+
+  /**
    * Eat a portion: a diary entry with the portion's nutrient snapshot in the given meal. `409
    * dish_portion_exceeds_remainder` when the dish is finished or has less left than the portion.
    */
@@ -257,10 +317,28 @@ export async function eatFromDish(
   // More than is left is refused; within rounding of the remainder, exactly the remainder is logged.
   const fraction = shareToLog(chosen, remaining);
   if (fraction === undefined) throw new ProblemException('dish_portion_exceeds_remainder');
+  const entryRow = await create(tx, diaryEntryEntity, portionEntry(dish, id, fraction, target, source));
+  return {
+    entry: resource<DiaryEntry>(diaryEntryEntity, entryRow),
+    dish: dishView(row, await eatenShares(tx, id)),
+  };
+}
+
+/**
+ * The diary entry for a share of a dish: its name, the share's nutrient snapshot, and grams and servings where they
+ * are within an entry's bounds. The same as the iPhone's (`Diary.dishEntry`).
+ */
+export function portionEntry(
+  dish: DishData,
+  id: string,
+  fraction: number,
+  target: { date: string; meal: DiaryEntryData['meal'] },
+  source: DiaryEntryData['source'],
+): DiaryEntryData {
   const amount = portionAmount(dish, fraction);
   const grams = amount.grams !== null && amount.grams > 0 && amount.grams <= 10_000 ? amount.grams : null;
   const servings = amount.servings !== null && amount.servings > 0 && amount.servings <= 100 ? amount.servings : null;
-  const entry: DiaryEntryData = {
+  return {
     date: target.date,
     meal: target.meal,
     foodSource: null,
@@ -274,10 +352,5 @@ export async function eatFromDish(
     source,
     dishId: id,
     dishFraction: fraction,
-  };
-  const entryRow = await create(tx, diaryEntryEntity, entry);
-  return {
-    entry: resource<DiaryEntry>(diaryEntryEntity, entryRow),
-    dish: dishView(row, await eatenShares(tx, id)),
   };
 }
