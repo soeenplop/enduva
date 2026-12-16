@@ -132,7 +132,8 @@ is written: deterministic, without a second call.
 every active plan past its first week hourly (`app.queue_due_plan_adaptations()`, so each user's local week boundary is
 caught), and `POST /v1/plans/{id}/adaptations` queues it on demand; both are idempotent per plan week. A scheduled row
 is worked only 6 hours after it was queued (`ADAPTATION_GRACE_HOURS`), so a session done late on the past week's last
-day can still sync before the week is judged; a requested one is worked at once. A row records
+day can still sync before the week is judged; a requested one is worked at once, and so is a waiting scheduled one
+the user asks for (it becomes `manual`). A row records
 the reasons, the bounds, the explanation and each changed session's targets before and after, so the plan shows what
 changed and why (`adaptation` in `GET /v1/plans/{id}`). Its reasons are derived from health data: it needs the
 `health_data` consent (without it the run is `skipped` and the plan reads without it) and goes with the health-data

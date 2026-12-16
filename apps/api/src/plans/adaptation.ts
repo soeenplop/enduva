@@ -86,7 +86,8 @@ export async function readAdaptations(tx: Transaction, where: SQL, limit = 1): P
 
 /**
  * Queues the adaptation of the plan's current week for the user (`POST /v1/plans/{id}/adaptations`) and returns it.
- * Idempotent per plan week; a `failed` one is queued again.
+ * Idempotent per plan week; a `failed` one is queued again, and a pending `scheduled` one becomes `manual`, so it is
+ * worked at once instead of after the grace period (its `requested_at` stays: nothing it was read for has changed).
  */
 export async function requestAdaptation(tx: Transaction, planId: string): Promise<PlanAdaptation> {
   const { rows } = await tx.execute<{ status: string; week_start: string | null }>(
@@ -104,8 +105,10 @@ export async function requestAdaptation(tx: Transaction, planId: string): Promis
   await tx.execute(
     sql`insert into app.plan_adaptations as a (user_id, plan_id, week_start, trigger)
         values (app.current_user_id(), ${planId}, ${plan.week_start}::date, 'manual')
-        on conflict (plan_id, week_start) do update set status = 'pending', trigger = 'manual', requested_at = now()
-          where a.status = 'failed'`,
+        on conflict (plan_id, week_start) do update
+          set status = 'pending', trigger = 'manual',
+              requested_at = case when a.status = 'failed' then now() else a.requested_at end
+          where a.status = 'failed' or (a.status = 'pending' and a.trigger = 'scheduled')`,
   );
   return (await readAdaptations(tx, sql`a.plan_id = ${planId} and a.week_start = ${plan.week_start}::date`))[0]!;
 }
