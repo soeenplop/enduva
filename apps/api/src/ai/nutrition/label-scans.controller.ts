@@ -13,7 +13,7 @@ import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../../db/request-transaction.js';
 import { ProblemException } from '../../problem/problem.js';
 import type { Storage } from '../../storage/storage.js';
-import { aiEgressAllowed } from '../egress.js';
+import { aiEgressAllowed, assertAiSwitchedOn } from '../egress.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { nutritionLabelPrompt } from '../prompts/nutrition-label.js';
@@ -163,6 +163,7 @@ export class NutritionLabelScansController {
 
   /** Both consents the egress needs, and room in today's quota. */
   private async assertCallable(tx: Transaction): Promise<void> {
+    await assertAiSwitchedOn(tx);
     await assertHealthDataConsent(tx);
     if (!(await hasActiveConsent(tx, AI_FEATURES.nutrition_recognition.purpose)))
       throw new ProblemException('ai_consent_required');

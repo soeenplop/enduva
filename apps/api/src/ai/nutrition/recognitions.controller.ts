@@ -38,6 +38,7 @@ import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { AI_API_PUBLIC_URL, AI_DAILY_QUOTA, AI_MODELS, MEAL_PHOTO_UPLOAD_KEY } from '../tokens.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
+import { assertAiSwitchedOn } from '../egress.js';
 import {
   answerable,
   loadRecognition,
@@ -344,6 +345,7 @@ export class AiRecognitionsController {
   /** AI configured, and both consents the egress needs. */
   private async assertConsented(tx: Transaction): Promise<void> {
     if (this.models === undefined) throw new ProblemException('ai_unavailable');
+    await assertAiSwitchedOn(tx);
     await assertHealthDataConsent(tx);
     if (!(await hasActiveConsent(tx, AI_FEATURES.nutrition_recognition.purpose)))
       throw new ProblemException('ai_consent_required');
