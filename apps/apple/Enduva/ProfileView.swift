@@ -31,6 +31,9 @@ struct ProfileView: View {
                 }
                 .font(.subheadline)
                 if case .loaded(let profile, let etag) = result {
+                    LoadModelSettingsCard(auth: auth, profile: profile, etag: etag, reload: reload)
+                        .id("\(etag)-\(profile.loadModel)")
+                    ThresholdsLinkCard(auth: auth, consents: consents)
                     FoodSearchSettings(auth: auth, profile: profile, etag: etag, reload: reload)
                         .id(etag)
                 }
@@ -154,6 +157,11 @@ struct ProfileView: View {
             Text(verbatim: Locale.current.localizedString(forLanguageCode: profile.locale.rawValue) ?? "")
         }
         LabeledContent("profile.timeZone") { Text(verbatim: profile.timeZone) }
+        LabeledContent("profile.loadModel") {
+            Text(
+                TrainingLoadScale(apiValue: profile.loadModel) == .tss
+                    ? "profile.loadModel.tss" : "profile.loadModel.trimp")
+        }
     }
 
     /// The latest weight with the day and where it came from (logged here or on the web, or Apple Health).

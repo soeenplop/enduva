@@ -7,8 +7,8 @@ import SwiftUI
 struct ActivityListView<HealthImport: View>: View {
     let activities: [SyncItem<ActivityData>]
     let refresh: () async -> Void
-    /// The stream preview of the activity with this id, for its detail.
-    let loadPreview: (UUID) async throws -> ActivityStreamPreview?
+    /// The server detail (streams and training load) of the activity with this id.
+    let loadDetail: (UUID) async throws -> ActivityServerDetail?
     /// Saves an edit of the activity with this id.
     let save: (UUID, ActivityEdit) async -> ActivityChange
     /// Deletes the activity with this id.
@@ -64,7 +64,7 @@ struct ActivityListView<HealthImport: View>: View {
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
                 ActivitySummaryView(
-                    activity: item.payload, loadPreview: { try await loadPreview(id) },
+                    activity: item.payload, loadDetail: { try await loadDetail(id) },
                     save: { await save(id, $0) }, delete: { await delete(id) },
                     analysis: analysis?.model(id: id), consents: consents ?? analysis?.consents)
             }
@@ -227,7 +227,7 @@ extension ActivitySource {
     #Preview {
         NavigationStack {
             ActivityListView(
-                activities: ActivityFixtures.items, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
+                activities: ActivityFixtures.items, refresh: {}, loadDetail: ActivityFixtures.detail(for:),
                 save: { _, _ in .synced }, delete: { _ in .synced },
                 loadTrainingLoad: { TrainingLoadFixtures.snapshot }, healthImport: { Text(verbatim: "Health") })
         }

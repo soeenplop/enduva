@@ -44,9 +44,62 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
 
     @Test func labelsEachMethodsThresholdSource() {
         let methods = TrainingLoadShaping.methods(
-            values: ["lthr": 168, "thresholdSpeedMps": 3.9], estimated: ["lthr"])
+            values: ["lthr": 168, "thresholdSpeedMps": 3.9], estimated: ["lthr"], scale: .tss)
         #expect(methods.map(\.source) == [.estimated, .user, .missing, .notNeeded])
         #expect(methods.map(\.method) == [.hrtss, .rtss, .stss, .srpe])
+
+        let trimpMethods = TrainingLoadShaping.methods(
+            values: ["hrMax": 192, "hrRest": 48, "thresholdSpeedMps": 4.0], estimated: [], scale: .trimp)
+        #expect(trimpMethods.map(\.method) == [.trimp, .rtss, .stss, .srpe])
+        #expect(trimpMethods.map(\.source) == [.user, .user, .missing, .notNeeded])
+
+        // Without resting HR, TRIMP^exp falls back to 60 bpm as an estimate.
+        let trimpDefaultRest = TrainingLoadShaping.methods(
+            values: ["hrMax": 192], estimated: [], scale: .trimp)
+        #expect(trimpDefaultRest.first?.source == .estimated)
+    }
+
+    @Test func formatsAndValidatesThresholdsAndCustomHeartRateZones() {
+        #expect(ThresholdsFormat.speedToClock(mps: 4, unitM: 1000) == "4:10")
+        #expect(ThresholdsFormat.clockToSpeed("04:10", unitM: 1000) == 4)
+        #expect(ThresholdsFormat.speedToClock(mps: 1.25, unitM: 100) == "1:20")
+        #expect(ThresholdsFormat.clockToSpeed("1:20", unitM: 100) == 1.25)
+        #expect(ThresholdsFormat.clockToSpeed("04:60", unitM: 1000) == nil)
+        #expect(ThresholdsFormat.formatValue(key: "hrMax", value: 191.6) == "192 bpm")
+        #expect(ThresholdsFormat.formatValue(key: "thresholdSpeedMps", value: 4) == "4:10 /km")
+        #expect(ThresholdsFormat.formatValue(key: "cssMps", value: 1.25) == "1:20 /100 m")
+
+        #expect(ThresholdsFormat.derivedZoneBoundaries(hrMax: 200, hrRest: 50) == [140, 155, 170, 185])
+        #expect(ThresholdsFormat.derivedZoneBoundaries(hrMax: 200, hrRest: nil) == [120, 140, 160, 180])
+
+        let valid = ThresholdOverrideDraft(
+            validFrom: "2026-12-16", hrMax: "192", hrRest: "48", lthr: "169",
+            thresholdPace: "04:10", cssPace: "01:40", zones: ["130", "148", "163", "178"])
+        let parsed = ThresholdsFormat.parseDraft(valid)
+        #expect(parsed?.validFrom == "2026-12-16")
+        #expect(parsed?.update.hrMax == 192)
+        #expect(parsed?.update.thresholdSpeedMps == 4)
+        #expect(parsed?.update.cssMps == 1)
+        #expect(parsed?.update.hrZoneBoundaries == [130, 148, 163, 178])
+
+        // Incomplete or non-ascending zone boundaries or empty drafts are rejected.
+        #expect(
+            ThresholdsFormat.parseDraft(
+                ThresholdOverrideDraft(validFrom: "2026-12-16", hrMax: "190", zones: ["130", "148", "163", ""])
+            ) == nil)
+        #expect(
+            ThresholdsFormat.parseDraft(
+                ThresholdOverrideDraft(validFrom: "2026-12-16", zones: ["130", "148", "148", "178"])
+            ) == nil)
+        #expect(ThresholdsFormat.parseDraft(ThresholdOverrideDraft(validFrom: "2026-12-16")) == nil)
+    }
+
+    @Test func mapsLoadScaleWithForwardCompatibleDefault() {
+        #expect(TrainingLoadScale(apiValue: "trimp") == .trimp)
+        #expect(TrainingLoadScale(apiValue: "tss") == .tss)
+        #expect(TrainingLoadScale(apiValue: "unknown_future_model") == .trimp)
+        #expect(TrainingLoadScale.trimp.unitName == "TRIMP")
+        #expect(TrainingLoadScale.tss.unitName == "TSS")
     }
 
     @Test func parsesAndFormatsAPIDays() {

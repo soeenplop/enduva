@@ -28,10 +28,18 @@
             ]
         }()
 
-        /// A synthetic stream preview for the first activity (a loop, heart rate, speed, altitude and 1 km splits);
-        /// the others have no stream.
-        static func preview(for id: UUID) async throws -> ActivityStreamPreview? {
-            id == items[0].id ? preview : nil
+        static let sampleLoad = ActivityLoadDetail(
+            scale: .trimp, value: 181, method: "trimp", intensityFactor: 0.98, isEstimate: true,
+            thresholds: [
+                .init(key: "hrMax", value: 190, isEstimate: true),
+                .init(key: "hrRest", value: 50, isEstimate: false),
+            ])
+
+        /// Synthetic server detail for the fixture activities: stream preview and TRIMP^exp load for the first.
+        static func detail(for id: UUID) async throws -> ActivityServerDetail? {
+            id == items[0].id
+                ? ActivityServerDetail(streams: preview, trainingLoad: sampleLoad)
+                : ActivityServerDetail(streams: nil, trainingLoad: nil)
         }
 
         static let preview: ActivityStreamPreview = {
@@ -65,7 +73,7 @@
 
             var body: some View {
                 ActivityListView(
-                    activities: activities, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
+                    activities: activities, refresh: {}, loadDetail: ActivityFixtures.detail(for:),
                     save: { id, edit in
                         guard let index = activities.firstIndex(where: { $0.id == id }) else { return .failed }
                         let old = activities[index]
@@ -94,20 +102,22 @@
         static let snapshot: TrainingLoadSnapshot = {
             let calendar = Calendar.current
             let today = calendar.startOfDay(for: .now)
-            let week: [Double] = [0, 60, 85, 0, 70, 140, 45]
-            var (ctl, atl) = (35.0, 40.0)
+            let week: [Double] = [0, 105, 145, 0, 120, 210, 80]
+            var (ctl, atl) = (55.0, 65.0)
             let days = (0..<120).reversed().compactMap { offset -> TrainingLoadDay? in
                 guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
                 let load = week[offset % 7]
                 let tsb = ctl - atl
-                ctl += (1 - exp(-1 / 42)) * (load - ctl)
-                atl += (1 - exp(-1 / 7)) * (load - atl)
+                ctl += (load - ctl) / 42.0
+                atl += (load - atl) / 7.0
                 return TrainingLoadDay(date: date, load: load, ctl: ctl, atl: atl, tsb: tsb)
             }
             return TrainingLoadSnapshot(
                 days: days, pending: false,
                 methods: TrainingLoadShaping.methods(
-                    values: ["lthr": 168, "thresholdSpeedMps": 3.9], estimated: ["lthr"]))
+                    values: ["hrMax": 190, "hrRest": 50, "thresholdSpeedMps": 3.9], estimated: ["hrMax"],
+                    scale: .trimp),
+                scale: .trimp)
         }()
     }
 #endif

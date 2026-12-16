@@ -52,11 +52,18 @@ public struct APITrainingLoadSource: Sendable {
             }
         }
         let values = thresholds.values
+        let scale = TrainingLoadScale(apiValue: series.model)
+        let bands = TrainingLoadFormBands(fresh: series.formBands.fresh, fatigued: series.formBands.fatigued)
         return TrainingLoadSnapshot(
             days: days, pending: series.pending,
             methods: TrainingLoadShaping.methods(
-                values: ["lthr": values.lthr, "thresholdSpeedMps": values.thresholdSpeedMps, "cssMps": values.cssMps]
-                    .compactMapValues { $0 },
-                estimated: Set(thresholds.estimated.map(\.rawValue))))
+                values: [
+                    "hrMax": values.hrMax, "hrRest": values.hrRest, "lthr": values.lthr,
+                    "thresholdSpeedMps": values.thresholdSpeedMps, "cssMps": values.cssMps,
+                ].compactMapValues { $0 },
+                estimated: Set(thresholds.estimated.map(\.rawValue)),
+                scale: scale),
+            scale: scale,
+            formBands: bands)
     }
 }

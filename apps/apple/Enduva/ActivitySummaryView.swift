@@ -6,23 +6,23 @@ import SwiftUI
 /// no chart, and an activity without a stream (or not yet on the server) shows just its figures. The toolbar edits
 /// the activity's metadata; the last card deletes it after a confirmation, and the detail closes.
 struct ActivitySummaryView: View {
-    enum Preview: Equatable {
+    enum RemoteDetail: Equatable {
         case loading
-        case loaded(ActivityStreamPreview?)
+        case loaded(ActivityServerDetail?)
         case failed
-        /// No active `health_data` consent: the server hides the activity's streams.
+        /// No active `health_data` consent: the server hides the activity's streams and load.
         case consentRequired
     }
 
     let activity: ActivityData
-    let loadPreview: () async throws -> ActivityStreamPreview?
+    let loadDetail: () async throws -> ActivityServerDetail?
     let save: (ActivityEdit) async -> ActivityChange
     let delete: () async -> ActivityChange
     /// The AI analysis card's model, when the detail shows one.
     @State private var analysis: ActivityAnalysisModel?
     let consents: ConsentsModel?
 
-    @State private var preview = Preview.loading
+    @State private var remote = RemoteDetail.loading
     @State private var editing = false
     @State private var confirmingDelete = false
     @State private var deleting = false
@@ -30,12 +30,12 @@ struct ActivitySummaryView: View {
     @Environment(\.dismiss) private var dismiss
 
     init(
-        activity: ActivityData, loadPreview: @escaping () async throws -> ActivityStreamPreview?,
+        activity: ActivityData, loadDetail: @escaping () async throws -> ActivityServerDetail?,
         save: @escaping (ActivityEdit) async -> ActivityChange, delete: @escaping () async -> ActivityChange,
         analysis: ActivityAnalysisModel? = nil, consents: ConsentsModel? = nil
     ) {
         self.activity = activity
-        self.loadPreview = loadPreview
+        self.loadDetail = loadDetail
         self.save = save
         self.delete = delete
         _analysis = State(initialValue: analysis)
@@ -68,6 +68,9 @@ struct ActivitySummaryView: View {
                     "activity.stat.elevation",
                     activity.elevationGainM.map { ActivityFormat.elevation($0) })
                 stat("activity.stat.source", nil, label: Text(activity.source.labelKey))
+            }
+            if case .loaded(let detail) = remote, let load = detail?.trainingLoad {
+                ActivityLoadCard(load: load)
             }
             if let analysis { ActivityAnalysisCard(model: analysis, consents: consents) }
             streamSections
@@ -111,15 +114,15 @@ struct ActivitySummaryView: View {
     }
 
     @ViewBuilder private var streamSections: some View {
-        switch preview {
+        switch remote {
         case .loading:
             ProgressView().frame(maxWidth: .infinity)
         case .failed:
             Text("activity.preview.failed").font(.subheadline).foregroundStyle(Palette.muted)
         case .consentRequired:
             HealthDataConsentHint(text: "activity.preview.consentRequired", consents: consents)
-        case .loaded(let streams):
-            if let streams {
+        case .loaded(let detail):
+            if let streams = detail?.streams {
                 if streams.route.count >= 2 { RouteMapCard(route: streams.route) }
                 ForEach(ActivityChartSeries.series(streams, sport: activity.sport)) {
                     StreamChartCard(series: $0, sport: activity.sport)
@@ -131,13 +134,13 @@ struct ActivitySummaryView: View {
     }
 
     private func load() async {
-        guard preview == .loading else { return }
+        guard remote == .loading else { return }
         do {
-            preview = .loaded(try await loadPreview())
+            remote = .loaded(try await loadDetail())
         } catch let error as ActivityDetailUnavailable where error.consentRequired {
-            preview = .consentRequired
+            remote = .consentRequired
         } catch {
-            preview = .failed
+            remote = .failed
         }
     }
 
@@ -164,7 +167,10 @@ struct ActivitySummaryView: View {
     #Preview {
         NavigationStack {
             ActivitySummaryView(
-                activity: ActivityFixtures.items[0].payload, loadPreview: { ActivityFixtures.preview },
+                activity: ActivityFixtures.items[0].payload,
+                loadDetail: {
+                    ActivityServerDetail(streams: ActivityFixtures.preview, trainingLoad: ActivityFixtures.sampleLoad)
+                },
                 save: { _ in .synced }, delete: { .synced })
         }
     }

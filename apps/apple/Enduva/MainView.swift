@@ -23,7 +23,7 @@ struct MainView: View {
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
                 NavigationStack {
                     ActivityListView(
-                        activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview,
+                        activities: healthSync.activities, refresh: refreshActivities, loadDetail: loadDetail,
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
@@ -136,9 +136,9 @@ struct MainView: View {
         return (profile, etag)
     }
 
-    /// An activity's stream preview from the server, read on the signed-in session.
-    private func loadPreview(_ id: UUID) async throws -> ActivityStreamPreview? {
-        try await APIActivityDetailSource(client: auth.sessionClient()).preview(activityId: id)
+    /// An activity's server detail (stream preview and training load), read on the signed-in session.
+    private func loadDetail(_ id: UUID) async throws -> ActivityServerDetail? {
+        try await APIActivityDetailSource(client: auth.sessionClient()).detail(activityId: id)
     }
 
     /// The training load from the server, read on the session current at the start; a stale result is dropped.
@@ -233,7 +233,7 @@ struct MainView: View {
                 guard let item = healthSync.activities.first(where: { $0.id == id }) else { return nil }
                 return AnyView(
                     ActivitySummaryView(
-                        activity: item.payload, loadPreview: { try await loadPreview(id) },
+                        activity: item.payload, loadDetail: { try await loadDetail(id) },
                         save: { await healthSync.updateActivity(id: id, $0, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: id, auth: auth) },
                         analysis: analysisRequests.model(id: id), consents: consents))
