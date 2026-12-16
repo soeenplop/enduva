@@ -73,6 +73,8 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const consent = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
     const res = await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(session)).send(consent);
     expect(res.status).toBe(200);
+    // These cases check the mechanics on the TSS scale; the TRIMP^exp default has its own (training-load-model).
+    await admin.execute(sql`update app.profiles set load_model = 'tss' where user_id = ${session.userId}`);
     return session;
   }
   async function pushActivity(user: Session, payload: ActivityData): Promise<string> {
@@ -372,7 +374,12 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const date = daysAgo(1);
     await pushActivity(user, session(date));
     const load = (from: string, to: string) => get(`/v1/training-load?from=${from}&to=${to}`);
-    expect((await load(date, date)).body).toEqual({ days: [], pending: true });
+    expect((await load(date, date)).body).toEqual({
+      days: [],
+      pending: true,
+      model: 'tss',
+      formBands: { fresh: 5, fatigued: -10 },
+    });
     await recompute(user);
     const series = await load(daysAgo(10), daysAgo(0));
     expect(series.body.pending).toBe(false);

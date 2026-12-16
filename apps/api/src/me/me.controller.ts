@@ -28,6 +28,7 @@ import { type IdentifiedRequest, RequestTx } from '../db/request-transaction.js'
 import { accountDeletionEventId, recordPrivacyEvent } from '../privacy-log/log.js';
 import { ProblemException } from '../problem/problem.js';
 import { healthDataVisible } from '../sync/entity.js';
+import { requestRecompute } from '../training-load/activity-load.js';
 import { etag, ifMatchVersion } from './etag.js';
 
 const meColumns = {
@@ -41,6 +42,7 @@ const meColumns = {
   locale: profiles.locale,
   localeChosen: sql<boolean>`${profiles.localeSetAt} is not null`,
   timeZone: profiles.timeZone,
+  loadModel: profiles.loadModel,
   role: profiles.role,
   onboardingCompletedAt: profiles.onboardingCompletedAt,
   version: profiles.version,
@@ -146,6 +148,9 @@ export class MeController {
       .where(and(ownProfile, eq(profiles.version, version)))
       .returning(meColumns);
     if (me === undefined) throw new ProblemException('precondition_failed');
+    // The load model and the sex (TRIMP^exp's coefficients) change how every session is scored (#699): the recompute
+    // job refreshes the loads whose inputs changed and rewrites the series from the start. Unchanged loads stay.
+    if (fields.loadModel !== undefined || fields.sex !== undefined) await requestRecompute(tx, '-infinity');
     const view = await shown(tx, toMe(me));
     response.setHeader('ETag', view.etag);
     return view.me;

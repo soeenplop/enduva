@@ -4,10 +4,11 @@ import { type ActivityStream, sessionLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 import { refreshVo2maxEstimate } from '../vo2max/estimate.js';
-import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { loadSettings, thresholdsOn, thresholdsVersion } from './thresholds.js';
 
 // Per-activity load on ingest (task 1.12b, ADR-0006): computed in the transaction that writes an activity or its
-// stream, with the thresholds of the activity's local start day, and stored in `app.activity_load`.
+// stream, with the thresholds of the activity's local start day and the user's load model (#699), and stored in
+// `app.activity_load`.
 
 /** A stream bound to the `activity_streams.revision` its bytes were read or written for. */
 export interface BoundActivityStream {
@@ -110,9 +111,11 @@ export async function refreshActivityLoad(
     await queueRecompute();
     return 'skipped';
   }
+  const settings = await loadSettings(tx);
   const load = sessionLoad(
     { ...summary, ...(boundStream === undefined ? {} : { stream: boundStream.stream }) },
     thresholds,
+    settings,
   );
   // Guard at write time: the `where` on `select` rejects a stream replacement that committed after our initial read,
   // and (for the worker) the `where` on `do update` rejects one that committed while waiting on `activity_load`.
@@ -123,7 +126,7 @@ export async function refreshActivityLoad(
         select ${activityId}::uuid, app.current_user_id(), ${load?.load ?? null}::double precision,
                ${load?.method ?? null}::text, ${load?.intensityFactor ?? null}::double precision,
                ${load?.isEstimate ?? false}::boolean, ${activity.version}::bigint, ${expectedRevision}::uuid,
-               ${activity.local_date}::date, ${thresholdsVersion(thresholds)}::text, now()
+               ${activity.local_date}::date, ${thresholdsVersion(thresholds, settings)}::text, now()
         where (select s.revision from app.activity_streams s where s.activity_id = ${activityId})
               is not distinct from ${expectedRevision}::uuid
         on conflict (activity_id) do update set load_value = excluded.load_value, method = excluded.method,

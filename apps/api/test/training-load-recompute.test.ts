@@ -22,6 +22,8 @@ import {
 import { thresholdsVersion } from '../src/training-load/thresholds.js';
 
 const USER_ID = '00000001-0000-4000-8000-000000000001';
+/** The fake user's load settings: the TSS model, so `sessionLoad` without options gives the same values. */
+const SETTINGS = { model: 'tss', sex: null } as const;
 const ACTIVITY_1 = '0000000a-0000-4000-8000-000000000001';
 const ACTIVITY_2 = '0000000a-0000-4000-8000-000000000002';
 const REV_A = '10000000-0000-4000-8000-00000000000a';
@@ -233,6 +235,9 @@ function createFakeEnv(initial: {
             if (text.includes('select birth_date::text from app.profiles')) {
               return ok([{ birth_date: null }]);
             }
+            if (text.includes('select load_model, sex from app.profiles')) {
+              return ok([{ load_model: SETTINGS.model, sex: SETTINGS.sex }]);
+            }
             if (
               text.startsWith('insert into app.vo2max_estimates') ||
               text.startsWith('delete from app.vo2max_estimates')
@@ -370,7 +375,7 @@ function createFakeEnv(initial: {
         activityVersion: a.version,
         streamRevision: revision,
         localDate: a.localDate,
-        thresholdsVersion: thresholdsVersion({ lthr, hrRest }),
+        thresholdsVersion: thresholdsVersion({ lthr, hrRest }, SETTINGS),
       };
       recompute = {
         fromDate: recompute === undefined || a.localDate < recompute.fromDate ? a.localDate : recompute.fromDate,
@@ -489,7 +494,7 @@ describe('training load recompute hardening (#327)', () => {
             activityVersion: 1,
             streamRevision: REV_A,
             localDate: '2026-12-08',
-            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }),
+            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }, SETTINGS),
           },
         },
       ],
@@ -561,7 +566,7 @@ describe('training load recompute hardening (#327)', () => {
             activityVersion: 1,
             streamRevision: REV_A,
             localDate: '2026-12-08',
-            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }),
+            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }, SETTINGS),
           },
         },
       ],
@@ -638,7 +643,7 @@ describe('training load recompute hardening (#327)', () => {
             activityVersion: 1,
             streamRevision: REV_A,
             localDate: '2026-12-08',
-            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }),
+            thresholdsVersion: thresholdsVersion({ lthr: 150, hrRest: 50 }, SETTINGS),
           },
         },
         {

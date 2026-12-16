@@ -20719,6 +20719,9 @@
             "type": "string",
             "maxLength": 64
           },
+          "loadModel": {
+            "$ref": "#/components/schemas/LoadModel"
+          },
           "onboardingCompleted": {
             "type": "boolean",
             "const": true
@@ -20757,6 +20760,13 @@
           "retailers"
         ],
         "additionalProperties": false
+      },
+      "LoadModel": {
+        "type": "string",
+        "enum": [
+          "trimp",
+          "tss"
+        ]
       },
       "AccountDeletion": {
         "type": "object",
@@ -23681,6 +23691,10 @@
             "type": "string",
             "description": "IANA time zone, as ICU's canonical ID"
           },
+          "loadModel": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -23712,6 +23726,7 @@
           "locale",
           "localeChosen",
           "timeZone",
+          "loadModel",
           "role",
           "onboardingCompletedAt",
           "version"
@@ -24197,11 +24212,20 @@
           },
           "pending": {
             "type": "boolean"
+          },
+          "model": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+          },
+          "formBands": {
+            "$ref": "#/components/schemas/FormBands"
           }
         },
         "required": [
           "days",
-          "pending"
+          "pending",
+          "model",
+          "formBands"
         ]
       },
       "TrainingLoadDay": {
@@ -24232,6 +24256,24 @@
           "atl",
           "tsb"
         ]
+      },
+      "FormBands": {
+        "type": "object",
+        "properties": {
+          "fresh": {
+            "type": "number",
+            "description": "TSB above this reads as fresh"
+          },
+          "fatigued": {
+            "type": "number",
+            "description": "TSB below this reads as fatigued; balanced in between"
+          }
+        },
+        "required": [
+          "fresh",
+          "fatigued"
+        ],
+        "description": "How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)"
       },
       "WeeklySummary": {
         "type": "object",
@@ -24317,12 +24359,16 @@
                 "minimum": 0
               },
               "load": {
-                "description": "Sum of the scored sessions’ TSS-equivalent load",
+                "description": "Sum of the scored sessions’ load, on `loadModel`",
                 "type": [
                   "number",
                   "null"
                 ],
                 "minimum": 0
+              },
+              "loadModel": {
+                "type": "string",
+                "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
               },
               "unscoredSessions": {
                 "type": "integer",
@@ -24437,6 +24483,7 @@
               "durationS",
               "distanceM",
               "load",
+              "loadModel",
               "unscoredSessions",
               "averageRpe",
               "rpeRatings",

@@ -9,6 +9,7 @@ import {
   TrainingLoadQuery,
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
+import { formBands } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 import * as z from 'zod';
 
@@ -16,7 +17,7 @@ import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { requestRecompute } from './activity-load.js';
-import { thresholdsOn } from './thresholds.js';
+import { loadSettings, thresholdsOn } from './thresholds.js';
 
 const Day = z.iso.date();
 
@@ -138,7 +139,9 @@ export class TrainingLoadController {
     const days = rows.flatMap(({ date, load, ctl, atl, tsb }) =>
       date === null ? [] : [{ date, load, ctl, atl, tsb }],
     );
-    return { days, pending: rows[0]?.pending === true };
+    // A switch queues a recompute in the same transaction, so a series still on the old model comes with `pending`.
+    const { model } = await loadSettings(tx);
+    return { days, pending: rows[0]?.pending === true, model, formBands: formBands(model) };
   }
 }
 

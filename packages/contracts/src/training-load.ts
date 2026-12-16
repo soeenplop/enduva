@@ -4,6 +4,18 @@ import * as z from 'zod';
 
 const day = z.iso.date();
 
+/** The scales a user can choose for their training load (#699, ADR-0006 → Load models). */
+export const loadModels = ['trimp', 'tss'] as const;
+/** In requests: one of the known models. */
+export const LoadModel = z.enum(loadModels).meta({ id: 'LoadModel' });
+export type LoadModel = z.output<typeof LoadModel>;
+
+/** In responses an open string (ADR-0008), so a later model doesn't break shipped clients. */
+export const loadModelResponse = z.string().meta({
+  description:
+    'The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit',
+});
+
 /** The thresholds, each null when unknown or not set. The ranges are the database's checks. */
 const thresholdValues = {
   hrMax: z.number().min(60).max(250).nullable().meta({ description: 'Maximum heart rate, bpm' }),
@@ -72,7 +84,7 @@ export type TrainingLoadQuery = z.output<typeof TrainingLoadQuery>;
 export const TrainingLoadDay = z
   .object({
     date: day,
-    /** Sum of the day's session loads (TSS-equivalent). */
+    /** Sum of the day's session loads, on the user's load model. */
     load: z.number(),
     /** Fitness: 42-day exponentially weighted load. */
     ctl: z.number(),
@@ -89,6 +101,16 @@ export const TrainingLoad = z
     days: z.array(TrainingLoadDay).meta({ description: 'Oldest first' }),
     /** A recompute is queued (a recent change): the days may still change shortly. */
     pending: z.boolean(),
+    model: loadModelResponse,
+    formBands: z
+      .object({
+        fresh: z.number().meta({ description: 'TSB above this reads as fresh' }),
+        fatigued: z.number().meta({ description: 'TSB below this reads as fatigued; balanced in between' }),
+      })
+      .meta({
+        id: 'FormBands',
+        description: 'How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)',
+      }),
   })
   .meta({ id: 'TrainingLoad' });
 export type TrainingLoad = z.output<typeof TrainingLoad>;

@@ -114,6 +114,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeUpdate/timeZone`.
             public var timeZone: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/loadModel`.
+            public var loadModel: Components.Schemas.LoadModel?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/onboardingCompleted`.
             public var onboardingCompleted: Swift.Bool?
             /// Creates a new `MeUpdate`.
@@ -127,6 +129,7 @@ extension Components {
             ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
+            ///   - loadModel:
             ///   - onboardingCompleted:
             public init(
                 displayName: Swift.String? = nil,
@@ -137,6 +140,7 @@ extension Components {
                 foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
+                loadModel: Components.Schemas.LoadModel? = nil,
                 onboardingCompleted: Swift.Bool? = nil
             ) {
                 self.displayName = displayName
@@ -147,6 +151,7 @@ extension Components {
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
+                self.loadModel = loadModel
                 self.onboardingCompleted = onboardingCompleted
             }
             public enum CodingKeys: String, CodingKey {
@@ -158,6 +163,7 @@ extension Components {
                 case foodSearch
                 case locale
                 case timeZone
+                case loadModel
                 case onboardingCompleted
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -194,6 +200,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .timeZone
                 )
+                self.loadModel = try container.decodeIfPresent(
+                    Components.Schemas.LoadModel.self,
+                    forKey: .loadModel
+                )
                 self.onboardingCompleted = try container.decodeIfPresent(
                     Swift.Bool.self,
                     forKey: .onboardingCompleted
@@ -207,6 +217,7 @@ extension Components {
                     "foodSearch",
                     "locale",
                     "timeZone",
+                    "loadModel",
                     "onboardingCompleted"
                 ])
             }
@@ -255,6 +266,11 @@ extension Components {
                     "retailers"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/LoadModel`.
+        @frozen public enum LoadModel: String, Codable, Hashable, Sendable, CaseIterable {
+            case trimp = "trimp"
+            case tss = "tss"
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -5168,6 +5184,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Me/timeZone`.
             public var timeZone: Swift.String
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/Me/loadModel`.
+            public var loadModel: Swift.String
             /// - Remark: Generated from `#/components/schemas/Me/role`.
             @frozen public enum rolePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case user = "user"
@@ -5192,6 +5212,7 @@ extension Components {
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
+            ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///   - role:
             ///   - onboardingCompletedAt:
             ///   - version:
@@ -5206,6 +5227,7 @@ extension Components {
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
+                loadModel: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
                 onboardingCompletedAt: Foundation.Date? = nil,
                 version: Swift.Int
@@ -5220,6 +5242,7 @@ extension Components {
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
+                self.loadModel = loadModel
                 self.role = role
                 self.onboardingCompletedAt = onboardingCompletedAt
                 self.version = version
@@ -5235,6 +5258,7 @@ extension Components {
                 case locale
                 case localeChosen
                 case timeZone
+                case loadModel
                 case role
                 case onboardingCompletedAt
                 case version
@@ -5787,21 +5811,35 @@ extension Components {
             public var days: [Components.Schemas.TrainingLoadDay]
             /// - Remark: Generated from `#/components/schemas/TrainingLoad/pending`.
             public var pending: Swift.Bool
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/model`.
+            public var model: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/formBands`.
+            public var formBands: Components.Schemas.FormBands
             /// Creates a new `TrainingLoad`.
             ///
             /// - Parameters:
             ///   - days: Oldest first
             ///   - pending:
+            ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///   - formBands:
             public init(
                 days: [Components.Schemas.TrainingLoadDay],
-                pending: Swift.Bool
+                pending: Swift.Bool,
+                model: Swift.String,
+                formBands: Components.Schemas.FormBands
             ) {
                 self.days = days
                 self.pending = pending
+                self.model = model
+                self.formBands = formBands
             }
             public enum CodingKeys: String, CodingKey {
                 case days
                 case pending
+                case model
+                case formBands
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrainingLoadDay`.
@@ -5843,6 +5881,35 @@ extension Components {
                 case ctl
                 case atl
                 case tsb
+            }
+        }
+        /// How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)
+        ///
+        /// - Remark: Generated from `#/components/schemas/FormBands`.
+        public struct FormBands: Codable, Hashable, Sendable {
+            /// TSB above this reads as fresh
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fresh`.
+            public var fresh: Swift.Double
+            /// TSB below this reads as fatigued; balanced in between
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fatigued`.
+            public var fatigued: Swift.Double
+            /// Creates a new `FormBands`.
+            ///
+            /// - Parameters:
+            ///   - fresh: TSB above this reads as fresh
+            ///   - fatigued: TSB below this reads as fatigued; balanced in between
+            public init(
+                fresh: Swift.Double,
+                fatigued: Swift.Double
+            ) {
+                self.fresh = fresh
+                self.fatigued = fatigued
+            }
+            public enum CodingKeys: String, CodingKey {
+                case fresh
+                case fatigued
             }
         }
         /// - Remark: Generated from `#/components/schemas/WeeklySummary`.
@@ -5914,10 +5981,14 @@ extension Components {
                 public var durationS: Swift.Double
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/distanceM`.
                 public var distanceM: Swift.Double
-                /// Sum of the scored sessions’ TSS-equivalent load
+                /// Sum of the scored sessions’ load, on `loadModel`
                 ///
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/load`.
                 public var load: Swift.Double?
+                /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/loadModel`.
+                public var loadModel: Swift.String
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/unscoredSessions`.
                 public var unscoredSessions: Swift.Int
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/averageRpe`.
@@ -6049,7 +6120,8 @@ extension Components {
                 ///   - trainingDays: The week’s days with at least one activity or finished strength workout, ascending
                 ///   - durationS:
                 ///   - distanceM:
-                ///   - load: Sum of the scored sessions’ TSS-equivalent load
+                ///   - load: Sum of the scored sessions’ load, on `loadModel`
+                ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
                 ///   - unscoredSessions:
                 ///   - averageRpe:
                 ///   - rpeRatings:
@@ -6063,6 +6135,7 @@ extension Components {
                     durationS: Swift.Double,
                     distanceM: Swift.Double,
                     load: Swift.Double? = nil,
+                    loadModel: Swift.String,
                     unscoredSessions: Swift.Int,
                     averageRpe: Swift.Double? = nil,
                     rpeRatings: Swift.Int,
@@ -6076,6 +6149,7 @@ extension Components {
                     self.durationS = durationS
                     self.distanceM = distanceM
                     self.load = load
+                    self.loadModel = loadModel
                     self.unscoredSessions = unscoredSessions
                     self.averageRpe = averageRpe
                     self.rpeRatings = rpeRatings
@@ -6090,6 +6164,7 @@ extension Components {
                     case durationS
                     case distanceM
                     case load
+                    case loadModel
                     case unscoredSessions
                     case averageRpe
                     case rpeRatings

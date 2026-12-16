@@ -1,5 +1,12 @@
 import type { Transaction } from '@enduva/db';
-import { estimateThresholds, type ThresholdKey, type Thresholds } from '@enduva/domain';
+import {
+  estimateThresholds,
+  type LoadModel,
+  type LoadOptions,
+  type Sex,
+  type ThresholdKey,
+  type Thresholds,
+} from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 // A user's thresholds on a given day (ADR-0006 → Threshold auto-estimation), from `app.user_thresholds` and the
@@ -57,15 +64,43 @@ export function resolveThresholds(rows: readonly ThresholdRow[], date: string, b
   return out;
 }
 
-/** Canonical JSON of thresholds: `activity_load.thresholds_version`, so a row computed with other values is stale. */
-export function thresholdsVersion(thresholds: Thresholds): string {
-  return JSON.stringify(
-    KEYS.filter((key) => thresholds[key] !== undefined).map((key) => [
+/**
+ * Version of the load rules. Bumped whenever a change computes activity loads differently from the same inputs (#699:
+ * TRIMP^exp, hrTSS for runs), so every row of an older version is stale for the recompute job.
+ */
+export const LOAD_RULES_VERSION = 2;
+
+/** How the user's sessions are scored: their load model and, for TRIMP^exp, their sex (`app.profiles`). */
+export interface LoadSettings extends LoadOptions {
+  readonly model: LoadModel;
+  readonly sex: Sex | null;
+}
+
+/**
+ * Canonical JSON of what an activity load depends on besides the activity: `activity_load.thresholds_version`, so a
+ * row computed with other thresholds, another model or sex, or older rules is stale. Rows from before #699 hold a bare
+ * array and are always stale.
+ */
+export function thresholdsVersion(thresholds: Thresholds, settings: LoadSettings): string {
+  return JSON.stringify({
+    rules: LOAD_RULES_VERSION,
+    model: settings.model,
+    // The sex only matters for TRIMP^exp's coefficients.
+    ...(settings.model === 'trimp' ? { sex: settings.sex } : {}),
+    thresholds: KEYS.filter((key) => thresholds[key] !== undefined).map((key) => [
       key,
       thresholds[key],
       thresholds.estimated?.includes(key) === true,
     ]),
+  });
+}
+
+/** The load model and sex of the transaction's user. */
+export async function loadSettings(tx: Transaction): Promise<LoadSettings> {
+  const { rows } = await tx.execute<{ load_model: LoadModel; sex: Sex | null }>(
+    sql`select load_model, sex from app.profiles where user_id = app.current_user_id()`,
   );
+  return { model: rows[0]?.load_model ?? 'trimp', sex: rows[0]?.sex ?? null };
 }
 
 /** The thresholds of the transaction's user on `date` (`YYYY-MM-DD`). */

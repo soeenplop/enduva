@@ -3,10 +3,12 @@ import { sessionLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 import { requestRecompute } from './activity-load.js';
+import { loadSettings } from './thresholds.js';
 
-// Per-workout load (task 2.12, ADR-0006 → Strength sessions): a strength workout's session RPE mapped onto the common
-// scale (`srpe_if`), computed in the transaction that writes the workout and stored in `app.workout_load`. It needs
-// no thresholds or stream, so only the workout's version marks a row stale.
+// Per-workout load (task 2.12, ADR-0006 → Strength sessions): a strength workout's session RPE mapped onto the user's
+// load model (`srpe_if`; under TRIMP^exp converted with the default heart-rate reserve at threshold), computed in the
+// transaction that writes the workout and stored in `app.workout_load`. It needs no thresholds or stream, so only the
+// workout's version and the user's model mark a row stale.
 
 type WorkoutInputs = {
   readonly local_date: string;
@@ -39,17 +41,19 @@ export async function refreshWorkoutLoad(tx: Transaction, workoutId: string, req
     if (days.length > 0) await requestRecompute(tx, days.sort()[0]!);
   }
   if (workout.deleted) return;
+  const settings = await loadSettings(tx);
   const load =
     workout.duration_s === null || workout.rpe === null
       ? null
-      : sessionLoad({ sport: 'strength', durationS: workout.duration_s, rpe: workout.rpe }, {});
+      : sessionLoad({ sport: 'strength', durationS: workout.duration_s, rpe: workout.rpe }, {}, settings);
   await tx.execute(
     sql`insert into app.workout_load as l (workout_id, user_id, load_value, method, intensity_factor, workout_version,
-                                           local_date, computed_at)
+                                           load_model, local_date, computed_at)
         values (${workoutId}, app.current_user_id(), ${load?.load ?? null}, ${load?.method ?? null},
-                ${load?.intensityFactor ?? null}, ${workout.version}, ${workout.local_date}::date, now())
+                ${load?.intensityFactor ?? null}, ${workout.version}, ${settings.model}, ${workout.local_date}::date,
+                now())
         on conflict (workout_id) do update set load_value = excluded.load_value, method = excluded.method,
           intensity_factor = excluded.intensity_factor, workout_version = excluded.workout_version,
-          local_date = excluded.local_date, computed_at = excluded.computed_at`,
+          load_model = excluded.load_model, local_date = excluded.local_date, computed_at = excluded.computed_at`,
   );
 }

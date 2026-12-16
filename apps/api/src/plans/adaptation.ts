@@ -3,7 +3,7 @@
 // the `pending` row of a plan's current week, and `adaptPendingPlans` works it.
 //
 // The rules decide (packages/domain → plan/adaptation): from the past week's completed vs. planned sessions, its RPE and
-// the training load (CTL/ATL/TSB on the TSS-equivalent scale; a low-confidence series is context only). When the week
+// the training load (CTL/ATL/TSB on the user's load model; a low-confidence series is context only). When the week
 // needs easing, the model rewrites the open sessions within the rules' bounds and explains why, through the egress gate
 // (AI training/coach consent, quota); without it, or when its rewrite leaves the bounds, the rule-based adaptation is
 // used. Only session targets change; each changed session's targets before and after are stored with the row.
@@ -347,6 +347,7 @@ async function pastWeek(tx: Transaction, job: Job) {
     tsb: number;
     estimated_share: number;
     unscored_share: number;
+    load_model: 'trimp' | 'tss';
   }>(
     sql`with series as (
           select ctl, atl, tsb from app.daily_training_load
@@ -366,7 +367,8 @@ async function pastWeek(tx: Transaction, job: Job) {
                coalesce((select sum(load_value) filter (where is_estimate) / nullif(sum(load_value), 0) from loads), 0)
                  ::float8 as estimated_share,
                coalesce((select count(*) filter (where load_value is null)::float8 / nullif(count(*), 0) from loads), 0)
-                 ::float8 as unscored_share
+                 ::float8 as unscored_share,
+               (select load_model from app.profiles where user_id = app.current_user_id()) as load_model
         from series s`,
   );
   const series = load[0];
@@ -383,6 +385,7 @@ async function pastWeek(tx: Transaction, job: Job) {
             tsb: series.tsb,
             estimatedShare: series.estimated_share,
             unscoredShare: series.unscored_share,
+            model: series.load_model,
           },
   };
 }

@@ -3,7 +3,13 @@
 import { tanakaHrMax } from '@enduva/domain';
 import { describe, expect, it } from 'vitest';
 
-import { ageOn, resolveThresholds, type ThresholdRow, thresholdsVersion } from '../src/training-load/thresholds.js';
+import {
+  ageOn,
+  LOAD_RULES_VERSION,
+  resolveThresholds,
+  type ThresholdRow,
+  thresholdsVersion,
+} from '../src/training-load/thresholds.js';
 
 const rows: ThresholdRow[] = [
   { source: 'user', validFrom: '2026-01-01', lthr: 160, hrRest: 50 },
@@ -51,10 +57,21 @@ describe('ageOn', () => {
 });
 
 describe('thresholdsVersion', () => {
+  const tss = { model: 'tss', sex: null } as const;
   it('changes with a value or its estimate flag, not with key order', () => {
-    const base = thresholdsVersion({ lthr: 160, hrMax: 190, estimated: ['hrMax'] });
-    expect(thresholdsVersion({ hrMax: 190, lthr: 160, estimated: ['hrMax'] })).toBe(base);
-    expect(thresholdsVersion({ hrMax: 190, lthr: 161, estimated: ['hrMax'] })).not.toBe(base);
-    expect(thresholdsVersion({ hrMax: 190, lthr: 160 })).not.toBe(base);
+    const base = thresholdsVersion({ lthr: 160, hrMax: 190, estimated: ['hrMax'] }, tss);
+    expect(thresholdsVersion({ hrMax: 190, lthr: 160, estimated: ['hrMax'] }, tss)).toBe(base);
+    expect(thresholdsVersion({ hrMax: 190, lthr: 161, estimated: ['hrMax'] }, tss)).not.toBe(base);
+    expect(thresholdsVersion({ hrMax: 190, lthr: 160 }, tss)).not.toBe(base);
+  });
+
+  it('changes with the load model and, under TRIMP^exp only, with the sex (#699)', () => {
+    const values = { lthr: 160, hrMax: 190 };
+    const trimp = thresholdsVersion(values, { model: 'trimp', sex: 'male' });
+    expect(thresholdsVersion(values, tss)).not.toBe(trimp);
+    expect(thresholdsVersion(values, { model: 'trimp', sex: 'female' })).not.toBe(trimp);
+    expect(thresholdsVersion(values, { model: 'tss', sex: 'female' })).toBe(thresholdsVersion(values, tss));
+    // Rows from before the rules version are bare arrays, so they never match.
+    expect(trimp).toContain(`"rules":${LOAD_RULES_VERSION}`);
   });
 });

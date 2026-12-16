@@ -150,6 +150,9 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
     await admin.execute(
       sql`insert into app.workout_load_backfill (user_id) values (${session.userId}) on conflict do nothing`,
     );
+    await admin.execute(
+      sql`insert into app.training_load_rebuild (user_id) values (${session.userId}) on conflict do nothing`,
+    );
     // An earlier health-data purge's marker (issue #212).
     await admin.execute(
       sql`insert into app.health_data_purges (user_id, purged_before) values (${session.userId}, now() - interval '1 day')`,
