@@ -18,29 +18,31 @@ const at = (date: string, load: number): DatedLoad => ({
   isEstimate: false,
 });
 
-test('EWMA factors for 42 and 7 days', () => {
-  expect(decayFactor(42)).toBeCloseTo(0.023528, 6);
-  expect(decayFactor(7)).toBeCloseTo(0.133122, 6);
+test('EWMA factors for 42 and 7 days are 1/τ (TrainingPeaks, HealthFit)', () => {
+  expect(decayFactor(42)).toBe(1 / 42);
+  expect(decayFactor(7)).toBe(1 / 7);
 });
 
 test('one session of 100: CTL and ATL rise by their factors, TSB drops from the next day', () => {
   const series = dailyLoadSeries([at('2026-11-02', 100)], { to: '2026-11-03' });
   expect(series.map((d) => d.date)).toEqual(['2026-11-02', '2026-11-03']);
   expect(series[0]).toMatchObject({ load: 100, tsb: 0 });
-  expect(series[0]!.ctl).toBeCloseTo(2.3528, 4);
-  expect(series[0]!.atl).toBeCloseTo(13.3122, 4);
+  expect(series[0]!.ctl).toBeCloseTo(100 / 42, 10);
+  expect(series[0]!.atl).toBeCloseTo(100 / 7, 10);
   expect(series[1]!.load).toBe(0);
-  expect(series[1]!.tsb).toBeCloseTo(2.3528 - 13.3122, 4);
+  expect(series[1]!.tsb).toBeCloseTo(100 / 42 - 100 / 7, 10);
 });
 
-test('a constant daily load reaches 1 − 1/e of itself after one time constant (Banister)', () => {
+test('a constant daily load reaches 1 − (1 − 1/τ)^n of itself after n days', () => {
   const sessions = Array.from({ length: 42 }, (_, i) =>
     at(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), 100),
   );
   const series = dailyLoadSeries(sessions, { to: '2026-02-11' });
   expect(series).toHaveLength(42);
-  expect(series[41]!.ctl).toBeCloseTo(100 * (1 - Math.exp(-1)), 6);
-  expect(series[6]!.atl).toBeCloseTo(100 * (1 - Math.exp(-1)), 6);
+  // About 1 − 1/e (63 %) after one time constant, as with Banister's exponential factor.
+  expect(series[41]!.ctl).toBeCloseTo(100 * (1 - (41 / 42) ** 42), 6);
+  expect(series[6]!.atl).toBeCloseTo(100 * (1 - (6 / 7) ** 7), 6);
+  expect(series[41]!.ctl).toBeCloseTo(63.7, 1);
 });
 
 test('sums sessions per day, fills empty days, crosses month and leap-day boundaries', () => {
@@ -75,8 +77,15 @@ const thresholds = { hrRest: 50, lthr: 170, thresholdSpeedMps: 4, cssMps: 1 };
 
 test('mixed endurance/strength week: plausible totals, the same effort scores the same by any method', () => {
   const week: [string, LoadSession][] = [
-    // Threshold run, scored by pace.
-    ['2026-11-23', { sport: 'run', durationS: 3600, stream: steady(3600, 4, 170) }],
+    // Threshold run without heart rate, scored by pace.
+    [
+      '2026-11-23',
+      {
+        sport: 'run',
+        durationS: 3600,
+        stream: { time: steady(3600, 4, 170).time, distance: steady(3600, 4, 170).distance! },
+      },
+    ],
     // The same effort with heart rate only.
     [
       '2026-11-24',
@@ -89,8 +98,15 @@ test('mixed endurance/strength week: plausible totals, the same effort scores th
     ['2026-11-25', { sport: 'strength', durationS: 2700, rpe: 8 }],
     // Easy two-hour ride at IF 0.7 by heart rate.
     ['2026-11-26', { sport: 'ride', durationS: 7200, stream: steady(7200, 8, 134) }],
-    // Long run at 80 % of threshold pace.
-    ['2026-11-28', { sport: 'run', durationS: 5400, stream: steady(5400, 3.2, 150) }],
+    // Long run at 80 % of threshold pace, without heart rate.
+    [
+      '2026-11-28',
+      {
+        sport: 'run',
+        durationS: 5400,
+        stream: { time: steady(5400, 3.2, 150).time, distance: steady(5400, 3.2, 150).distance! },
+      },
+    ],
     // 3000 m in an hour against a CSS of 1:40/100 m.
     ['2026-11-29', { sport: 'swim_pool', durationS: 3600, distanceM: 3000 }],
   ];

@@ -41,9 +41,12 @@ function dateOf(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** EWMA smoothing factor for a time constant in days: `1 − e^(−1/τ)` (Banister impulse-response). */
+/**
+ * EWMA smoothing factor for a time constant in days: `1/τ`, the convention of TrainingPeaks and HealthFit (#699). The
+ * exponential `1 − e^(−1/τ)` of Banister's impulse-response model is about 1 % lower for CTL and 7 % lower for ATL.
+ */
 export function decayFactor(days: number): number {
-  return 1 - Math.exp(-1 / days);
+  return 1 / days;
 }
 
 export interface SeriesOptions {
