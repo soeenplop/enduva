@@ -18,6 +18,8 @@ export * from './load/rtss.js';
 export * from './load/session.js';
 export * from './load/series.js';
 export * from './load/thresholds.js';
+export * from './load/trimp.js';
+export * from './load/form.js';
 export * from './body/trend.js';
 export * from './vo2max/estimate.js';
 export * from './strength/one-rep-max.js';
