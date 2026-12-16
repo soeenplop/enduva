@@ -1,4 +1,5 @@
 import type { PlannedSession, WorkoutSummary } from '@enduva/api-client';
+import { formBands, type FormState, formState as domainFormState, type LoadModel } from '@enduva/domain';
 import type { ActivityRow } from '../activities/model';
 import { addDays, type Day } from '../activities/time';
 
@@ -17,13 +18,19 @@ export function todaysSessions(
   };
 }
 
-/** How the form (TSB) reads: fresh above +5, fatigued below -10, balanced in between. */
-export type FormState = 'fresh' | 'balanced' | 'fatigued';
+export type { FormState } from '@enduva/domain';
 
-export function formState(tsb: number): FormState {
-  if (tsb > 5) return 'fresh';
-  if (tsb < -10) return 'fatigued';
-  return 'balanced';
+/**
+ * The known load model of a response's open `loadModel` (ADR-0008); an unknown one reads as the TRIMP^exp default,
+ * the larger scale, so a new model never makes the form look worse than it is.
+ */
+export function knownLoadModel(model: string): LoadModel {
+  return model === 'tss' ? 'tss' : 'trimp';
+}
+
+/** How the form (TSB) reads on the user's model: TSS fresh above +5 and fatigued below −10, TRIMP^exp × 1.75. */
+export function formState(tsb: number, model: string): FormState {
+  return domainFormState(tsb, formBands(knownLoadModel(model)));
 }
 
 export interface MomentumDay {

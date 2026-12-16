@@ -18,6 +18,7 @@ const summary = (overrides: Partial<WeeklySummary> = {}): WeeklySummary => ({
     durationS: 19_800,
     distanceM: 68_500,
     load: 270,
+    loadModel: 'trimp',
     unscoredSessions: 1,
     averageRpe: 6.5,
     rpeRatings: 4,
@@ -50,6 +51,7 @@ describe('WeeklySummaryView', () => {
     expect(html).toContain('1 skipped.');
     expect(html).toContain('5 h 30 min');
     expect(html).toContain('68.5 km');
+    expect(html).toContain('Load (TRIMP)');
     expect(html).toContain('Average RPE 6.5 (4 ratings)');
     expect(html).toContain('Run: 3 × · 2 h 15 min · 23.5 km');
     expect(html).toContain('Strength: 2 × · 1 h 45 min · 33 working sets · 16,600 kg volume');

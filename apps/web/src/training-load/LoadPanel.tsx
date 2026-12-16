@@ -25,6 +25,9 @@ const thresholdName: Record<ThresholdKey, () => string> = {
 
 const axisLabel = { fontSize: 11, fill: 'var(--enduva-color-muted)' } as const;
 
+/** The unit of a load model, e.g. "TRIMP" (an unknown model reads as the TRIMP^exp default, ADR-0008). */
+export const loadUnit = (model: string) => (model === 'tss' ? m.load_unit_tss() : m.load_unit_trimp());
+
 /** The chart, weekly bars and labels for one loaded range; split out so tests can render it from fixture data. */
 export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: Day; to: Day }>) {
   const locale = getLocale();
@@ -55,7 +58,7 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
           <WeeklyBars view={view} from={from} to={to} date={date} number={number} />
         </>
       )}
-      <p className="text-small text-muted">{m.load_methods()}</p>
+      <p className="text-small text-muted">{view.model === 'tss' ? m.load_methods() : m.load_methods_trimp()}</p>
       <p className="text-small text-muted">
         {view.estimated.length > 0
           ? m.load_estimated({ values: view.estimated.map((key) => thresholdName[key]()).join(', ') })
@@ -130,7 +133,7 @@ function WeeklyBars({ view, from, to, date, number }: ChartProps) {
   const slot = plotW / weeks.length;
   return (
     <figure className="flex flex-col gap-2">
-      <figcaption className="text-label font-semibold">{m.load_weekly()}</figcaption>
+      <figcaption className="text-label font-semibold">{m.load_weekly_unit({ unit: loadUnit(view.model) })}</figcaption>
       <svg viewBox={`0 0 ${BARS.width} ${BARS.height}`} className="h-28 w-full" aria-hidden="true">
         <text x={BARS.left - 6} y={BARS.top + 4} textAnchor="end" {...axisLabel}>
           {number.format(max)}

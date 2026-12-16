@@ -160,7 +160,7 @@ function FormBody({ summary, momentum }: Readonly<{ summary: WeeklySummary; mome
             </span>
             <span className={pill}>
               {{ fresh: m.today_form_fresh, balanced: m.today_form_balanced, fatigued: m.today_form_fatigued }[
-                formState(fitness.tsb)
+                formState(fitness.tsb, summary.training.loadModel)
               ]()}
             </span>
           </p>

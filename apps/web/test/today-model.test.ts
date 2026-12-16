@@ -50,8 +50,19 @@ describe('formState', () => {
     [5, 'balanced'],
     [-10, 'balanced'],
     [-11, 'fatigued'],
-  ] as const)('reads a TSB of %d as %s', (tsb, state) => {
-    expect(formState(tsb)).toBe(state);
+  ] as const)('reads a TSB of %d on TSS as %s', (tsb, state) => {
+    expect(formState(tsb, 'tss')).toBe(state);
+  });
+
+  it.each([
+    [9, 'fresh'],
+    [8, 'balanced'],
+    [-17, 'balanced'],
+    [-18, 'fatigued'],
+  ] as const)('reads a TSB of %d on TRIMP^exp (bands × 1.75) as %s', (tsb, state) => {
+    expect(formState(tsb, 'trimp')).toBe(state);
+    // An unknown model reads like the default.
+    expect(formState(tsb, 'future_model')).toBe(state);
   });
 });
 

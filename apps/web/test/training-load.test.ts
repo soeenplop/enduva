@@ -58,6 +58,8 @@ describe('loadLines', () => {
 const view = (overrides: Partial<LoadView> = {}): LoadView => ({
   days: [day('2026-11-30', 80, 40.4, 55.2, -9.6), day('2026-12-02', 60, 42, 50, -14.8)],
   pending: false,
+  model: 'tss',
+  formBands: { fresh: 5, fatigued: -10 },
   estimated: [],
   ...overrides,
 });
@@ -71,11 +73,18 @@ describe('LoadPanel (fixture data)', () => {
     expect(html).toMatch(/Fatigue \(ATL\)<\/dt><dd[^>]*>50</);
     expect(html).toMatch(/Form \(TSB\)<\/dt><dd[^>]*>-15</);
     expect(html).toContain('role="img"');
-    expect(html).toContain('Weekly load');
+    expect(html).toContain('Weekly load (TSS)');
     expect(html).toContain('Week of Nov 30: 140');
     expect(html).toContain('hrTSS (heart rate), rTSS (running pace), sTSS (swim pace) or sRPE');
     expect(html).toContain('The load uses thresholds you set.');
     expect(html).not.toContain('role="status"');
+  });
+
+  it('labels the unit and the methods of the TRIMP^exp model (#699)', () => {
+    const html = render(view({ model: 'trimp', formBands: { fresh: 8.75, fatigued: -17.5 } }));
+    expect(html).toContain('Weekly load (TRIMP)');
+    expect(html).toContain('Load is in TRIMP (Banister’s TRIMP^exp)'.replace('’', '&#x27;'));
+    expect(html).not.toContain('Load is in TSS points');
   });
 
   it('labels estimated thresholds', () => {

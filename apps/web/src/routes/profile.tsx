@@ -215,6 +215,21 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
                 />
               </div>
               <GoalsField defaultGoals={me.goals} />
+              <Field
+                label={m.profile_load_model()}
+                hint={m.profile_load_model_hint()}
+                control={(id) => (
+                  <select
+                    id={id}
+                    name="loadModel"
+                    defaultValue={me.loadModel === 'tss' ? 'tss' : 'trimp'}
+                    className={selectControl}
+                  >
+                    <option value="trimp">{m.profile_load_model_trimp()}</option>
+                    <option value="tss">{m.profile_load_model_tss()}</option>
+                  </select>
+                )}
+              />
               <fieldset className="grid gap-3">
                 <legend className="font-semibold">{m.food_pref_title()}</legend>
                 <Field

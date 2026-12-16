@@ -3,6 +3,7 @@ import { box, sportName } from '../activities/ui';
 import { formatDistance, formatHours } from '../activities/format';
 import { Icon } from '../components/icons';
 import { m } from '../paraglide/messages.js';
+import { loadUnit } from '../training-load/LoadPanel';
 
 // The weekly summary (task 4.7): what stood out, then the training and nutrition numbers of the week. Every line comes
 // from the API's numbers; nothing is written by a model.
@@ -63,7 +64,10 @@ function Training({ training, locale }: Readonly<{ training: WeeklySummary['trai
         <Stat label={m.summary_sessions()} value={integer(training.sessions, locale)} />
         <Stat label={m.summary_time()} value={formatHours(training.durationS, locale)} />
         <Stat label={m.summary_distance()} value={formatDistance(training.distanceM, locale)} />
-        <Stat label={m.summary_load()} value={training.load === null ? '—' : integer(training.load, locale)} />
+        <Stat
+          label={m.summary_load_unit({ unit: loadUnit(training.loadModel) })}
+          value={training.load === null ? '—' : integer(training.load, locale)}
+        />
       </dl>
       {training.unscoredSessions > 0 && (
         <p className="text-small text-muted">{m.summary_load_unscored({ count: String(training.unscoredSessions) })}</p>
