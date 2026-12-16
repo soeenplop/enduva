@@ -13,7 +13,7 @@ public enum DishCombine {
 
     /// Whether the entry can become an ingredient: it has a name and an amount and isn't a portion of a dish.
     public static func isCombinable(_ entry: DiaryEntryData) -> Bool {
-        guard entry.dishId == nil, let name = entry.name, !name.trimmingCharacters(in: .whitespaces).isEmpty,
+        guard entry.dishId == nil, let name = entry.name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             let amount = entry.amount, amount > 0, entry.amountUnit != nil
         else { return false }
         return true
@@ -27,7 +27,7 @@ public enum DishCombine {
             DishIngredient(
                 foodSource: entry.foodSource.flatMap { .init(rawValue: $0.rawValue) },
                 foodRef: entry.foodSource == nil ? nil : entry.foodRef,
-                name: (entry.name ?? "").trimmingCharacters(in: .whitespaces), amount: entry.amount ?? 0,
+                name: (entry.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines), amount: entry.amount ?? 0,
                 amountUnit: entry.amountUnit == .ml ? .ml : .g, nutrients: entry.nutrients)
         }
     }
@@ -37,7 +37,7 @@ public enum DishCombine {
     public static func fallbackTitle(_ names: [String]) -> String {
         var distinct: [String] = []
         for raw in names {
-            let name = raw.trimmingCharacters(in: .whitespaces)
+            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, !distinct.contains(where: { $0.lowercased() == name.lowercased() }) else { continue }
             distinct.append(name)
         }
@@ -45,7 +45,7 @@ public enum DishCombine {
         let title = distinct.count > 2 ? "\(head) +\(distinct.count - 2)" : head
         guard title.count > maxTitleLength else { return title }
         let cut = String(title.prefix(maxTitleLength - 1))
-        return cut.trimmingCharacters(in: .whitespaces) + "…"
+        return cut.trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }
 }
 

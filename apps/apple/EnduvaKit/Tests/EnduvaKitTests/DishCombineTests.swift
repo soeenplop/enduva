@@ -29,6 +29,8 @@ private func food(
         #expect(!DishCombine.isCombinable(portion))
         #expect(!DishCombine.isCombinable(food(nil, nil, kcal: 800)))
         #expect(!DishCombine.isCombinable(food("  ", 50, kcal: 80)))
+        #expect(!DishCombine.isCombinable(food(" \n\t", 50, kcal: 80)))
+        #expect(DishCombine.ingredients([food("Banane\n", 120, kcal: 107), oats])?.first?.name == "Banane")
         #expect(DishCombine.ingredients([oats]) == nil)
         #expect(DishCombine.ingredients([oats, food("Snack", nil, kcal: 100)]) == nil)
         #expect(DishCombine.ingredients(Array(repeating: oats, count: 51)) == nil)
@@ -42,6 +44,7 @@ private func food(
                 == "Haferflocken & Milch +2")
         #expect(DishCombine.fallbackTitle(["Haferflocken", "Haferflocken"]) == "Haferflocken")
         #expect(DishCombine.fallbackTitle([]).isEmpty)
+        #expect(DishCombine.fallbackTitle(["Haferflocken\n", "\n", "Milch"]) == "Haferflocken & Milch")
         let long = DishCombine.fallbackTitle([String(repeating: "a", count: 150), String(repeating: "b", count: 150)])
         #expect(long.count == 200 && long.hasSuffix("…"))
     }
