@@ -4,8 +4,8 @@
 //   and no unprefixed duplicate such as dist/client/imprint/index.html.
 // - Each page: the <html> element's `lang`, the translated heading, a canonical URL,
 //   hreflang alternates for every locale plus x-default, Open Graph / Twitter tags, links to the
-//   page in the other locale, the ELv2 note with the repository link, and internal links that all
-//   carry a locale prefix.
+//   page in the other locale, the ELv2 note with the repository link, the header and footer links
+//   to the help page, and internal links that all carry a locale prefix.
 // - The picker links to every locale, has the home page's hreflang alternates and redirects by
 //   `navigator.languages` (its inline script is run in a sandbox).
 // - sitemap.xml lists every page in every locale, and robots.txt, the manifest and the brand files
@@ -42,6 +42,7 @@ const expectedPages = {
     ],
   },
   '/contact/': { heading: (locale) => m.page_contact({}, { locale }), texts: ['hello@binda.one'] },
+  '/help/': { heading: (locale) => m.page_help({}, { locale }) },
 };
 const ogLocales = { de: 'de_DE', en: 'en_US' };
 
@@ -139,6 +140,9 @@ function checkPage(outDir, path, locale, failures) {
     (href) => href.startsWith('/') && !locales.some((l) => href.startsWith(localizeHref('/', { locale: l }))),
   );
   if (unprefixed.length > 0) fail(`internal links without a locale prefix: ${unprefixed.join(', ')}`);
+  // The help (task 5.5) is linked from the header and the footer of every page.
+  const helpHref = localizeHref('/help/', { locale });
+  if (anchors.filter((href) => href === helpHref).length < 2) fail(`header and footer links to ${helpHref} missing`);
 
   if (failures.length === before) console.log(`ok   ${label}: lang="${locale}", canonical, hreflang, OG tags`);
 }

@@ -42,7 +42,11 @@ Layout, sections and copy structure follow the Stitch screen "Enduva Nordic — 
 - **Status:** the hero keeps the "In development" badge, and a fourth FAQ entry ("Can I use Enduva yet?") replaces the removed "Coming soon" panel, so the page never implies the app is available.
 - **Copy:** real scope from [01-product-scope.md](../../docs/plan/01-product-scope.md): iOS/watchOS 27 instead of "iOS 18+ / watchOS 11+"; "Workouts arrive on their own" instead of "real-time sync"; "Your call / separate consents" instead of "DSGVO-klar" (no compliance claim before G1); the first FAQ names no competitor; the AI coach card says the feature is optional with its own consent. Sample numbers stay labelled as examples.
 - **Language switch** stays visible at every width (Stitch hides it below 640 px). The header button is hidden below 640 px because the hero repeats it, so the header fits at 320 px.
-- **Footer:** keeps the ELv2 licence note and links each legal page separately (Stitch merges "Impressum & AGB"). "Help" has no page yet (5.5).
+- **Footer:** keeps the ELv2 licence note and links each legal page separately (Stitch merges "Impressum & AGB"), plus the help page.
+
+## Help
+
+`/de/help/` and `/en/help/` (task 5.5) explain how to use Enduva as it is built today. The text lives in [`src/help/content.ts`](src/help/content.ts), German and English with the same sections and block shapes (`test/help.test.ts`), and links the legal pages instead of restating them. Update it together with the feature it describes. The header and footer link it on every page (checked by `scripts/check-static.mjs`); the web app links it from its navigation and profile, the iPhone app from Profile → About Enduva, always in the app's language.
 - **Icon:** Stitch's `auto_awesome` is not in the pinned Material Symbols release, so the AI card uses `wand_stars`.
 - **Dark mode** follows the system; Stitch only drew light.
 

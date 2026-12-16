@@ -842,6 +842,22 @@ section[id] {
   list-style: none;
 }
 
+/* Help (src/help): the common questions as disclosure rows inside the reading card. */
+.help-faq {
+  padding: var(--enduva-space-3) 0;
+  border-bottom: 1px solid var(--enduva-color-border);
+}
+
+.help-faq summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.help-faq p {
+  margin-top: var(--enduva-space-2);
+  color: var(--enduva-color-muted);
+}
+
 .legal-asof {
   color: var(--enduva-color-muted);
 }
