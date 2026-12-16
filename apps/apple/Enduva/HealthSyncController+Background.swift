@@ -27,7 +27,8 @@ extension HealthSyncController {
     }
 
     /// One observer callback: the regular catch-up (anchored import, sync, stream upload) under a background task so
-    /// the upload can finish. Skipped quietly while signed out; the catch-up itself checks consent and access.
+    /// the upload can finish, then the Apple Watch workout schedule. Skipped quietly while signed out; the catch-up
+    /// itself checks consent and access.
     private func runBackgroundImport(auth: AuthModel, consents: ConsentsModel) async -> HealthKitCatchUpStatus? {
         guard case .signedIn = auth.state else { return nil }
         let assertion = BackgroundTaskAssertion(name: "healthkit-import")
@@ -38,7 +39,9 @@ extension HealthSyncController {
                 loadConsents: { await consents.load() })
         }
         guard authorizationState == .requested else { return nil }
-        return await catchUp(auth: auth, consents: consents)?.status
+        let status = await catchUp(auth: auth, consents: consents)?.status
+        await syncWorkoutScheduleInBackground(auth: auth)
+        return status
     }
 }
 
