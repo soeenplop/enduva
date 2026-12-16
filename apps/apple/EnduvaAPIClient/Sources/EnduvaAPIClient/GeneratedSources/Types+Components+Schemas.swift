@@ -6655,7 +6655,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/focus`.
             public var focus: Swift.String
-            /// Known values: `active`, `completed`, `archived`
+            /// Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/status`.
             public var status: Swift.String
@@ -6686,7 +6686,7 @@ extension Components {
             ///   - name:
             ///   - goal:
             ///   - focus: Known values: `endurance`, `strength`, `hybrid`
-            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - status: Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
@@ -6748,7 +6748,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/focus`.
             public var focus: Swift.String
-            /// Known values: `active`, `completed`, `archived`
+            /// Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/status`.
             public var status: Swift.String
@@ -6787,7 +6787,7 @@ extension Components {
             ///   - name:
             ///   - goal:
             ///   - focus: Known values: `endurance`, `strength`, `hybrid`
-            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - status: Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
@@ -7467,6 +7467,23 @@ extension Components {
                 case title
                 case before
                 case after
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingPlanDraft`.
+        public struct TrainingPlanDraft: Codable, Hashable, Sendable {
+            /// The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDraft/plan`.
+            public var plan: Components.Schemas.TrainingPlanDetail?
+            /// Creates a new `TrainingPlanDraft`.
+            ///
+            /// - Parameters:
+            ///   - plan: The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation
+            public init(plan: Components.Schemas.TrainingPlanDetail? = nil) {
+                self.plan = plan
+            }
+            public enum CodingKeys: String, CodingKey {
+                case plan
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSessionList`.

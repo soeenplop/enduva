@@ -112,6 +112,7 @@ import {
   PlanUpdate,
   TrainingPlan,
   TrainingPlanDetail,
+  TrainingPlanDraft,
   TrainingPlanList,
 } from './plan.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -906,6 +907,7 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listPlans',
           summary: 'The user’s training plans, newest start first',
+          description: 'Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.',
           responses: {
             '200': json('The plans', TrainingPlanList, z.object({ 'Cache-Control': noStore })),
             ...authenticatedErrors,
@@ -928,10 +930,41 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/plans/draft': {
+        get: {
+          operationId: 'getPlanDraft',
+          summary: 'The generated plan waiting to be accepted or discarded',
+          description:
+            'An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.',
+          responses: {
+            '200': json('The draft, if any', TrainingPlanDraft, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}/accept': {
+        post: {
+          operationId: 'acceptPlan',
+          summary: 'Accept a generated plan: the draft becomes `active`',
+          description: 'Idempotent: a plan already accepted is returned as it is.',
+          requestParams: { path: planId },
+          responses: {
+            '200': json(
+              'The accepted plan with its sessions',
+              TrainingPlanDetail,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/plans/{id}': {
         get: {
           operationId: 'getPlan',
           summary: 'A training plan with all its sessions',
+          description: 'A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.',
           requestParams: { path: planId },
           responses: {
             '200': json('The plan', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
@@ -958,7 +991,7 @@ export const openApiDocument = createDocument(
         delete: {
           operationId: 'deletePlan',
           summary: 'Delete a training plan with its sessions',
-          description: 'The activities and workouts that completed its sessions stay.',
+          description: 'The activities and workouts that completed its sessions stay. Also discards a draft.',
           requestParams: { path: planId },
           responses: {
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
@@ -1685,12 +1718,16 @@ export const openApiDocument = createDocument(
       '/v1/ai/plan-generations': {
         post: {
           operationId: 'generatePlan',
-          summary: 'Generate and save a training plan with AI',
+          summary: 'Generate a training plan with AI, saved as a draft',
           description:
-            'A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
+            'A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestBody: { required: true, content: { 'application/json': { schema: PlanGenerationRequest } } },
           responses: {
-            '201': json('The saved plan with its sessions', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
+            '201': json(
+              'The saved draft with its sessions',
+              TrainingPlanDetail,
+              z.object({ 'Cache-Control': noStore }),
+            ),
             '400': problem('`bad_request`: invalid choices'),
             '403': problem(
               '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',

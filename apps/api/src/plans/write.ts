@@ -34,21 +34,44 @@ export async function lockPlan(tx: Transaction, id: string): Promise<TrainingPla
   return plan;
 }
 
-/** Inserts an active plan with its sessions and returns its id. `ai`: the prompt and model that wrote it. */
+/**
+ * Inserts a plan with its sessions and returns its id. `ai`: the prompt and model that wrote it; with `draft`, the plan
+ * generation's draft (#695) for the user to accept or discard; otherwise it is `active` (the coach's plans).
+ */
 export async function insertPlan(
   tx: Transaction,
   plan: PlanCreate,
-  ai?: { readonly prompt: string; readonly modelId: string },
+  ai?: { readonly prompt: string; readonly modelId: string; readonly draft?: boolean },
 ): Promise<string> {
   const { rows } = await tx.execute<{ id: string }>(
-    sql`insert into app.training_plans (user_id, name, goal, focus, source, start_date, end_date, ai_prompt, ai_model)
+    sql`insert into app.training_plans (user_id, name, goal, focus, source, status, start_date, end_date, ai_prompt,
+                                        ai_model)
         values (app.current_user_id(), ${plan.name}, ${plan.goal}, ${plan.focus}, ${ai === undefined ? 'manual' : 'ai'},
-                ${plan.startDate}, ${plan.endDate}, ${ai?.prompt ?? null}, ${ai?.modelId.slice(0, 200) ?? null})
+                ${ai?.draft === true ? 'draft' : 'active'}, ${plan.startDate}, ${plan.endDate}, ${ai?.prompt ?? null},
+                ${ai?.modelId.slice(0, 200) ?? null})
         returning id`,
   );
   const id = rows[0]!.id;
   await insertSessions(tx, id, plan.sessions);
   return id;
+}
+
+/** How long a draft waits to be accepted; an older one is stale: not served, and removed by the next generation. */
+export const DRAFT_DAYS = 7;
+
+/** Deletes all of the user's drafts: a new generation replaces the earlier one, stale or not. */
+export async function deleteDrafts(tx: Transaction): Promise<void> {
+  // The feed lock first, like `deletePlan`.
+  await tx.execute(sql`select app.sync_begin()`);
+  await tx.execute(sql`delete from app.training_plans where user_id = app.current_user_id() and status = 'draft'`);
+}
+
+/** Turns the user's draft into an `active` plan. A plan that isn't a draft (any more) stays as it is. */
+export async function acceptDraft(tx: Transaction, id: string): Promise<void> {
+  await tx.execute(
+    sql`update app.training_plans set status = 'active'
+        where id = ${id} and user_id = app.current_user_id() and status = 'draft'`,
+  );
 }
 
 /** Changes the fields given. */

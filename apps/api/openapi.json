@@ -4304,6 +4304,7 @@
       "get": {
         "operationId": "listPlans",
         "summary": "The user’s training plans, newest start first",
+        "description": "Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.",
         "responses": {
           "200": {
             "description": "The plans",
@@ -4493,10 +4494,219 @@
         }
       }
     },
+    "/v1/plans/draft": {
+      "get": {
+        "operationId": "getPlanDraft",
+        "summary": "The generated plan waiting to be accepted or discarded",
+        "description": "An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.",
+        "responses": {
+          "200": {
+            "description": "The draft, if any",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPlanDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plans/{id}/accept": {
+      "post": {
+        "operationId": "acceptPlan",
+        "summary": "Accept a generated plan: the draft becomes `active`",
+        "description": "Idempotent: a plan already accepted is returned as it is.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The accepted plan with its sessions",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/plans/{id}": {
       "get": {
         "operationId": "getPlan",
         "summary": "A training plan with all its sessions",
+        "description": "A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.",
         "parameters": [
           {
             "in": "path",
@@ -4742,7 +4952,7 @@
       "delete": {
         "operationId": "deletePlan",
         "summary": "Delete a training plan with its sessions",
-        "description": "The activities and workouts that completed its sessions stay.",
+        "description": "The activities and workouts that completed its sessions stay. Also discards a draft.",
         "parameters": [
           {
             "in": "path",
@@ -15431,8 +15641,8 @@
     "/v1/ai/plan-generations": {
       "post": {
         "operationId": "generatePlan",
-        "summary": "Generate and save a training plan with AI",
-        "description": "A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
+        "summary": "Generate a training plan with AI, saved as a draft",
+        "description": "A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15445,7 +15655,7 @@
         },
         "responses": {
           "201": {
-            "description": "The saved plan with its sessions",
+            "description": "The saved draft with its sessions",
             "headers": {
               "Cache-Control": {
                 "description": "Always `no-store`",
@@ -24696,7 +24906,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Known values: `active`, `completed`, `archived`"
+            "description": "Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`"
           },
           "source": {
             "type": "string",
@@ -24775,7 +24985,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Known values: `active`, `completed`, `archived`"
+            "description": "Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`"
           },
           "source": {
             "type": "string",
@@ -25440,6 +25650,15 @@
           "before",
           "after"
         ]
+      },
+      "TrainingPlanDraft": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "description": "The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation",
+            "$ref": "#/components/schemas/TrainingPlanDetail"
+          }
+        }
       },
       "PlannedSessionList": {
         "type": "object",

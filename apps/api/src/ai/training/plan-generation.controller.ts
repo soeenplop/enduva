@@ -8,7 +8,7 @@ import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent
 import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../../db/request-transaction.js';
 import { readPlans, readSessions } from '../../plans/read.js';
-import { insertPlan } from '../../plans/write.js';
+import { deleteDrafts, insertPlan } from '../../plans/write.js';
 import { ProblemException } from '../../problem/problem.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
@@ -23,7 +23,8 @@ import { GENERATIONS_PER_MINUTE } from './routine-generation.controller.js';
 /**
  * AI plan generation (task 4.2, ADR-0009). Synchronous like routine generation: the checks run in a short
  * transaction, the model call goes through `requestEgress` (quota lock, quota, account and consents re-checked right
- * before sending, usage recorded also for a failed run), and a valid plan is saved in a transaction of its own. The
+ * before sending, usage recorded also for a failed run), and a valid plan is saved in a transaction of its own as a
+ * draft (#695) that replaces the user's earlier ones; the user accepts or discards it (PlansController). The
  * model's plan is validated on the server (`validPlanDraft`); an invalid one counts as invalid output, is generated
  * once more and then refused with `ai_output_invalid`, so nothing invalid is saved. Shares the generation slots.
  */
@@ -83,6 +84,7 @@ export class PlanGenerationController {
     const draft = validPlanDraft(outcome.output, choices);
     if (draft === undefined) throw new ProblemException('ai_output_invalid');
     return withRequestUser(this.db, claims, async (tx) => {
+      await deleteDrafts(tx);
       const id = await insertPlan(
         tx,
         {
@@ -93,10 +95,10 @@ export class PlanGenerationController {
           endDate: draft.endDate,
           sessions: draft.sessions,
         },
-        { prompt: outcome.prompt, modelId: outcome.modelId },
+        { prompt: outcome.prompt, modelId: outcome.modelId, draft: true },
       );
-      const [plan] = await readPlans(tx, sql`p.id = ${id}`);
-      return { ...plan!, sessions: await readSessions(tx, sql`s.plan_id = ${id}`) };
+      const [plan] = await readPlans(tx, sql`p.id = ${id}`, true);
+      return { ...plan!, sessions: await readSessions(tx, sql`s.plan_id = ${id}`, true) };
     });
   }
 }

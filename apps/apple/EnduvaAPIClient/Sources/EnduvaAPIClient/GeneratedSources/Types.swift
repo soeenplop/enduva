@@ -255,6 +255,8 @@ public protocol APIProtocol: Sendable {
     func deleteMedicationPeriod(_ input: Operations.deleteMedicationPeriod.Input) async throws -> Operations.deleteMedicationPeriod.Output
     /// The user’s training plans, newest start first
     ///
+    /// Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.
+    ///
     /// - Remark: HTTP `GET /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
     func listPlans(_ input: Operations.listPlans.Input) async throws -> Operations.listPlans.Output
@@ -265,7 +267,23 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/post(createPlan)`.
     func createPlan(_ input: Operations.createPlan.Input) async throws -> Operations.createPlan.Output
+    /// The generated plan waiting to be accepted or discarded
+    ///
+    /// An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.
+    ///
+    /// - Remark: HTTP `GET /v1/plans/draft`.
+    /// - Remark: Generated from `#/paths//v1/plans/draft/get(getPlanDraft)`.
+    func getPlanDraft(_ input: Operations.getPlanDraft.Input) async throws -> Operations.getPlanDraft.Output
+    /// Accept a generated plan: the draft becomes `active`
+    ///
+    /// Idempotent: a plan already accepted is returned as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/accept`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/accept/post(acceptPlan)`.
+    func acceptPlan(_ input: Operations.acceptPlan.Input) async throws -> Operations.acceptPlan.Output
     /// A training plan with all its sessions
+    ///
+    /// A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.
     ///
     /// - Remark: HTTP `GET /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
@@ -279,7 +297,7 @@ public protocol APIProtocol: Sendable {
     func updatePlan(_ input: Operations.updatePlan.Input) async throws -> Operations.updatePlan.Output
     /// Delete a training plan with its sessions
     ///
-    /// The activities and workouts that completed its sessions stay.
+    /// The activities and workouts that completed its sessions stay. Also discards a draft.
     ///
     /// - Remark: HTTP `DELETE /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
@@ -771,9 +789,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
     func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
-    /// Generate and save a training plan with AI
+    /// Generate a training plan with AI, saved as a draft
     ///
-    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/plan-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
@@ -1532,6 +1550,8 @@ extension APIProtocol {
     }
     /// The user’s training plans, newest start first
     ///
+    /// Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.
+    ///
     /// - Remark: HTTP `GET /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
     public func listPlans(headers: Operations.listPlans.Input.Headers = .init()) async throws -> Operations.listPlans.Output {
@@ -1552,7 +1572,33 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// The generated plan waiting to be accepted or discarded
+    ///
+    /// An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.
+    ///
+    /// - Remark: HTTP `GET /v1/plans/draft`.
+    /// - Remark: Generated from `#/paths//v1/plans/draft/get(getPlanDraft)`.
+    public func getPlanDraft(headers: Operations.getPlanDraft.Input.Headers = .init()) async throws -> Operations.getPlanDraft.Output {
+        try await getPlanDraft(Operations.getPlanDraft.Input(headers: headers))
+    }
+    /// Accept a generated plan: the draft becomes `active`
+    ///
+    /// Idempotent: a plan already accepted is returned as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/accept`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/accept/post(acceptPlan)`.
+    public func acceptPlan(
+        path: Operations.acceptPlan.Input.Path,
+        headers: Operations.acceptPlan.Input.Headers = .init()
+    ) async throws -> Operations.acceptPlan.Output {
+        try await acceptPlan(Operations.acceptPlan.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// A training plan with all its sessions
+    ///
+    /// A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.
     ///
     /// - Remark: HTTP `GET /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
@@ -1584,7 +1630,7 @@ extension APIProtocol {
     }
     /// Delete a training plan with its sessions
     ///
-    /// The activities and workouts that completed its sessions stay.
+    /// The activities and workouts that completed its sessions stay. Also discards a draft.
     ///
     /// - Remark: HTTP `DELETE /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
@@ -2744,9 +2790,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Generate and save a training plan with AI
+    /// Generate a training plan with AI, saved as a draft
     ///
-    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/plan-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
