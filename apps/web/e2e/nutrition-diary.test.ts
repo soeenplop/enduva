@@ -240,8 +240,19 @@ describe.skipIf(stack === undefined)(`diary (local Supabase${stack ? '' : ': SKI
     expect(await page.getByLabel('Quantity').inputValue()).toBe('100');
     expect(await page.getByRole('group', { name: 'Quick serving amounts' }).count()).toBe(0);
 
+    // "Whole package" picks 1 × the 400 g package in one tap (issue #676).
+    const wholePackage = page.getByRole('button', { name: /^Whole package/ });
+    expect(await wholePackage.getAttribute('aria-pressed')).toBe('false');
+    await wholePackage.click();
+    expect(await page.getByLabel('Unit').inputValue()).toBe('package');
+    expect(await page.getByLabel('Quantity').inputValue()).toBe('1');
+    expect(await wholePackage.getAttribute('aria-pressed')).toBe('true');
+    await page
+      .getByRole('definition')
+      .filter({ hasText: /^400 g$/ })
+      .waitFor();
+
     // Choose package + ¼ -> logs 100 g (0.25 package) and displays 0.25 (not rounded to 0.3).
-    await page.getByLabel('Unit').selectOption('package');
     await page.getByRole('button', { name: '¼' }).click();
     expect(await page.getByLabel('Quantity').inputValue()).toBe('0.25');
     expect(await page.getByRole('button', { name: '¼' }).getAttribute('aria-pressed')).toBe('true');

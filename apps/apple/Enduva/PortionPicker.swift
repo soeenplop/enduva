@@ -11,6 +11,7 @@ struct PortionPicker: View {
         NumberField(
             title: "nutrition.amount", value: $amount, identifier: "nutrition.amount",
             keyboard: unit == nil ? .decimalPad : .numbersAndPunctuation)
+        WholePackageButton(food: food, unit: $unit, amount: $amount)
         if let unit {
             HStack(spacing: 8) {
                 ForEach(Portion.quickCounts) { preset in

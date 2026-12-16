@@ -224,6 +224,8 @@ extension NutritionDiaryUITests {
         let thirdKcal = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label ENDSWITH '667 kcal'"), object: preview)
         XCTAssertEqual(XCTWaiter.wait(for: [thirdKcal], timeout: 10), .completed, preview.label)
+        // Return closes the keyboard: with the whole-package button the add button sits below its top edge.
+        app.textFields["nutrition.amount"].typeText("\n")
         app.buttons["nutrition.amount.add"].tap()
         let total = app.staticTexts["nutrition.total.kcal"]
         waitForLabel(total, "667")

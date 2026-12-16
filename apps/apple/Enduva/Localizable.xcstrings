@@ -18,6 +18,23 @@
         }
       }
     },
+    "nutrition.wholePackage" : {
+      "comment" : "Portion picker: button that sets the amount to the whole package, can or jar; the package's g or ml follow it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole package"
+          }
+        }
+      }
+    },
     "recognition.ingredients.tooMany %lld" : {
       "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
       "localizations" : {

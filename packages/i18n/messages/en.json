@@ -977,6 +977,7 @@
   "diary_unit": "Unit",
   "diary_unit_g": "Grams",
   "diary_unit_ml": "Millilitres",
+  "diary_whole_package": "Whole package",
   "diary_amount": "Amount",
   "diary_amount_invalid": "Enter an amount above 0 (at most 10 kg, or 100 servings).",
   "diary_log_submit": "Add to diary",
