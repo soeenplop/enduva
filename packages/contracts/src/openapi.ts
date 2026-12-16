@@ -28,6 +28,19 @@ import { CoachCard, CoachMessageRequest, CoachReply, CoachThread } from './coach
 import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
 import { OverallAnalysis, OverallAnalysisList } from './overall-analysis.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
+import {
+  AdminAiQuotaUpdate,
+  AdminAuditLog,
+  AdminAuditQuery,
+  AdminEntitlementUpdate,
+  AdminUser,
+  AdminUserList,
+  AdminUsersQuery,
+  FeatureFlag,
+  FeatureFlagKey,
+  FeatureFlagList,
+  FeatureFlagUpdate,
+} from './admin.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import {
   BodyMetric,
@@ -221,6 +234,13 @@ const authenticatedErrors = {
   '503': problem('`database_unavailable` or `auth_unavailable`'),
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
+
+/** The admin endpoints (ADR-0012): signed in, and an admin. */
+const adminErrors = {
+  ...authenticatedErrors,
+  '403': problem('`forbidden`: the user is not an admin'),
+};
+const adminUserId = z.object({ id: z.uuid() });
 
 /** Irreversible privacy changes are recorded in the privacy event log first (ADR-0007); without it nothing changes. */
 const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`');
@@ -2239,6 +2259,91 @@ export const openApiDocument = createDocument(
             '200': json('A page of the snapshot', SyncSnapshotResponse, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid page token or limit'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/admin/users': {
+        get: {
+          operationId: 'listAdminUsers',
+          summary: 'Admin: the users, newest first',
+          description:
+            'Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.',
+          requestParams: { query: AdminUsersQuery },
+          responses: {
+            '200': json('A page of users', AdminUserList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/users/{id}/ai-quota': {
+        put: {
+          operationId: 'setAdminUserAiQuota',
+          summary: 'Admin: set a user’s daily AI quota, or go back to the default',
+          description: 'Admins only. Applies to the user’s next AI request. Audited.',
+          requestParams: { path: adminUserId },
+          requestBody: { required: true, content: { 'application/json': { schema: AdminAiQuotaUpdate } } },
+          responses: {
+            '200': json('The user', AdminUser, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '404': problem('`not_found`: no such user'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/users/{id}/entitlement': {
+        put: {
+          operationId: 'setAdminUserEntitlement',
+          summary: 'Admin: set a user’s manual entitlement',
+          description:
+            'Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.',
+          requestParams: { path: adminUserId },
+          requestBody: { required: true, content: { 'application/json': { schema: AdminEntitlementUpdate } } },
+          responses: {
+            '200': json('The user', AdminUser, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body, or `validUntil` not in the future'),
+            '404': problem('`not_found`: no such user'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/feature-flags': {
+        get: {
+          operationId: 'listFeatureFlags',
+          summary: 'Admin: the feature flags',
+          description: 'Admins only. Every known flag; one that was never set is off.',
+          responses: {
+            '200': json('The flags', FeatureFlagList, z.object({ 'Cache-Control': noStore })),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/feature-flags/{key}': {
+        put: {
+          operationId: 'setFeatureFlag',
+          summary: 'Admin: switch a feature flag',
+          description:
+            'Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.',
+          requestParams: { path: z.object({ key: FeatureFlagKey }) },
+          requestBody: { required: true, content: { 'application/json': { schema: FeatureFlagUpdate } } },
+          responses: {
+            '200': json('The flag', FeatureFlag, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '404': problem('`not_found`: no such flag'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/audit-log': {
+        get: {
+          operationId: 'getAdminAuditLog',
+          summary: 'Admin: the latest admin actions',
+          description: 'Admins only. Who changed what and when, newest first.',
+          requestParams: { query: AdminAuditQuery },
+          responses: {
+            '200': json('The entries', AdminAuditLog, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...adminErrors,
           },
         },
       },
