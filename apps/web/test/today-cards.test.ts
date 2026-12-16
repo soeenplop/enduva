@@ -45,6 +45,7 @@ const summary = (overrides: Partial<WeeklySummary['training']> = {}): WeeklySumm
   training: {
     plan: { planned: 5, done: 2, skipped: 0, open: 3, completionPercent: 40 },
     sessions: 2,
+    trainingDays: ['2026-12-14', '2026-12-15'],
     durationS: 7200,
     distanceM: 20_000,
     load: 120,

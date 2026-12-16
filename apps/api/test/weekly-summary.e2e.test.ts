@@ -186,6 +186,7 @@ describe.skipIf(auth === undefined)('weekly summary (e2e, local Supabase)', () =
       training: {
         plan: { planned: 3, done: 2, skipped: 1, open: 0, completionPercent: 67 },
         sessions: 3,
+        trainingDays: ['2026-11-02', '2026-11-04', '2026-11-05'],
         durationS: 3000 + 3600 + 3000,
         distanceM: 20_000,
         averageRpe: 6.7,
@@ -214,7 +215,7 @@ describe.skipIf(auth === undefined)('weekly summary (e2e, local Supabase)', () =
 
     // Another user's week is empty.
     const other = WeeklySummary.parse((await summary(await newUser(), '2026-11-05')).body);
-    expect(other.training).toMatchObject({ plan: null, sessions: 0, fitness: null });
+    expect(other.training).toMatchObject({ plan: null, sessions: 0, trainingDays: [], fitness: null });
     expect(other.nutrition.daysLogged).toBe(0);
     expect(other.highlights).toEqual(['no_training', 'no_nutrition']);
   });

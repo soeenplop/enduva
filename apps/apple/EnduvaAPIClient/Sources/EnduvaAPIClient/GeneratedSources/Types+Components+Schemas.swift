@@ -5805,6 +5805,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sessions`.
                 public var sessions: Swift.Int
+                /// The week’s days with at least one activity or finished strength workout, ascending
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/trainingDays`.
+                public var trainingDays: [Swift.String]
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/durationS`.
                 public var durationS: Swift.Double
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/distanceM`.
@@ -5941,6 +5945,7 @@ extension Components {
                 /// - Parameters:
                 ///   - plan: The week’s planned training sessions of the user’s plans; null without any
                 ///   - sessions: Endurance activities and strength workouts
+                ///   - trainingDays: The week’s days with at least one activity or finished strength workout, ascending
                 ///   - durationS:
                 ///   - distanceM:
                 ///   - load: Sum of the scored sessions’ TSS-equivalent load
@@ -5953,6 +5958,7 @@ extension Components {
                 public init(
                     plan: Components.Schemas.WeeklySummary.trainingPayload.planPayload? = nil,
                     sessions: Swift.Int,
+                    trainingDays: [Swift.String],
                     durationS: Swift.Double,
                     distanceM: Swift.Double,
                     load: Swift.Double? = nil,
@@ -5965,6 +5971,7 @@ extension Components {
                 ) {
                     self.plan = plan
                     self.sessions = sessions
+                    self.trainingDays = trainingDays
                     self.durationS = durationS
                     self.distanceM = distanceM
                     self.load = load
@@ -5978,6 +5985,7 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case plan
                     case sessions
+                    case trainingDays
                     case durationS
                     case distanceM
                     case load
