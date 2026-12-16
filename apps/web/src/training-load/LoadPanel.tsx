@@ -59,10 +59,17 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
         </>
       )}
       <p className="text-small text-muted">{view.model === 'tss' ? m.load_methods() : m.load_methods_trimp()}</p>
-      <p className="text-small text-muted">
-        {view.estimated.length > 0
-          ? m.load_estimated({ values: view.estimated.map((key) => thresholdName[key]()).join(', ') })
-          : m.load_user_set()}
+      <p className="flex flex-wrap items-baseline justify-between gap-2 text-small text-muted">
+        <span>
+          {view.estimated.length > 0
+            ? m.load_estimated({ values: view.estimated.map((key) => thresholdName[key]()).join(', ') })
+            : view.hasThresholds === false
+              ? m.load_no_thresholds()
+              : m.load_user_set()}
+        </span>
+        <a href="/profile#thresholds" className="font-semibold text-primary underline">
+          {m.activity_load_manage_thresholds()}
+        </a>
       </p>
     </>
   );

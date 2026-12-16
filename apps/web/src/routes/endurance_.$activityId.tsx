@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ActivityEditPanel } from '../activities/ActivityEditPanel';
+import { ActivityLoadCard } from '../activities/ActivityLoadCard';
 import { AnalysisCard } from '../activities/AnalysisCard';
 import { requestActivityAnalysis } from '../activities/analysis.functions';
 import { DeleteActivityCard } from '../activities/DeleteActivityCard';
@@ -373,6 +374,8 @@ function ActivityDetailPage() {
         )}
 
         <KeyMetrics activity={activity} />
+
+        <ActivityLoadCard load={activity.trainingLoad} />
 
         <AnalysisCard
           query={activityAnalysisQuery(profile.me.id, activity.id)}
