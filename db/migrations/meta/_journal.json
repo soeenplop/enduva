@@ -36,6 +36,13 @@
       "when": 1797412166452,
       "tag": "20261216090926_trimp_load_model",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797412449606,
+      "tag": "20261216091409_hr_zone_boundaries",
+      "breakpoints": true
     }
   ]
 }

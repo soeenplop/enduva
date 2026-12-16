@@ -49,6 +49,8 @@ export const userThresholds = app.table(
     thresholdSpeedMps: doublePrecision('threshold_speed_mps'),
     /** Critical swim speed. */
     cssMps: doublePrecision('css_mps'),
+    /** Four ascending heart-rate boundaries in bpm splitting Z1–Z5 (`source = 'user'` overrides only). */
+    hrZoneBoundaries: doublePrecision('hr_zone_boundaries').array(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -62,6 +64,15 @@ export const userThresholds = app.table(
     check(
       'user_thresholds_speed_check',
       sql`${t.thresholdSpeedMps} between 0.5 and 10 and ${t.cssMps} between 0.2 and 3`,
+    ),
+    check(
+      'user_thresholds_hr_zones_check',
+      sql`array_ndims(${t.hrZoneBoundaries}) = 1 and cardinality(${t.hrZoneBoundaries}) = 4
+          and array_position(${t.hrZoneBoundaries}, null) is null
+          and ${t.hrZoneBoundaries}[1] >= 30 and ${t.hrZoneBoundaries}[4] <= 250
+          and ${t.hrZoneBoundaries}[1] < ${t.hrZoneBoundaries}[2]
+          and ${t.hrZoneBoundaries}[2] < ${t.hrZoneBoundaries}[3]
+          and ${t.hrZoneBoundaries}[3] < ${t.hrZoneBoundaries}[4]`,
     ),
   ],
 );
