@@ -182,7 +182,9 @@ room, end as `failed` without the retry.
 - **Not sent:** dates, the plan's name and goal, session notes, structured workouts, activity or workout history, body
   data and any account or profile data.
 - **Stored:** the eased targets on the sessions, and with the plan week's adaptation the reasons, bounds, the
-  explanation, prompt version and model and each changed session's targets before and after. Removed with the plan,
+  explanation, prompt version and model and each changed session's targets before and after. If a session changed
+  while the model answered, the answer is discarded and the rules' adaptation is stored instead (the call stays
+  counted). Removed with the plan,
   the account or the health-data purge, and included in the data export.
 
 ## Coach chat (task 4.6, #86)

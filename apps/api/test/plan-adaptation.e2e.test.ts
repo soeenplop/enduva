@@ -2,7 +2,8 @@
 // a missed week eases the next one (rule-based, without the AI consent), a week at high RPE is rewritten by the model
 // within the rules' bounds (a recorded replay) and explained, and fatigue on a low-confidence load series changes
 // nothing. Also the endpoint (consent, inactive plans, idempotent per plan week, a failed one queued again), the
-// worker's weekly queue and owner-only reads.
+// worker's weekly queue and its grace period, owner-only reads, an edit during the model call (no lock held, the
+// rule-based adaptation of the edited week is written) and a failed write (the call's usage stays recorded).
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -21,7 +22,12 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { planAdaptationPrompt } from '../src/ai/prompts/plan-adaptation.js';
-import { adaptPlanWeek, queueDueAdaptations } from '../src/plans/adaptation.js';
+import {
+  ADAPTATION_GRACE_HOURS,
+  adaptPendingPlans,
+  adaptPlanWeek,
+  queueDueAdaptations,
+} from '../src/plans/adaptation.js';
 import { activityData } from './activity-fixtures.js';
 import { fixtureModels, loadRecording, replay } from './ai-fixtures.js';
 import {
@@ -182,6 +188,12 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
     models: model === undefined ? undefined : fixtureModels(model),
     quota: QUOTA,
   });
+  const usageCount = async (userId: string) => {
+    const { rows } = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from app.ai_usage where user_id = ${userId} and feature = 'plan_adaptation'`,
+    );
+    return rows[0]!.n;
+  };
   const durations = (detail: TrainingPlanDetail) =>
     detail.sessions.filter((s) => s.date > today()).map((s) => [s.title, s.targets.durationS, s.targets.zone]);
 
@@ -251,10 +263,7 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
       ['Easy run', 40 * 60, 2],
       ['Long run', 100 * 60, 2],
     ]);
-    const { rows } = await admin.execute<{ n: number }>(
-      sql`select count(*)::int as n from app.ai_usage where user_id = ${user.userId} and feature = 'plan_adaptation'`,
-    );
-    expect(rows[0]!.n).toBe(1);
+    expect(await usageCount(user.userId)).toBe(1);
   });
 
   it('falls back to the rule-based adaptation when the model leaves the bounds', async () => {
@@ -282,6 +291,61 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
       ['Easy run', 38 * 60, 2],
       ['Long run', 85 * 60, 2],
     ]);
+  });
+
+  it('writes the rule-based adaptation of the edited week when a session changes during the model call', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const created = await createPlan(user);
+    for (const offset of [-6, -4, -2]) await runOn(user, offset, 9);
+    const queued = await requested(user, created.id);
+    const recording = loadRecording('plan-adaptation-high-rpe-de', planAdaptationPrompt);
+    // The user shortens the easy run while the model answers; no session lock is held, so the edit doesn't wait.
+    const edit = async () => {
+      await admin.execute(
+        sql`update app.planned_sessions set targets = jsonb_set(targets, '{durationS}', '1800'), updated_at = now()
+            where plan_id = ${created.id} and date = ${day(3)}::date`,
+      );
+    };
+    expect(await adaptPlanWeek(deps(replay(recording, edit)), user.userId, queued.id)).toBe('applied');
+    const detail = await getPlan(user, created.id);
+    expect(detail.adaptation).toMatchObject({ reasons: ['high_rpe'], summary: null, prompt: null, model: null });
+    expect(durations(detail)).toEqual([
+      ['Intervals', 51 * 60, 3],
+      ['Easy run', 26 * 60, 2],
+      ['Long run', 85 * 60, 2],
+    ]);
+    // The call was made and stays accounted for.
+    expect(await usageCount(user.userId)).toBe(1);
+  });
+
+  it('keeps the model call’s usage when the write after it fails', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const created = await createPlan(user);
+    for (const offset of [-6, -4, -2]) await runOn(user, offset, 9);
+    const queued = await requested(user, created.id);
+    const recording = loadRecording('plan-adaptation-high-rpe-de', planAdaptationPrompt);
+    const name = `fail_adaptation_${randomUUID().replaceAll('-', '')}`;
+    // While the model answers, every write to this plan's sessions starts to fail.
+    const breakWrites = async () => {
+      await admin.execute(
+        sql.raw(`create function public.${name}() returns trigger language plpgsql as $$
+                 begin raise exception 'write failed'; end $$`),
+      );
+      await admin.execute(
+        sql.raw(`create trigger ${name} before update on app.planned_sessions for each row
+                 when (old.plan_id = '${created.id}') execute function public.${name}()`),
+      );
+    };
+    try {
+      await expect(adaptPlanWeek(deps(replay(recording, breakWrites)), user.userId, queued.id)).rejects.toThrow();
+    } finally {
+      await admin.execute(sql.raw(`drop trigger if exists ${name} on app.planned_sessions`));
+      await admin.execute(sql.raw(`drop function if exists public.${name}()`));
+    }
+    const detail = await getPlan(user, created.id);
+    expect(detail.adaptation).toMatchObject({ id: queued.id, status: 'failed' });
+    expect(durations(detail)[0]).toEqual(['Intervals', 3600, 4]);
+    expect(await usageCount(user.userId)).toBe(1);
   });
 
   it('only notes fatigue on a low-confidence load series, never acts on it', async () => {
@@ -338,6 +402,41 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
     expect(rows).toEqual([{ plan_id: due.id, week_start: today(), trigger: 'scheduled' }]);
     // The user's request finds the queued one.
     expect(await requested(user, due.id)).toMatchObject({ status: 'pending', trigger: 'scheduled' });
+  });
+
+  it('works a scheduled adaptation only after the grace period, a requested one at once', async () => {
+    const user = await newUser('health_data');
+    const scheduled = await createPlan(user);
+    const manual = await createPlan(user);
+    const { rows } = await admin.execute<{ id: string }>(
+      sql`insert into app.plan_adaptations (user_id, plan_id, week_start, trigger)
+          values (${user.userId}, ${scheduled.id}, ${today()}::date, 'scheduled') returning id`,
+    );
+    const queued = rows[0]!.id;
+    const requestedNow = await requested(user, manual.id);
+    const status = async (id: string) =>
+      (await admin.execute<{ status: string }>(sql`select status from app.plan_adaptations where id = ${id}`)).rows[0]!
+        .status;
+
+    // The due adaptations, also any other user's still pending in the shared database (bounded: a row of an account
+    // being deleted stays pending).
+    const workDue = async () => {
+      for (let run = 0; run < 5 && (await adaptPendingPlans(deps(), () => {})) > 0; run++);
+    };
+
+    // Just queued: the past week's last sessions may not have synced yet.
+    await workDue();
+    expect(await status(queued)).toBe('pending');
+    expect(await status(requestedNow.id)).toBe('applied');
+
+    // Past the grace period (queued long ago, so it is among the oldest pending): worked.
+    await admin.execute(
+      sql`update app.plan_adaptations
+          set requested_at = now() - make_interval(hours => ${ADAPTATION_GRACE_HOURS} + 24 * 30)
+          where id = ${queued}`,
+    );
+    await workDue();
+    expect(await status(queued)).toBe('applied');
   });
 
   it('checks consent, plan and owner, and queues a failed adaptation again', async () => {

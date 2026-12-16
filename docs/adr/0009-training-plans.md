@@ -118,12 +118,21 @@ fewer repeats and its heart-rate zones capped).
 The rule-based result (`adaptSessions`) is always valid. With the `ai_coach` consent and quota left, the model gets the
 reasons, the bounds and the sessions with that suggestion, rewrites the targets (e.g. keeps the long run and cuts the
 intervals instead) and writes a two- or three-sentence explanation. Its rewrite must pass `withinAdaptationBounds` (no
-session longer, farther or in a higher zone than planned, no zone above the cap, the week at most its volume share
-plus 5 minutes); otherwise it is retried once and then the rule-based result stands.
+session longer, farther or in a higher zone than planned, no zone above the cap, no target the plan doesn't set, every
+target valid, the week at most its volume share plus 5 minutes); otherwise it is retried once and then the rule-based
+result stands.
+
+No lock is held during the model call. The job reads the past week and the open sessions, calls the model through the
+egress gate in its own transaction (the call's usage commits there, even if the write fails), then locks the week's
+sessions (`for update`), reads both again and writes in a short transaction. If anything it read has changed in between
+(an edit, a move, a completion, a late sync), the rewrite is dropped and the rule-based adaptation of the current week
+is written: deterministic, without a second call.
 
 `app.plan_adaptations` holds one row per plan week, which is also the job queue: the worker queues the current week of
 every active plan past its first week hourly (`app.queue_due_plan_adaptations()`, so each user's local week boundary is
-caught), and `POST /v1/plans/{id}/adaptations` queues it on demand; both are idempotent per plan week. A row records
+caught), and `POST /v1/plans/{id}/adaptations` queues it on demand; both are idempotent per plan week. A scheduled row
+is worked only 6 hours after it was queued (`ADAPTATION_GRACE_HOURS`), so a session done late on the past week's last
+day can still sync before the week is judged; a requested one is worked at once. A row records
 the reasons, the bounds, the explanation and each changed session's targets before and after, so the plan shows what
 changed and why (`adaptation` in `GET /v1/plans/{id}`). Its reasons are derived from health data: it needs the
 `health_data` consent (without it the run is `skipped` and the plan reads without it) and goes with the health-data
