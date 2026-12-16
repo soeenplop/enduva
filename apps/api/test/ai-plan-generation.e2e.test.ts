@@ -137,6 +137,10 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
     expect((await get(user, calendar)).body).toEqual({ items: [] });
     expect((await get(user, `${calendar}&planId=${plan.id}`)).body).toEqual({ items: [] });
     expect((await get(user, `/v1/planned-sessions/${plan.sessions[0]!.id}`)).status).toBe(404);
+    const removeSession = await http(app)
+      .delete(`/v1/planned-sessions/${plan.sessions[0]!.id}`)
+      .set('authorization', bearer(user));
+    expect(removeSession.status).toBe(404);
     expect(await planned()).toBeNull();
     const adapt = await http(app).post(`/v1/plans/${plan.id}/adaptations`).set('authorization', bearer(user));
     expect(adapt.body).toMatchObject({ code: 'not_found' });
