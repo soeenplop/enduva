@@ -241,7 +241,7 @@ describe.skipIf(auth === undefined)('plan adaptation (e2e, local Supabase)', () 
       reasons: ['high_rpe'],
       volumePercent: 85,
       maxZone: 3,
-      prompt: 'plan-adaptation@1',
+      prompt: 'plan-adaptation@2',
       model: 'fixture-model',
     });
     expect(detail.adaptation!.summary).toMatch(/hart/);
