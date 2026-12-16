@@ -3,7 +3,7 @@
 // its tools, not from this text (docs/privacy/ai-data-flows.md).
 import type { AiLocale } from './prompt.js';
 
-export const COACH_CHAT_PROMPT = { id: 'coach-chat', version: 5 } as const;
+export const COACH_CHAT_PROMPT = { id: 'coach-chat', version: 6 } as const;
 export const coachChatPromptRef = `${COACH_CHAT_PROMPT.id}@${COACH_CHAT_PROMPT.version}`;
 
 const LANGUAGE: Record<AiLocale, string> = { de: 'German', en: 'English' };

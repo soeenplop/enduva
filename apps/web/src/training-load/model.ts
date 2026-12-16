@@ -9,6 +9,8 @@ export type LoadDay = TrainingLoad['days'][number];
 /** The series of the range, whether a recompute is queued, and which of today's thresholds are estimates. */
 export interface LoadView extends TrainingLoad {
   readonly estimated: ThresholdKey[];
+  /** False when no threshold is known on today's date (neither user-set nor estimated). */
+  readonly hasThresholds?: boolean;
 }
 
 export const ranges = ['6w', '3m', '1y'] as const;

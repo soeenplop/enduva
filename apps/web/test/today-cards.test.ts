@@ -49,6 +49,7 @@ const summary = (overrides: Partial<WeeklySummary['training']> = {}): WeeklySumm
     durationS: 7200,
     distanceM: 20_000,
     load: 120,
+    loadModel: 'tss',
     unscoredSessions: 0,
     averageRpe: null,
     rpeRatings: 0,

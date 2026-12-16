@@ -2,6 +2,8 @@ import * as z from 'zod';
 // The OpenAPI fields of `.meta()` (`override`), declared by zod-openapi.
 import type {} from 'zod-openapi';
 
+import { LoadModel, loadModelResponse } from './training-load.js';
+
 /** IANA tzdb names: an area and a location, or `UTC`. Keeps out ICU-only IDs (`SystemV/EST5`, `PST`) and offsets. */
 const ianaZone =
   /^(?:UTC|(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*)$/;
@@ -89,6 +91,7 @@ export const Me = z
         'Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language',
     }),
     timeZone: z.string().meta({ description: "IANA time zone, as ICU's canonical ID" }),
+    loadModel: loadModelResponse,
     role: z.enum(['user', 'admin']),
     onboardingCompletedAt: z.iso.datetime().nullable(),
     /** Bumped on every write; the `ETag` is derived from it. */
@@ -126,6 +129,8 @@ export const MeUpdate = z
     foodSearch: foodSearch.optional(),
     locale,
     timeZone,
+    /** Switching recomputes the user's stored loads and series from the start. */
+    loadModel: LoadModel,
     /** Marks onboarding as done; the server stamps the time once and never clears it. */
     onboardingCompleted: z.literal(true),
   })

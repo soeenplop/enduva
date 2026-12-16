@@ -11,7 +11,7 @@ const named = (text: string) => [...new Set(text.match(/\b[a-z]+(?:_[a-z]+)+\b/g
 
 describe('coach prompt', () => {
   it('names only tools that are offered with the same consent', () => {
-    expect(coachChatPromptRef).toBe('coach-chat@5');
+    expect(coachChatPromptRef).toBe('coach-chat@6');
     const all = COACH_TOOLS.map((t) => t.name);
     const training = COACH_TOOLS.filter((t) => t.consent === undefined).map((t) => t.name);
     expect(new Set(all).size).toBe(all.length);

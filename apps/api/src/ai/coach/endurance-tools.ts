@@ -29,7 +29,7 @@ type N = number | null;
 const listActivities = defineTool({
   name: 'list_activities',
   description:
-    'The user’s endurance activities (runs, rides, hikes, swims), newest first: id, date, title, distance in metres, duration in seconds, pace or speed, heart rate in bpm, load on the TSS scale. For the latest activity, leave out the dates. Give the id to get_activity.',
+    'The user’s endurance activities (runs, rides, hikes, swims), newest first: id, date, title, distance in metres, duration in seconds, pace or speed, heart rate in bpm, load on the user’s load scale (TRIMP^exp unless get_overview’s trainingLoad.scale says TSS). For the latest activity, leave out the dates. Give the id to get_activity.',
   input: z.object({
     from: date.optional(),
     to: date.optional(),

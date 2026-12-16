@@ -24,28 +24,40 @@ private func session(
 }
 
 @Suite struct TodayOverviewTests {
-    @Test func readsTheFormState() {
+    @Test func readsTheFormStateOnBothScales() {
         #expect(TodayOverview.FormState(tsb: 10) == .fresh)
         #expect(TodayOverview.FormState(tsb: 5) == .balanced)
         #expect(TodayOverview.FormState(tsb: -10) == .balanced)
         #expect(TodayOverview.FormState(tsb: -11) == .fatigued)
+
+        let trimpBands = TrainingLoadScale.trimp.defaultBands
+        #expect(TodayOverview.FormState(tsb: 8, bands: trimpBands) == .balanced)
+        #expect(TodayOverview.FormState(tsb: 9, bands: trimpBands) == .fresh)
+        #expect(TodayOverview.FormState(tsb: -15, bands: trimpBands) == .balanced)
+        #expect(TodayOverview.FormState(tsb: -18, bands: trimpBands) == .fatigued)
     }
 
     @Test func takesTodaysFormAndTheFitnessChangeOfTheWeek() throws {
-        let snapshot = TrainingLoadSnapshot(
-            days: [
-                loadDay("2026-12-13", load: 0, ctl: 45),
-                loadDay("2026-12-14", load: 80, ctl: 47),
-                loadDay("2026-12-15", load: 0, ctl: 46.5, tsb: -12),
-                loadDay("2026-12-16", load: 0, ctl: 46),
-            ],
-            pending: false, methods: [])
-        let form = try #require(
-            TodayOverview.form(snapshot, monday: "2026-12-14", today: "2026-12-15", calendar: calendar))
-        #expect(form.tsb == -12)
-        #expect(form.ctl == 46.5)
-        #expect(form.ctlChange == 1.5)
-        #expect(form.state == .fatigued)
+        let days = [
+            loadDay("2026-12-13", load: 0, ctl: 45),
+            loadDay("2026-12-14", load: 80, ctl: 47),
+            loadDay("2026-12-15", load: 0, ctl: 46.5, tsb: -12),
+            loadDay("2026-12-16", load: 0, ctl: 46),
+        ]
+        let trimpSnapshot = TrainingLoadSnapshot(days: days, pending: false, methods: [])
+        let trimpForm = try #require(
+            TodayOverview.form(trimpSnapshot, monday: "2026-12-14", today: "2026-12-15", calendar: calendar))
+        #expect(trimpForm.tsb == -12)
+        #expect(trimpForm.ctl == 46.5)
+        #expect(trimpForm.ctlChange == 1.5)
+        #expect(trimpForm.scale == .trimp)
+        #expect(trimpForm.state == .balanced)
+
+        let tssSnapshot = TrainingLoadSnapshot(days: days, pending: false, methods: [], scale: .tss)
+        let tssForm = try #require(
+            TodayOverview.form(tssSnapshot, monday: "2026-12-14", today: "2026-12-15", calendar: calendar))
+        #expect(tssForm.scale == .tss)
+        #expect(tssForm.state == .fatigued)
     }
 
     @Test func hasNoFormWithoutTrainingLoad() {

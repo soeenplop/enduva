@@ -17,15 +17,15 @@ final class TrainingLoadUITests: XCTestCase {
         let any = app.descendants(matching: .any)
         let chart = any["trainingLoad.chart"]
         XCTAssertTrue(chart.waitForExistence(timeout: 5))
-        XCTAssertTrue((chart.value as? String ?? "").contains("TSS points"))
+        XCTAssertTrue((chart.value as? String ?? "").contains("TRIMP"))
         XCTAssertTrue(any["trainingLoad.weekly"].exists)
         app.buttons["1 year"].tap()
         XCTAssertTrue(chart.exists)
 
-        let hrtss = any["trainingLoad.method.hrtss"]
-        for _ in 0..<5 where !hrtss.exists { app.swipeUp() }
-        XCTAssertTrue(hrtss.label.contains("hrTSS"))
-        XCTAssertTrue(hrtss.label.contains("Estimated"))
+        let trimp = any["trainingLoad.method.trimp"]
+        for _ in 0..<5 where !trimp.exists { app.swipeUp() }
+        XCTAssertTrue(trimp.label.contains("TRIMP^exp"))
+        XCTAssertTrue(trimp.label.contains("Estimated"))
         XCTAssertTrue(any["trainingLoad.method.rtss"].label.contains("Set by you"))
         XCTAssertTrue(any["trainingLoad.method.stss"].label.contains("No threshold"))
     }

@@ -18,6 +18,8 @@ struct TrainingLoadCard: View {
                 FjordCard(spacing: 8) {
                     HStack {
                         Eyebrow(text: "trainingLoad.title")
+                        Text(verbatim: snapshot.scale.unitName)
+                            .font(.caption2.weight(.semibold)).foregroundStyle(Palette.primary)
                         Spacer()
                         if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted)
@@ -59,9 +61,9 @@ struct TrainingLoadView: View {
             if case .loaded(let snapshot) = model.state, !snapshot.isEmpty {
                 if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
                 let days = range.filter(snapshot.days, endingOn: .now, calendar: .current)
-                LoadChartCard(days: days)
-                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current))
-                MethodsCard(methods: snapshot.methods)
+                LoadChartCard(days: days, scale: snapshot.scale)
+                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current), scale: snapshot.scale)
+                MethodsCard(methods: snapshot.methods, scale: snapshot.scale)
             } else {
                 FjordCard { TrainingLoadStatus(state: model.state, consents: consents) { await model.load(fetch) } }
             }
@@ -122,6 +124,7 @@ private struct TrainingLoadFigures: View {
 /// CTL, ATL and TSB as lines over the range, with a VoiceOver summary of the last day.
 private struct LoadChartCard: View {
     let days: [TrainingLoadDay]
+    let scale: TrainingLoadScale
 
     var body: some View {
         let names = (
@@ -154,19 +157,25 @@ private struct LoadChartCard: View {
 
     private var summary: Text {
         guard let day = days.last else { return Text("trainingLoad.empty") }
-        return Text(
-            "trainingLoad.chart.summary \(day.date.formatted(date: .abbreviated, time: .omitted)) \(Int(day.ctl.rounded())) \(Int(day.atl.rounded())) \(Int(day.tsb.rounded()))"
-        )
+        let formattedDate = day.date.formatted(date: .abbreviated, time: .omitted)
+        let ctl = Int(day.ctl.rounded())
+        let atl = Int(day.atl.rounded())
+        let tsb = Int(day.tsb.rounded())
+        if scale == .tss {
+            return Text("trainingLoad.chart.summary \(formattedDate) \(ctl) \(atl) \(tsb)")
+        }
+        return Text("trainingLoad.chart.summary.trimp \(formattedDate) \(ctl) \(atl) \(tsb)")
     }
 }
 
 /// The summed load per week as bars, with a VoiceOver summary of the latest week.
 private struct WeeklyLoadCard: View {
     let weeks: [TrainingLoadWeek]
+    let scale: TrainingLoadScale
 
     var body: some View {
         FjordCard(spacing: 8) {
-            Eyebrow(text: "trainingLoad.weekly")
+            Eyebrow(text: "trainingLoad.weekly.unit \(scale.unitName)")
             Chart(weeks, id: \.start) { week in
                 BarMark(
                     x: .value("trainingLoad.week", week.start, unit: .weekOfYear),
@@ -184,20 +193,25 @@ private struct WeeklyLoadCard: View {
 
     private var summary: Text {
         guard let week = weeks.last else { return Text("trainingLoad.empty") }
-        return Text(
-            "trainingLoad.weekly.summary \(week.start.formatted(date: .abbreviated, time: .omitted)) \(Int(week.load.rounded()))"
-        )
+        let formattedDate = week.start.formatted(date: .abbreviated, time: .omitted)
+        let load = Int(week.load.rounded())
+        if scale == .tss {
+            return Text("trainingLoad.weekly.summary \(formattedDate) \(load)")
+        }
+        return Text("trainingLoad.weekly.summary.trimp \(formattedDate) \(load)")
     }
 }
 
-/// The load methods on the common TSS scale and where each one's threshold comes from.
+/// The load methods on the active scale and where each one's threshold comes from.
 private struct MethodsCard: View {
     let methods: [LoadMethodStatus]
+    let scale: TrainingLoadScale
 
     var body: some View {
         FjordCard(spacing: 8) {
             Eyebrow(text: "trainingLoad.methods")
-            Text("trainingLoad.methods.text").font(.subheadline).foregroundStyle(Palette.muted)
+            Text(scale == .tss ? "trainingLoad.methods.text" : "trainingLoad.methods.text.trimp")
+                .font(.subheadline).foregroundStyle(Palette.muted)
             ForEach(methods, id: \.method) { status in
                 Divider()
                 HStack {
@@ -221,6 +235,7 @@ extension LoadMethodStatus.Method {
     /// The method's established name; not translated.
     var name: String {
         switch self {
+        case .trimp: "TRIMP^exp"
         case .hrtss: "hrTSS"
         case .rtss: "rTSS"
         case .stss: "sTSS"
@@ -230,6 +245,7 @@ extension LoadMethodStatus.Method {
 
     var input: LocalizedStringKey {
         switch self {
+        case .trimp: "trainingLoad.method.trimp"
         case .hrtss: "trainingLoad.method.hrtss"
         case .rtss: "trainingLoad.method.rtss"
         case .stss: "trainingLoad.method.stss"

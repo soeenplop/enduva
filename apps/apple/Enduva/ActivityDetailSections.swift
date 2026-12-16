@@ -136,3 +136,67 @@ struct SplitsCard: View {
         }
     }
 }
+
+/// Per-activity training-load transparency card (#699): value, active unit, method, estimate badge and thresholds used.
+struct ActivityLoadCard: View {
+    let load: ActivityLoadDetail
+
+    var body: some View {
+        FjordCard(spacing: 8) {
+            HStack {
+                Eyebrow(text: "trainingLoad.title")
+                Spacer()
+                if load.value != nil, load.isEstimate {
+                    StatusBadge(text: "trainingLoad.source.estimated", color: Palette.muted)
+                }
+            }
+            if let value = load.value, let method = load.method {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(verbatim: "\(Int(value.rounded())) \(load.scale.unitName)")
+                        .font(.manrope(22, relativeTo: .title2)).monospacedDigit().foregroundStyle(Palette.primary)
+                    methodText(method).font(.subheadline).foregroundStyle(Palette.muted)
+                }
+                if !load.thresholds.isEmpty {
+                    Text("activity.load.thresholds \(thresholdsSummary)")
+                        .font(.caption).foregroundStyle(Palette.muted).monospacedDigit()
+                }
+            } else {
+                Text("activity.load.unscored").font(.subheadline).foregroundStyle(Palette.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("activity.trainingLoad")
+    }
+
+    private func methodText(_ method: String) -> Text {
+        switch method {
+        case "trimp": Text("activity.load.method.trimp")
+        case "hrtss": Text("activity.load.method.hrtss")
+        case "rtss": Text("activity.load.method.rtss")
+        case "stss": Text("activity.load.method.stss")
+        case "srpe_if": Text("activity.load.method.srpe")
+        default: Text(verbatim: method)
+        }
+    }
+
+    private var thresholdsSummary: String {
+        let estMark = String(localized: "activity.load.estimatedMark")
+        return load.thresholds.map { entry in
+            let name = Self.thresholdName(entry.key)
+            let formatted = ThresholdsFormat.formatValue(key: entry.key, value: entry.value)
+            return entry.isEstimate ? "\(name) \(formatted) \(estMark)" : "\(name) \(formatted)"
+        }
+        .joined(separator: ", ")
+    }
+
+    private static func thresholdName(_ key: String) -> String {
+        switch key {
+        case "hrMax": String(localized: "thresholds.short.hrMax")
+        case "hrRest": String(localized: "thresholds.short.hrRest")
+        case "lthr": String(localized: "thresholds.short.lthr")
+        case "thresholdSpeedMps": String(localized: "thresholds.short.pace")
+        case "cssMps": String(localized: "thresholds.short.css")
+        default: key
+        }
+    }
+}

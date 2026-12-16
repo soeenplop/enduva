@@ -111,6 +111,7 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Purge marker (issue #212): when health data was last purged after a withdrawn consent, no data about the user.',
   training_load_recompute: 'A pending job marker: the day a recompute starts from, no data about the user.',
   workout_load_backfill: 'A one-off job marker: the user id alone, no data about the user.',
+  training_load_rebuild: 'A one-off job marker (#699): the user id alone, no data about the user.',
   sync_state: 'Change-feed counters of the sync protocol: two numbers, no data about the user.',
   device_links: 'Hashes of two-minute Watch link codes (ADR-0005): credentials, no data about the user.',
   ended_sessions: 'IDs of signed-out Auth sessions (ADR-0010): credentials bookkeeping, no data about the user.',

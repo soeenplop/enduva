@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { loadModelResponse } from './training-load.js';
+
 // Weekly summary (task 4.7): training and nutrition of one calendar week, computed on request from the user's records
 // (packages/domain → summary/weekly). Response vocabularies that can grow are open strings with the known values in
 // their description (ADR-0008). SI units: seconds, metres, kilograms, kcal and grams.
@@ -45,7 +47,8 @@ export const WeeklySummary = z
         .meta({ description: 'The week’s days with at least one activity or finished strength workout, ascending' }),
       durationS: amount,
       distanceM: amount,
-      load: amount.nullable().meta({ description: 'Sum of the scored sessions’ TSS-equivalent load' }),
+      load: amount.nullable().meta({ description: 'Sum of the scored sessions’ load, on `loadModel`' }),
+      loadModel: loadModelResponse,
       unscoredSessions: count,
       averageRpe: z.number().min(1).max(10).nullable(),
       rpeRatings: count,

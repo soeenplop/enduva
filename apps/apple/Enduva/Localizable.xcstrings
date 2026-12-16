@@ -13921,6 +13921,856 @@
           }
         }
       }
+    },
+    "profile.loadModel" : {
+      "comment" : "Profile: label for the active training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastungsmodell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.title" : {
+      "comment" : "Profile card: title of the training load model setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastungsmodell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.trimp" : {
+      "comment" : "Profile: Banister TRIMP^exp option.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP (Banisters TRIMP^exp)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP (Banister TRIMP^exp)"
+          }
+        }
+      }
+    },
+    "profile.loadModel.tss" : {
+      "comment" : "Profile: TSS-equivalent option.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSS (schwellenbasiert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSS (threshold-based)"
+          }
+        }
+      }
+    },
+    "profile.loadModel.hint" : {
+      "comment" : "Profile: explanation of TRIMP vs TSS and history recomputation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP gewichtet die Herzfrequenzreserve exponentiell (wie in HealthFit). TSS setzt eine Stunde an der Schwelle auf 100. Ein Wechsel berechnet deinen Verlauf neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP weights heart-rate reserve exponentially (as in HealthFit). TSS anchors one hour at threshold to 100. Switching recalculates your history."
+          }
+        }
+      }
+    },
+    "profile.loadModel.save" : {
+      "comment" : "Profile: save button for the training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsmodell speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.saved" : {
+      "comment" : "Profile: confirmation after saving the training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert. Deine Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved. Your training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.title" : {
+      "comment" : "Thresholds settings: screen and card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsschwellen & Herzfrequenzzonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training thresholds & heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.intro" : {
+      "comment" : "Thresholds settings: introduction.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werden ab dem gewählten Datum für Trainingsbelastung und Herzfrequenzzonen genutzt. Leere Felder fallen auf frühere Einträge oder Schätzungen zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to score training load and heart-rate zones from the chosen date onwards. Empty fields fall back to earlier overrides or estimates."
+          }
+        }
+      }
+    },
+    "thresholds.open" : {
+      "comment" : "Profile: row opening the thresholds and heart-rate zones settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen & Herzfrequenzzonen bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit thresholds & heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.consentRequired" : {
+      "comment" : "Thresholds settings: health-data consent is off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher werden deine Trainingsschwellen und Herzfrequenzzonen nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so your training thresholds and heart-rate zones aren't shown."
+          }
+        }
+      }
+    },
+    "thresholds.unavailable" : {
+      "comment" : "Thresholds settings: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schwellen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds couldn't be loaded. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "thresholds.active %@" : {
+      "comment" : "Thresholds settings: active values card title with YYYY-MM-DD date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute aktiv (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active today (%@)"
+          }
+        }
+      }
+    },
+    "thresholds.edit.title" : {
+      "comment" : "Thresholds settings: override editor card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werte ab Datum setzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set override from date"
+          }
+        }
+      }
+    },
+    "thresholds.validFrom" : {
+      "comment" : "Thresholds settings: date picker label for override start date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid from"
+          }
+        }
+      }
+    },
+    "thresholds.field.hrMax" : {
+      "comment" : "Thresholds settings: max heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Herzfrequenz (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max heart rate (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.hrRest" : {
+      "comment" : "Thresholds settings: resting heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhepuls (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.lthr" : {
+      "comment" : "Thresholds settings: lactate threshold heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellenherzfrequenz / LTHR (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threshold heart rate / LTHR (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.pace" : {
+      "comment" : "Thresholds settings: running threshold pace input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lauf-Schwellen-Pace (mm:ss /km)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running threshold pace (mm:ss /km)"
+          }
+        }
+      }
+    },
+    "thresholds.field.css" : {
+      "comment" : "Thresholds settings: critical swim speed input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kritische Schwimmgeschwindigkeit / CSS (mm:ss /100 m)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical swim speed / CSS (mm:ss /100 m)"
+          }
+        }
+      }
+    },
+    "thresholds.zones.title" : {
+      "comment" : "Thresholds settings: custom heart-rate zone boundaries section title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Herzfrequenzzonen-Grenzen (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom heart-rate zone boundaries (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.zones.hint" : {
+      "comment" : "Thresholds settings: instructions for custom four-boundary bpm split.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trage alle vier aufsteigenden bpm-Grenzen ein (Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5) oder lasse alle vier leer, um die Zonen automatisch abzuleiten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter all four ascending bpm boundaries (Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5), or leave all four empty to derive zones automatically."
+          }
+        }
+      }
+    },
+    "thresholds.zones.label" : {
+      "comment" : "Thresholds settings: active heart-rate zones row label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzzonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.source.derived" : {
+      "comment" : "Thresholds settings: badge when heart-rate zones are derived from HRmax/HRrest.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgeleitet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derived"
+          }
+        }
+      }
+    },
+    "thresholds.save" : {
+      "comment" : "Thresholds settings: save button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save thresholds"
+          }
+        }
+      }
+    },
+    "thresholds.saved" : {
+      "comment" : "Thresholds settings: save confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen gespeichert. Die Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds saved. Training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.deleted" : {
+      "comment" : "Thresholds settings: delete confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag entfernt. Die Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Override removed. Training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.invalid" : {
+      "comment" : "Thresholds settings: validation error.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Eingaben: Paces als mm:ss (z. B. 04:30), Herzfrequenzen im gültigen Bereich und entweder alle vier aufsteigenden Zonengrenzen oder keine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your inputs: paces as mm:ss (e.g. 04:30), heart rates in range, and either all four ascending zone boundaries or none."
+          }
+        }
+      }
+    },
+    "thresholds.saveError" : {
+      "comment" : "Thresholds settings: network or server error on save/delete.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schwellen konnten gerade nicht gespeichert werden. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds couldn't be saved right now. Try again."
+          }
+        }
+      }
+    },
+    "thresholds.history.title" : {
+      "comment" : "Thresholds settings: dated overrides list title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einträge nach Datum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your overrides by date"
+          }
+        }
+      }
+    },
+    "thresholds.history.load" : {
+      "comment" : "Thresholds settings: button loading an existing override into the editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        }
+      }
+    },
+    "thresholds.history.delete" : {
+      "comment" : "Thresholds settings: button deleting a dated override.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "trainingLoad.chart.summary.trimp %@ %lld %lld %lld" : {
+      "comment" : "Training load chart VoiceOver summary under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am %1$@: Fitness %2$lld, Ermüdung %3$lld, Form %4$lld TRIMP"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On %1$@: fitness %2$lld, fatigue %3$lld, form %4$lld TRIMP"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly.unit %@" : {
+      "comment" : "Weekly load card eyebrow with active unit (TRIMP or TSS).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenbelastung (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly load (%@)"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly.summary.trimp %@ %lld" : {
+      "comment" : "Weekly load chart VoiceOver summary under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche ab %1$@: %2$lld TRIMP"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week of %1$@: %2$lld TRIMP"
+          }
+        }
+      }
+    },
+    "trainingLoad.methods.text.trimp" : {
+      "comment" : "Training load methods card explanation under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung in TRIMP (Banisters TRIMP^exp): Jede Minute zählt mit ihrer Herzfrequenzreserve, exponentiell gewichtet. Einheiten ohne Herzfrequenz rechnen RPE, Lauf-Pace oder Schwimmtempo auf dieselbe Skala um."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load is in TRIMP (Banister's TRIMP^exp): every minute counts its heart-rate reserve, weighted exponentially. Sessions without heart rate convert their RPE, running pace or swim speed to the same scale."
+          }
+        }
+      }
+    },
+    "trainingLoad.method.trimp" : {
+      "comment" : "Training load methods card: TRIMP^exp input description.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzreserve (Maximal- und Ruhepuls)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate reserve (max and resting heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.thresholds %@" : {
+      "comment" : "Activity detail training load card: thresholds used line.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwendete Schwellen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds used: %@"
+          }
+        }
+      }
+    },
+    "activity.load.unscored" : {
+      "comment" : "Activity detail training load card when no method could score the activity.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Trainingsbelastung — tippe auf Bearbeiten, um ein RPE einzutragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training load — tap Edit to add a session RPE."
+          }
+        }
+      }
+    },
+    "activity.load.method.trimp" : {
+      "comment" : "Activity detail: TRIMP^exp method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP^exp (Herzfrequenz)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP^exp (heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.method.hrtss" : {
+      "comment" : "Activity detail: hrTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hrTSS (Herzfrequenz)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hrTSS (heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.method.rtss" : {
+      "comment" : "Activity detail: rTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rTSS (Lauftempo)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rTSS (running pace)"
+          }
+        }
+      }
+    },
+    "activity.load.method.stss" : {
+      "comment" : "Activity detail: sTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sTSS (Schwimmtempo)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sTSS (swim speed)"
+          }
+        }
+      }
+    },
+    "activity.load.method.srpe" : {
+      "comment" : "Activity detail: sRPE method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sRPE (empfundene Anstrengung)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sRPE (perceived exertion)"
+          }
+        }
+      }
+    },
+    "activity.load.estimatedMark" : {
+      "comment" : "Activity detail: suffix marking an estimated threshold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(geschätzt)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(estimated)"
+          }
+        }
+      }
+    },
+    "thresholds.short.hrMax" : {
+      "comment" : "Short threshold name for max heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max-HF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "max HR"
+          }
+        }
+      }
+    },
+    "thresholds.short.hrRest" : {
+      "comment" : "Short threshold name for resting heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhepuls"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resting HR"
+          }
+        }
+      }
+    },
+    "thresholds.short.lthr" : {
+      "comment" : "Short threshold name for lactate threshold heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTHR"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTHR"
+          }
+        }
+      }
+    },
+    "thresholds.short.pace" : {
+      "comment" : "Short threshold name for running threshold pace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen-Pace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "threshold pace"
+          }
+        }
+      }
+    },
+    "thresholds.short.css" : {
+      "comment" : "Short threshold name for critical swim speed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

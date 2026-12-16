@@ -1,8 +1,11 @@
 // Weekly plan adaptation (task 4.5, ADR-0009 → Adaptation): whether and how much the upcoming week of an active plan is
 // eased, from the past week's completed vs. planned sessions, their RPE and the training load (CTL/ATL/TSB on the
-// TSS-equivalent scale). Pure: the API loads the inputs, applies the bounds (`adaptSessions`) or lets the model rewrite
+// user's load model, TRIMP^exp or TSS). Pure: the API loads the inputs, applies the bounds (`adaptSessions`) or lets the model rewrite
 // the sessions within them (`withinAdaptationBounds`), and stores what changed. Adaptation only ever eases a week: it
 // never adds volume or intensity. A load series marked low-confidence (`lowConfidence`) is context only, never a trigger.
+
+import { LOAD_MODEL_SCALE } from '../load/form.js';
+import type { LoadModel } from '../load/trimp.js';
 
 /** Below this share of the planned training time done, the past week counts as missed: an easy re-entry week. */
 export const ADAPT_MISSED_SHARE = 0.25;
@@ -11,7 +14,8 @@ export const ADAPT_LOW_COMPLETION_SHARE = 0.6;
 /** An average session RPE at or above this, over at least `ADAPT_MIN_RPE_RATINGS` ratings, counts as high. */
 export const ADAPT_HIGH_RPE = 8;
 export const ADAPT_MIN_RPE_RATINGS = 2;
-/** Form (TSB) below minus the larger of these two counts as high fatigue: an absolute floor… */
+/** Form (TSB) below minus the larger of these two counts as high fatigue: an absolute floor (TSS scale, times the
+ * model's `LOAD_MODEL_SCALE`: 35 for TRIMP^exp)… */
 export const ADAPT_FATIGUE_TSB = 20;
 /** …and a share of fitness (CTL), so a fit athlete's normal training block doesn't trigger it. */
 export const ADAPT_FATIGUE_TSB_SHARE_OF_CTL = 0.4;
@@ -46,6 +50,8 @@ export interface AdaptationLoad {
   readonly estimatedShare: number;
   /** Share of the window's sessions without a load (no method applies, e.g. no thresholds), 0–1. */
   readonly unscoredShare: number;
+  /** The scale CTL, ATL and TSB are on; `tss` when not given. */
+  readonly model?: LoadModel | undefined;
 }
 
 export interface AdaptationInput {
@@ -96,8 +102,9 @@ export function adaptationDecision(input: AdaptationInput): AdaptationDecision {
     reasons.push('high_rpe');
   const loadLowConfidence = input.load !== undefined && isLowConfidence(input.load);
   if (input.load !== undefined && !loadLowConfidence) {
-    const { tsb, ctl } = input.load;
-    if (tsb < -Math.max(ADAPT_FATIGUE_TSB, ADAPT_FATIGUE_TSB_SHARE_OF_CTL * ctl)) reasons.push('high_fatigue');
+    const { tsb, ctl, model = 'tss' } = input.load;
+    const floor = ADAPT_FATIGUE_TSB * LOAD_MODEL_SCALE[model];
+    if (tsb < -Math.max(floor, ADAPT_FATIGUE_TSB_SHARE_OF_CTL * ctl)) reasons.push('high_fatigue');
   }
   let volumeFactor = 1;
   let maxZone: number | null = null;

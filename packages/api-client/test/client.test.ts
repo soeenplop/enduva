@@ -27,6 +27,7 @@ const me: Me = {
   locale: 'de',
   localeChosen: false,
   timeZone: 'Europe/Berlin',
+  loadModel: 'trimp',
   role: 'user',
   onboardingCompletedAt: null,
   version: 2,

@@ -3,12 +3,12 @@ import Foundation
 /// The Today tab's figures (#674), from the training load and the plan week the other screens already read: form and
 /// fitness, the week's training days and planned-session goal, and today's sessions. Days are local `yyyy-MM-dd` days.
 public enum TodayOverview {
-    /// How the form (TSB) reads: fresh above +5, fatigued below -10, balanced in between.
+    /// How the form (TSB) reads on the active load model's bands (`+5 / −10` TSS, `+8.75 / −17.5` TRIMP^exp).
     public enum FormState: Equatable, Sendable {
         case fresh, balanced, fatigued
 
-        public init(tsb: Double) {
-            self = tsb > 5 ? .fresh : tsb < -10 ? .fatigued : .balanced
+        public init(tsb: Double, bands: TrainingLoadFormBands = TrainingLoadScale.tss.defaultBands) {
+            self = tsb > bands.fresh ? .fresh : tsb < bands.fatigued ? .fatigued : .balanced
         }
     }
 
@@ -19,7 +19,20 @@ public enum TodayOverview {
         public var ctl: Double
         /// The CTL change since the day before the week started; nil without a day before it.
         public var ctlChange: Double?
-        public var state: FormState { FormState(tsb: tsb) }
+        public var scale: TrainingLoadScale
+        public var bands: TrainingLoadFormBands
+        public var state: FormState { FormState(tsb: tsb, bands: bands) }
+
+        public init(
+            tsb: Double, ctl: Double, ctlChange: Double?,
+            scale: TrainingLoadScale = .trimp, bands: TrainingLoadFormBands? = nil
+        ) {
+            self.tsb = tsb
+            self.ctl = ctl
+            self.ctlChange = ctlChange
+            self.scale = scale
+            self.bands = bands ?? scale.defaultBands
+        }
     }
 
     public struct MomentumDay: Equatable, Sendable, Identifiable {
@@ -44,7 +57,9 @@ public enum TodayOverview {
         let days = snapshot.days.map { (day: PlanDays.localDay($0.date, calendar: calendar), value: $0) }
         guard let latest = days.last(where: { $0.day <= today })?.value else { return nil }
         let before = days.last(where: { $0.day < monday })?.value
-        return Form(tsb: latest.tsb, ctl: latest.ctl, ctlChange: before.map { latest.ctl - $0.ctl })
+        return Form(
+            tsb: latest.tsb, ctl: latest.ctl, ctlChange: before.map { latest.ctl - $0.ctl },
+            scale: snapshot.scale, bands: snapshot.formBands)
     }
 
     /// The seven days from `monday`, each with whether it had training load.

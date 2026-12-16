@@ -227,11 +227,11 @@ describe.skipIf(auth === undefined)('AI workout analysis (e2e, local Supabase)',
       status: 'ready',
       text: 'Add one squat set next week.',
       locale: 'de',
-      prompt: 'workout-analysis@2',
+      prompt: 'workout-analysis@3',
       model: 'fixture-model',
     });
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'workout_analysis', prompt: 'workout-analysis@2' }]);
+    expect(usage.rows).toEqual([{ feature: 'workout_analysis', prompt: 'workout-analysis@3' }]);
 
     // Another accepted push of the finished workout (the RPE changed) keeps the analysis.
     const update = {

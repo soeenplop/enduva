@@ -1,9 +1,12 @@
 import { heldValues, RECORDING_GAP_S, type ActivityStream } from '../activity/stream.js';
 
-/** How a session's load was computed (`activity_load.method`). All share the TSS-equivalent scale (ADR-0006). */
-export type LoadMethod = 'hrtss' | 'rtss' | 'stss' | 'srpe_if';
+/**
+ * How a session's load was computed (`activity_load.method`). `trimp` is Banister's TRIMP^exp; the others are the
+ * TSS-equivalent methods. Under the TRIMP model the methods without heart rate are converted to its scale (ADR-0006).
+ */
+export type LoadMethod = 'trimp' | 'hrtss' | 'rtss' | 'stss' | 'srpe_if';
 
-/** Load of one session: one hour at threshold is 100, whatever the method. */
+/** Load of one session on the user's model: TSS (one hour at threshold is 100) or TRIMP^exp. */
 export interface SessionLoad {
   readonly load: number;
   readonly method: LoadMethod;

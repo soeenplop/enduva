@@ -18,6 +18,8 @@ export function profileChanges(form: FormData, me: Profile['me'], healthData: bo
     ...(healthData ? { heightCm: height === '' ? null : Number(height) } : {}),
     locale: text('locale') as MeUpdate['locale'],
     timeZone: text('timeZone'),
+    // The training load model (#699): switching recomputes the history on the server.
+    ...(form.has('loadModel') ? { loadModel: text('loadModel') as MeUpdate['loadModel'] } : {}),
   };
   const changed: MeUpdate = Object.fromEntries(
     Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),

@@ -27,6 +27,7 @@ import { PageHeader } from '../components/PageHeader';
 import { HevySection } from '../integrations/HevySection';
 import { PrivacyZonesSection } from '../shares/PrivacyZonesSection';
 import { privacyZonesQuery } from '../shares/queries';
+import { ThresholdsSection } from '../training-load/ThresholdsSection';
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: ({ context, location }) => {
@@ -136,6 +137,10 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     const latest = 'profile' in saved ? saved.profile : undefined;
     if (latest !== undefined) queryClient.setQueryData(profileQuery.queryKey, latest);
     if (saved.ok && patch.foodSearch) queryClient.removeQueries({ queryKey: ['foods', profile.me.id] });
+    if (saved.ok && (patch.loadModel !== undefined || patch.sex !== undefined || patch.birthDate !== undefined)) {
+      void queryClient.invalidateQueries({ queryKey: ['training-load', profile.me.id] });
+      void queryClient.invalidateQueries({ queryKey: ['thresholds-settings', profile.me.id] });
+    }
     setStatus(saved.ok ? 'saved' : saved.error);
     // A changed language takes effect at once: the locale cookie is set and the page reloads.
     if (saved.ok && patch.locale !== undefined && patch.locale !== getLocale()) void setLocale(patch.locale);
@@ -215,6 +220,21 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
                 />
               </div>
               <GoalsField defaultGoals={me.goals} />
+              <Field
+                label={m.profile_load_model()}
+                hint={m.profile_load_model_hint()}
+                control={(id) => (
+                  <select
+                    id={id}
+                    name="loadModel"
+                    defaultValue={me.loadModel === 'tss' ? 'tss' : 'trimp'}
+                    className={selectControl}
+                  >
+                    <option value="trimp">{m.profile_load_model_trimp()}</option>
+                    <option value="tss">{m.profile_load_model_tss()}</option>
+                  </select>
+                )}
+              />
               <fieldset className="grid gap-3">
                 <legend className="font-semibold">{m.food_pref_title()}</legend>
                 <Field
@@ -303,6 +323,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
             <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
           </div>
         </section>
+        <ThresholdsSection key={`thresholds-${me.id}-${healthData}`} userId={me.id} healthData={healthData} />
         <PrivacyZonesSection key={`zones-${me.id}`} userId={me.id} />
         <HevySection key={`hevy-${me.id}`} userId={me.id} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">

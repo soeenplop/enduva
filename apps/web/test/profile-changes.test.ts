@@ -10,6 +10,7 @@ const me = {
   locale: 'en',
   timeZone: 'Europe/Berlin',
   goals: [],
+  loadModel: 'trimp',
 } as unknown as Profile['me'];
 
 function form(fields: Record<string, string>): FormData {
@@ -44,4 +45,9 @@ it('preserves retailer order and supports resetting the market', () => {
   expect(profileChanges(form({ foodCountry: 'DACH', retailers: '' }), { ...me, foodSearch }, false)).toEqual({
     foodSearch: { country: 'DACH', retailers: [] },
   });
+});
+
+it('sends the load model only when it changed (#699)', () => {
+  expect(profileChanges(form({ loadModel: 'trimp' }), me, false)).toEqual({});
+  expect(profileChanges(form({ loadModel: 'tss' }), me, false)).toEqual({ loadModel: 'tss' });
 });

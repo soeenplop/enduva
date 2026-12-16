@@ -114,6 +114,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeUpdate/timeZone`.
             public var timeZone: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/loadModel`.
+            public var loadModel: Components.Schemas.LoadModel?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/onboardingCompleted`.
             public var onboardingCompleted: Swift.Bool?
             /// Creates a new `MeUpdate`.
@@ -127,6 +129,7 @@ extension Components {
             ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
+            ///   - loadModel:
             ///   - onboardingCompleted:
             public init(
                 displayName: Swift.String? = nil,
@@ -137,6 +140,7 @@ extension Components {
                 foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
+                loadModel: Components.Schemas.LoadModel? = nil,
                 onboardingCompleted: Swift.Bool? = nil
             ) {
                 self.displayName = displayName
@@ -147,6 +151,7 @@ extension Components {
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
+                self.loadModel = loadModel
                 self.onboardingCompleted = onboardingCompleted
             }
             public enum CodingKeys: String, CodingKey {
@@ -158,6 +163,7 @@ extension Components {
                 case foodSearch
                 case locale
                 case timeZone
+                case loadModel
                 case onboardingCompleted
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -194,6 +200,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .timeZone
                 )
+                self.loadModel = try container.decodeIfPresent(
+                    Components.Schemas.LoadModel.self,
+                    forKey: .loadModel
+                )
                 self.onboardingCompleted = try container.decodeIfPresent(
                     Swift.Bool.self,
                     forKey: .onboardingCompleted
@@ -207,6 +217,7 @@ extension Components {
                     "foodSearch",
                     "locale",
                     "timeZone",
+                    "loadModel",
                     "onboardingCompleted"
                 ])
             }
@@ -255,6 +266,11 @@ extension Components {
                     "retailers"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/LoadModel`.
+        @frozen public enum LoadModel: String, Codable, Hashable, Sendable, CaseIterable {
+            case trimp = "trimp"
+            case tss = "tss"
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -454,6 +470,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/cssMps`.
             public var cssMps: Swift.Double?
+            /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrZoneBoundaries`.
+            public var hrZoneBoundaries: [Swift.Double]?
             /// Creates a new `ThresholdOverrideUpdate`.
             ///
             /// - Parameters:
@@ -462,18 +482,21 @@ extension Components {
             ///   - lthr: Lactate threshold heart rate, bpm
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
+            ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
             public init(
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
                 lthr: Swift.Double? = nil,
                 thresholdSpeedMps: Swift.Double? = nil,
-                cssMps: Swift.Double? = nil
+                cssMps: Swift.Double? = nil,
+                hrZoneBoundaries: [Swift.Double]? = nil
             ) {
                 self.hrMax = hrMax
                 self.hrRest = hrRest
                 self.lthr = lthr
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
+                self.hrZoneBoundaries = hrZoneBoundaries
             }
             public enum CodingKeys: String, CodingKey {
                 case hrMax
@@ -481,6 +504,7 @@ extension Components {
                 case lthr
                 case thresholdSpeedMps
                 case cssMps
+                case hrZoneBoundaries
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -504,12 +528,17 @@ extension Components {
                     Swift.Double.self,
                     forKey: .cssMps
                 )
+                self.hrZoneBoundaries = try container.decodeIfPresent(
+                    [Swift.Double].self,
+                    forKey: .hrZoneBoundaries
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "hrMax",
                     "hrRest",
                     "lthr",
                     "thresholdSpeedMps",
-                    "cssMps"
+                    "cssMps",
+                    "hrZoneBoundaries"
                 ])
             }
         }
@@ -5168,6 +5197,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Me/timeZone`.
             public var timeZone: Swift.String
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/Me/loadModel`.
+            public var loadModel: Swift.String
             /// - Remark: Generated from `#/components/schemas/Me/role`.
             @frozen public enum rolePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case user = "user"
@@ -5192,6 +5225,7 @@ extension Components {
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
+            ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///   - role:
             ///   - onboardingCompletedAt:
             ///   - version:
@@ -5206,6 +5240,7 @@ extension Components {
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
+                loadModel: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
                 onboardingCompletedAt: Foundation.Date? = nil,
                 version: Swift.Int
@@ -5220,6 +5255,7 @@ extension Components {
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
+                self.loadModel = loadModel
                 self.role = role
                 self.onboardingCompletedAt = onboardingCompletedAt
                 self.version = version
@@ -5235,6 +5271,7 @@ extension Components {
                 case locale
                 case localeChosen
                 case timeZone
+                case loadModel
                 case role
                 case onboardingCompletedAt
                 case version
@@ -5652,6 +5689,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Thresholds/values/cssMps`.
                 public var cssMps: Swift.Double?
+                /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/hrZoneBoundaries`.
+                public var hrZoneBoundaries: [Swift.Double]?
                 /// Creates a new `valuesPayload`.
                 ///
                 /// - Parameters:
@@ -5660,18 +5701,21 @@ extension Components {
                 ///   - lthr: Lactate threshold heart rate, bpm
                 ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
                 ///   - cssMps: Critical swim speed, m/s
+                ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
                 public init(
                     hrMax: Swift.Double? = nil,
                     hrRest: Swift.Double? = nil,
                     lthr: Swift.Double? = nil,
                     thresholdSpeedMps: Swift.Double? = nil,
-                    cssMps: Swift.Double? = nil
+                    cssMps: Swift.Double? = nil,
+                    hrZoneBoundaries: [Swift.Double]? = nil
                 ) {
                     self.hrMax = hrMax
                     self.hrRest = hrRest
                     self.lthr = lthr
                     self.thresholdSpeedMps = thresholdSpeedMps
                     self.cssMps = cssMps
+                    self.hrZoneBoundaries = hrZoneBoundaries
                 }
                 public enum CodingKeys: String, CodingKey {
                     case hrMax
@@ -5679,6 +5723,7 @@ extension Components {
                     case lthr
                     case thresholdSpeedMps
                     case cssMps
+                    case hrZoneBoundaries
                 }
             }
             /// - Remark: Generated from `#/components/schemas/Thresholds/values`.
@@ -5746,6 +5791,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverride/cssMps`.
             public var cssMps: Swift.Double?
+            /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/hrZoneBoundaries`.
+            public var hrZoneBoundaries: [Swift.Double]?
             /// Creates a new `ThresholdOverride`.
             ///
             /// - Parameters:
@@ -5755,13 +5804,15 @@ extension Components {
             ///   - lthr: Lactate threshold heart rate, bpm
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
+            ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
             public init(
                 validFrom: Swift.String,
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
                 lthr: Swift.Double? = nil,
                 thresholdSpeedMps: Swift.Double? = nil,
-                cssMps: Swift.Double? = nil
+                cssMps: Swift.Double? = nil,
+                hrZoneBoundaries: [Swift.Double]? = nil
             ) {
                 self.validFrom = validFrom
                 self.hrMax = hrMax
@@ -5769,6 +5820,7 @@ extension Components {
                 self.lthr = lthr
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
+                self.hrZoneBoundaries = hrZoneBoundaries
             }
             public enum CodingKeys: String, CodingKey {
                 case validFrom
@@ -5777,6 +5829,7 @@ extension Components {
                 case lthr
                 case thresholdSpeedMps
                 case cssMps
+                case hrZoneBoundaries
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrainingLoad`.
@@ -5787,21 +5840,35 @@ extension Components {
             public var days: [Components.Schemas.TrainingLoadDay]
             /// - Remark: Generated from `#/components/schemas/TrainingLoad/pending`.
             public var pending: Swift.Bool
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/model`.
+            public var model: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/formBands`.
+            public var formBands: Components.Schemas.FormBands
             /// Creates a new `TrainingLoad`.
             ///
             /// - Parameters:
             ///   - days: Oldest first
             ///   - pending:
+            ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///   - formBands:
             public init(
                 days: [Components.Schemas.TrainingLoadDay],
-                pending: Swift.Bool
+                pending: Swift.Bool,
+                model: Swift.String,
+                formBands: Components.Schemas.FormBands
             ) {
                 self.days = days
                 self.pending = pending
+                self.model = model
+                self.formBands = formBands
             }
             public enum CodingKeys: String, CodingKey {
                 case days
                 case pending
+                case model
+                case formBands
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrainingLoadDay`.
@@ -5843,6 +5910,35 @@ extension Components {
                 case ctl
                 case atl
                 case tsb
+            }
+        }
+        /// How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)
+        ///
+        /// - Remark: Generated from `#/components/schemas/FormBands`.
+        public struct FormBands: Codable, Hashable, Sendable {
+            /// TSB above this reads as fresh
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fresh`.
+            public var fresh: Swift.Double
+            /// TSB below this reads as fatigued; balanced in between
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fatigued`.
+            public var fatigued: Swift.Double
+            /// Creates a new `FormBands`.
+            ///
+            /// - Parameters:
+            ///   - fresh: TSB above this reads as fresh
+            ///   - fatigued: TSB below this reads as fatigued; balanced in between
+            public init(
+                fresh: Swift.Double,
+                fatigued: Swift.Double
+            ) {
+                self.fresh = fresh
+                self.fatigued = fatigued
+            }
+            public enum CodingKeys: String, CodingKey {
+                case fresh
+                case fatigued
             }
         }
         /// - Remark: Generated from `#/components/schemas/WeeklySummary`.
@@ -5914,10 +6010,14 @@ extension Components {
                 public var durationS: Swift.Double
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/distanceM`.
                 public var distanceM: Swift.Double
-                /// Sum of the scored sessions’ TSS-equivalent load
+                /// Sum of the scored sessions’ load, on `loadModel`
                 ///
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/load`.
                 public var load: Swift.Double?
+                /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/loadModel`.
+                public var loadModel: Swift.String
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/unscoredSessions`.
                 public var unscoredSessions: Swift.Int
                 /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/averageRpe`.
@@ -6049,7 +6149,8 @@ extension Components {
                 ///   - trainingDays: The week’s days with at least one activity or finished strength workout, ascending
                 ///   - durationS:
                 ///   - distanceM:
-                ///   - load: Sum of the scored sessions’ TSS-equivalent load
+                ///   - load: Sum of the scored sessions’ load, on `loadModel`
+                ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
                 ///   - unscoredSessions:
                 ///   - averageRpe:
                 ///   - rpeRatings:
@@ -6063,6 +6164,7 @@ extension Components {
                     durationS: Swift.Double,
                     distanceM: Swift.Double,
                     load: Swift.Double? = nil,
+                    loadModel: Swift.String,
                     unscoredSessions: Swift.Int,
                     averageRpe: Swift.Double? = nil,
                     rpeRatings: Swift.Int,
@@ -6076,6 +6178,7 @@ extension Components {
                     self.durationS = durationS
                     self.distanceM = distanceM
                     self.load = load
+                    self.loadModel = loadModel
                     self.unscoredSessions = unscoredSessions
                     self.averageRpe = averageRpe
                     self.rpeRatings = rpeRatings
@@ -6090,6 +6193,7 @@ extension Components {
                     case durationS
                     case distanceM
                     case load
+                    case loadModel
                     case unscoredSessions
                     case averageRpe
                     case rpeRatings
@@ -8480,6 +8584,8 @@ extension Components {
             public var streams: Components.Schemas.ActivityStreams?
             /// - Remark: Generated from `#/components/schemas/Activity/heartRateZones`.
             public var heartRateZones: Components.Schemas.HeartRateZoneDistribution?
+            /// - Remark: Generated from `#/components/schemas/Activity/trainingLoad`.
+            public var trainingLoad: Components.Schemas.ActivityTrainingLoad?
             /// Creates a new `Activity`.
             ///
             /// - Parameters:
@@ -8512,6 +8618,7 @@ extension Components {
             ///   - laps:
             ///   - streams:
             ///   - heartRateZones:
+            ///   - trainingLoad:
             public init(
                 id: Swift.String,
                 version: Swift.Int,
@@ -8541,7 +8648,8 @@ extension Components {
                 updatedAt: Foundation.Date,
                 laps: Components.Schemas.Activity.lapsPayload,
                 streams: Components.Schemas.ActivityStreams? = nil,
-                heartRateZones: Components.Schemas.HeartRateZoneDistribution? = nil
+                heartRateZones: Components.Schemas.HeartRateZoneDistribution? = nil,
+                trainingLoad: Components.Schemas.ActivityTrainingLoad? = nil
             ) {
                 self.id = id
                 self.version = version
@@ -8572,6 +8680,7 @@ extension Components {
                 self.laps = laps
                 self.streams = streams
                 self.heartRateZones = heartRateZones
+                self.trainingLoad = trainingLoad
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -8603,6 +8712,7 @@ extension Components {
                 case laps
                 case streams
                 case heartRateZones
+                case trainingLoad
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityStreams`.
@@ -8830,6 +8940,7 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/HeartRateZoneBasis`.
         @frozen public enum HeartRateZoneBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case custom = "custom"
             case hr_reserve = "hr_reserve"
             case max_hr = "max_hr"
             case observed_max_hr = "observed_max_hr"
@@ -8877,6 +8988,98 @@ extension Components {
                 case maxBpm
                 case seconds
                 case share
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad`.
+        public struct ActivityTrainingLoad: Codable, Hashable, Sendable {
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/model`.
+            public var model: Swift.String
+            /// Session load on `model`, or null when unscored
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/value`.
+            public var value: Swift.Double?
+            /// Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/method`.
+            public var method: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/intensityFactor`.
+            public var intensityFactor: Swift.Double?
+            /// True when an estimated threshold, default resting HR or summary average went into `value`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/isEstimate`.
+            public var isEstimate: Swift.Bool
+            /// Thresholds that determined `value` (empty for `srpe_if` or when unscored)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/thresholds`.
+            public var thresholds: [Components.Schemas.ActivityLoadThreshold]
+            /// Creates a new `ActivityTrainingLoad`.
+            ///
+            /// - Parameters:
+            ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///   - value: Session load on `model`, or null when unscored
+            ///   - method: Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored
+            ///   - intensityFactor:
+            ///   - isEstimate: True when an estimated threshold, default resting HR or summary average went into `value`
+            ///   - thresholds: Thresholds that determined `value` (empty for `srpe_if` or when unscored)
+            public init(
+                model: Swift.String,
+                value: Swift.Double? = nil,
+                method: Swift.String? = nil,
+                intensityFactor: Swift.Double? = nil,
+                isEstimate: Swift.Bool,
+                thresholds: [Components.Schemas.ActivityLoadThreshold]
+            ) {
+                self.model = model
+                self.value = value
+                self.method = method
+                self.intensityFactor = intensityFactor
+                self.isEstimate = isEstimate
+                self.thresholds = thresholds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case model
+                case value
+                case method
+                case intensityFactor
+                case isEstimate
+                case thresholds
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold`.
+        public struct ActivityLoadThreshold: Codable, Hashable, Sendable {
+            /// Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/key`.
+            public var key: Swift.String
+            /// Threshold value in SI units (bpm or m/s)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/value`.
+            public var value: Swift.Double
+            /// True when auto-estimated or defaulted rather than user-set
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/isEstimate`.
+            public var isEstimate: Swift.Bool
+            /// Creates a new `ActivityLoadThreshold`.
+            ///
+            /// - Parameters:
+            ///   - key: Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`
+            ///   - value: Threshold value in SI units (bpm or m/s)
+            ///   - isEstimate: True when auto-estimated or defaulted rather than user-set
+            public init(
+                key: Swift.String,
+                value: Swift.Double,
+                isEstimate: Swift.Bool
+            ) {
+                self.key = key
+                self.value = value
+                self.isEstimate = isEstimate
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case value
+                case isEstimate
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityAnalysis`.

@@ -99,6 +99,8 @@ describe.skipIf(auth === undefined)('strength training load (e2e, local Supabase
     const consent = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
     const res = await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(session)).send(consent);
     expect(res.status).toBe(200);
+    // These cases check the mechanics on the TSS scale; the TRIMP^exp default has its own (training-load-model).
+    await admin.execute(sql`update app.profiles set load_model = 'tss' where user_id = ${session.userId}`);
     return session;
   }
   async function push(user: Session, entity: string, entityId: string, payload: unknown, baseVersion?: number) {

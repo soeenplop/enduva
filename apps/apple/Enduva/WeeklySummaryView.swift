@@ -180,9 +180,12 @@ private struct WeeklySummaryTrainingCard: View {
                 SummaryStat(label: "weeklySummary.time", value: hours(training.durationS))
             }
             HStack(alignment: .top) {
+                let unit = TrainingLoadScale(apiValue: training.loadModel).unitName
                 SummaryStat(
                     label: "weeklySummary.distance", value: ActivityFormat.distance(training.distanceM, sport: .run))
-                SummaryStat(label: "weeklySummary.load", value: training.load.map { number($0) } ?? "—")
+                SummaryStat(
+                    label: "weeklySummary.load",
+                    value: training.load.map { "\(number($0)) \(unit)" } ?? "—")
             }
             if training.unscoredSessions > 0 {
                 Text("weeklySummary.unscored \(training.unscoredSessions)").font(.caption).foregroundStyle(

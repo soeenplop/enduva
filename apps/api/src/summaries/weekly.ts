@@ -25,8 +25,9 @@ type StartDay = { readonly day: string };
 
 /** The summary of the week holding `day`, or of the last complete week. Checks no consent: the caller does. */
 export async function readWeeklySummary(tx: Transaction, day: string | undefined): Promise<WeeklySummary> {
-  const { rows } = await tx.execute<{ today: string; week_start: number }>(
-    sql`select (now() at time zone p.time_zone)::date::text as today, coalesce(s.week_start, 1)::int as week_start
+  const { rows } = await tx.execute<{ today: string; week_start: number; load_model: string }>(
+    sql`select (now() at time zone p.time_zone)::date::text as today, coalesce(s.week_start, 1)::int as week_start,
+               p.load_model
         from app.profiles p left join app.user_settings s on s.user_id = p.user_id
         where p.user_id = app.current_user_id()`,
   );
@@ -108,6 +109,6 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
     weekEnd,
     complete: settings.today > weekEnd,
     ...summary,
-    training: { ...summary.training, trainingDays },
+    training: { ...summary.training, trainingDays, loadModel: settings.load_model },
   };
 }
