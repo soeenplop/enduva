@@ -9879,14 +9879,14 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/v1/summaries/weekly/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// A day of the week to summarise; the week starts on the user’s week-start day. Default: the last complete week
+                /// A day of the week to summarise, from 2000-01-01 to 2100-12-31; the week starts on the user’s week-start day. Default: the last complete week
                 ///
                 /// - Remark: Generated from `#/paths/v1/summaries/weekly/GET/query/week`.
                 public var week: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - week: A day of the week to summarise; the week starts on the user’s week-start day. Default: the last complete week
+                ///   - week: A day of the week to summarise, from 2000-01-01 to 2100-12-31; the week starts on the user’s week-start day. Default: the last complete week
                 public init(week: Swift.String? = nil) {
                     self.week = week
                 }
