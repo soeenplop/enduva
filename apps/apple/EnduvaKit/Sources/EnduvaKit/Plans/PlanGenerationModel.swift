@@ -9,7 +9,7 @@ import Observation
         case editing
         case generating
         /// A draft from an earlier visit, offered to continue with or discard.
-        case resume(GeneratedPlan)
+        case resume(GeneratedPlan, discarding: Bool = false)
         case preview(GeneratedPlan)
         /// Accepting the plan on screen.
         case keeping(GeneratedPlan)
@@ -80,8 +80,8 @@ import Observation
 
     public var isBusy: Bool {
         switch phase {
-        case .generating, .keeping, .discarding: true
-        case .editing, .resume, .preview: false
+        case .generating, .keeping, .discarding, .resume(_, discarding: true): true
+        case .editing, .resume(_, discarding: false), .preview: false
         }
     }
 
@@ -98,7 +98,8 @@ import Observation
 
     /// Shows the draft from an earlier visit to keep or discard.
     public func continueDraft() {
-        guard case .resume(let plan) = phase else { return }
+        guard case .resume(let plan, discarding: false) = phase else { return }
+        discardFailed = false
         phase = .preview(plan)
     }
 
@@ -113,6 +114,7 @@ import Observation
         guard case .preview(let plan) = phase else { return nil }
         phase = .keeping(plan)
         keepFailed = false
+        discardFailed = false
         do {
             try await requests.accept(plan.id)
             phase = .editing
@@ -151,11 +153,17 @@ import Observation
         let before = phase
         let plan: GeneratedPlan
         switch before {
-        case .preview(let shown), .resume(let shown): plan = shown
-        default: return false
+        case .preview(let shown):
+            plan = shown
+            phase = .discarding(plan, retry: retry)
+        case .resume(let shown, discarding: false) where !retry:
+            plan = shown
+            phase = .resume(plan, discarding: true)
+        default:
+            return false
         }
-        phase = .discarding(plan, retry: retry)
         discardFailed = false
+        keepFailed = false
         do {
             try await requests.discard(plan.id)
             phase = .editing

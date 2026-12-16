@@ -182,7 +182,8 @@ export async function updateSession(
 
 export async function deleteSession(tx: Transaction, id: string): Promise<void> {
   const { rowCount } = await tx.execute(
-    sql`delete from app.planned_sessions where id = ${id} and user_id = app.current_user_id()`,
+    sql`delete from app.planned_sessions s using app.training_plans p
+        where s.id = ${id} and s.user_id = app.current_user_id() and p.id = s.plan_id and p.status <> 'draft'`,
   );
   if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
 }
