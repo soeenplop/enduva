@@ -65,6 +65,8 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
           and app.local_date(w.started_at, w.time_zone) < ${until}`,
   );
 
+  // The targets follow the goal as it is now: `app.nutrition_goals` keeps one row per user and no history, so a
+  // past week is judged against the current goal (with that week's weight, activity and medication).
   const nutrition: SummaryNutritionDay[] = [];
   for (const row of await loggedDays(tx, { day: weekEnd, days: 7 })) {
     const { target } = await nutritionTargetsOn(tx, row.date);
@@ -78,10 +80,11 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
     });
   }
 
+  // The series is dense from its first day on, so the day before the week has a value unless it starts later.
   const { rows: load } = await tx.execute<{ ctl_end: number; tsb_end: number; ctl_start: number | null }>(
     sql`select e.ctl::float8 as ctl_end, e.tsb::float8 as tsb_end,
                (select b.ctl::float8 from app.daily_training_load b
-                where b.user_id = app.current_user_id() and b.date < ${from} order by b.date desc limit 1) as ctl_start
+                where b.user_id = app.current_user_id() and b.date = ${from} - 1) as ctl_start
         from app.daily_training_load e
         where e.user_id = app.current_user_id() and e.date >= ${from} and e.date < ${until}
         order by e.date desc limit 1`,

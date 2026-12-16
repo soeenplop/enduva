@@ -232,6 +232,8 @@ describe.skipIf(auth === undefined)('weekly summary (e2e, local Supabase)', () =
     expect((await summary(await newUser(false), '2026-11-05')).status).toBe(403);
     const user = await newUser();
     expect((await summary(user, '2026-11-31')).status).toBe(400);
+    expect((await summary(user, '9999-12-31')).status).toBe(400);
+    expect((await summary(user, '1999-12-31')).status).toBe(400);
     expect((await http(app).get('/v1/summaries/weekly?foo=1').set('authorization', bearer(user))).status).toBe(400);
     expect((await http(app).get('/v1/summaries/weekly')).status).toBe(401);
   });
