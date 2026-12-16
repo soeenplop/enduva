@@ -2,7 +2,7 @@ import type { TrainingPlanDetail } from '@enduva/api-client';
 import { PLAN_GENERATION_MAX_WEEKS, type PlanGenerationRequest, trainingExperiences } from '@enduva/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { sportName } from '../activities/ui';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { Icon } from '../components/icons';
@@ -87,17 +87,76 @@ function CreatePlanPage() {
 
 type Status = 'idle' | 'generating' | GenerateError;
 
-function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string }>) {
+interface GenerationState {
+  /** The generated plan: a draft the API saved, so keeping accepts it and discarding deletes it. */
+  readonly plan: TrainingPlanDetail | null;
+  /** A draft from an earlier visit, offered to continue with or discard. */
+  readonly earlier: TrainingPlanDetail | null;
+  readonly status: Status;
+  readonly draftState: DraftState;
+  /** True once a generation has started on this visit, so a late draft response can't take over the page. */
+  readonly started: boolean;
+}
+
+type GenerationAction =
+  | { readonly type: 'loaded'; readonly plan: TrainingPlanDetail }
+  | { readonly type: 'continue' }
+  | { readonly type: 'generate' }
+  | { readonly type: 'generated'; readonly plan: TrainingPlanDetail }
+  | { readonly type: 'generate_failed'; readonly error: Exclude<GenerateError, 'signed_out' | 'account_changed'> }
+  | { readonly type: 'keep' }
+  | { readonly type: 'keep_failed' }
+  | { readonly type: 'discard' }
+  | { readonly type: 'discard_failed' }
+  | { readonly type: 'discarded' }
+  | { readonly type: 'reset' };
+
+const initialGenerationState: GenerationState = {
+  plan: null,
+  earlier: null,
+  status: 'idle',
+  draftState: 'idle',
+  started: false,
+};
+
+function generationReducer(state: GenerationState, action: GenerationAction): GenerationState {
+  switch (action.type) {
+    case 'loaded':
+      // Only while still editing the choices before any generation (matching iOS `phase == .editing`).
+      if (state.started || state.status !== 'idle' || state.plan !== null || state.earlier !== null) return state;
+      return { ...state, earlier: action.plan };
+    case 'continue':
+      if (state.earlier === null) return state;
+      return { ...state, plan: state.earlier, earlier: null, draftState: 'idle' };
+    case 'generate':
+      return { ...state, started: true, status: 'generating', draftState: 'idle' };
+    case 'generated':
+      // The generation replaced any earlier draft.
+      return { ...state, earlier: null, plan: action.plan, status: 'idle', draftState: 'idle' };
+    case 'generate_failed':
+      return { ...state, status: action.error };
+    case 'keep':
+      return { ...state, draftState: 'keeping' };
+    case 'keep_failed':
+      return { ...state, draftState: 'keep_failed' };
+    case 'discard':
+      return { ...state, draftState: 'discarding' };
+    case 'discard_failed':
+      return { ...state, draftState: 'discard_failed' };
+    case 'discarded':
+      return { ...state, plan: null, earlier: null, draftState: 'idle' };
+    case 'reset':
+      return initialGenerationState;
+  }
+}
+
+export function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string }>) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [choices, setChoices] = useState(() => defaultChoices(today));
-  /** The generated plan: a draft the API saved, so keeping accepts it and discarding deletes it. */
-  const [plan, setPlan] = useState<TrainingPlanDetail | null>(null);
-  /** A draft from an earlier visit, offered to continue with or discard. */
-  const [earlier, setEarlier] = useState<TrainingPlanDetail | null>(null);
-  const [status, setStatus] = useState<Status>('idle');
-  const [draftState, setDraftState] = useState<DraftState>('idle');
+  const [{ plan, earlier, status, draftState }, dispatch] = useReducer(generationReducer, initialGenerationState);
+  const loadedUser = useRef(userId);
   const busy = status === 'generating' || draftState === 'keeping' || draftState === 'discarding';
   const set = (change: Partial<PlanGenerationRequest>) => setChoices((current) => ({ ...current, ...change }));
   const toggle = (sport: Sport, on: boolean) =>
@@ -105,11 +164,15 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
   const missingSports = choices.focus !== 'strength' && choices.sports.length === 0;
 
   useEffect(() => {
+    if (loadedUser.current !== userId) {
+      loadedUser.current = userId;
+      dispatch({ type: 'reset' });
+    }
     let current = true;
     // Without it the page works as for a first visit.
     void loadPlanDraft({ data: { userId } })
       .then((result) => {
-        if (current && result.ok && result.data !== null) setEarlier(result.data);
+        if (current && result.ok && result.data !== null) dispatch({ type: 'loaded', plan: result.data });
       })
       .catch(() => undefined);
     return () => {
@@ -118,7 +181,7 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
   }, [userId]);
 
   async function generate() {
-    setStatus('generating');
+    dispatch({ type: 'generate' });
     const result = await generateTrainingPlan({ data: { userId, choices } }).catch(() => ({
       ok: false as const,
       error: 'unavailable' as const,
@@ -126,20 +189,17 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
     if (!result.ok) {
       if (result.error === 'signed_out' || result.error === 'account_changed')
         return void leaveOnSessionError(result.error, '/plan/new');
-      return setStatus(result.error);
+      return dispatch({ type: 'generate_failed', error: result.error });
     }
-    // The generation replaced any earlier draft.
-    setEarlier(null);
-    setPlan(result.plan);
-    setStatus('idle');
+    dispatch({ type: 'generated', plan: result.plan });
   }
 
   /** Accepts the draft and opens it in the calendar. */
   async function keep(draft: TrainingPlanDetail) {
-    setDraftState('keeping');
+    dispatch({ type: 'keep' });
     const result = await settle(keepTrainingPlan({ data: { userId, id: draft.id } }));
     if (!result.ok) {
-      if (!leaveOnSessionError(result.error, '/plan/new')) setDraftState('keep_failed');
+      if (!leaveOnSessionError(result.error, '/plan/new')) dispatch({ type: 'keep_failed' });
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ['plan', userId] });
@@ -148,17 +208,15 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
 
   /** Deletes the draft; `true` once it is gone. */
   async function discard(id: string): Promise<boolean> {
-    setDraftState('discarding');
+    dispatch({ type: 'discard' });
     const result = await settle(discardTrainingPlan({ data: { userId, id } }));
     // Already gone (deleted elsewhere) counts as discarded.
     if (!result.ok && result.error !== 'not_found') {
       if (leaveOnSessionError(result.error, '/plan/new')) return false;
-      setDraftState('discard_failed');
+      dispatch({ type: 'discard_failed' });
       return false;
     }
-    setPlan(null);
-    setEarlier(null);
-    setDraftState('idle');
+    dispatch({ type: 'discarded' });
     return true;
   }
 
@@ -169,10 +227,7 @@ function CreatePlan({ userId, today }: Readonly<{ userId: string; today: string 
       <DraftResume
         plan={earlier}
         state={draftState}
-        onContinue={() => {
-          setPlan(earlier);
-          setEarlier(null);
-        }}
+        onContinue={() => dispatch({ type: 'continue' })}
         onDiscard={() => void discard(earlier.id)}
       />
     );
