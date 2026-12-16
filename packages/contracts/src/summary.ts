@@ -40,6 +40,9 @@ export const WeeklySummary = z
         .nullable()
         .meta({ description: 'The week’s planned training sessions of the user’s plans; null without any' }),
       sessions: count.meta({ description: 'Endurance activities and strength workouts' }),
+      trainingDays: z
+        .array(day)
+        .meta({ description: 'The week’s days with at least one activity or finished strength workout, ascending' }),
       durationS: amount,
       distanceM: amount,
       load: amount.nullable().meta({ description: 'Sum of the scored sessions’ TSS-equivalent load' }),

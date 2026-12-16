@@ -64,6 +64,18 @@ public enum TodayOverview {
         return Goal(done: training.count { $0.status == .done }, planned: training.count)
     }
 
+    /// How long Today keeps a loaded training load before it reads it again on appearing (#680); pull to refresh
+    /// always reads it.
+    public static let trainingLoadMaxAge: TimeInterval = 15 * 60
+
+    /// Whether the training load loaded at `loadedAt` (nil: never) is due for a reload at `now`: never loaded, older
+    /// than `maxAge`, or loaded "in the future" after a clock change.
+    public static func needsReload(loadedAt: Date?, now: Date, maxAge: TimeInterval = trainingLoadMaxAge) -> Bool {
+        guard let loadedAt else { return true }
+        let age = now.timeIntervalSince(loadedAt)
+        return age < 0 || age >= maxAge
+    }
+
     /// Today's endurance and strength sessions, in their order; rest days are left out.
     public static func sessions(_ week: PlanWeek, today: String) -> (
         endurance: [PlannedSessionItem], strength: [PlannedSessionItem]

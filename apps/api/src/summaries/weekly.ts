@@ -20,6 +20,9 @@ import { nutritionTargetsOn } from '../nutrition/targets.js';
 import { readSessions } from '../plans/read.js';
 import { ProblemException } from '../problem/problem.js';
 
+/** The local day a session started on. */
+type StartDay = { readonly day: string };
+
 /** The summary of the week holding `day`, or of the last complete week. Checks no consent: the caller does. */
 export async function readWeeklySummary(tx: Transaction, day: string | undefined): Promise<WeeklySummary> {
   const { rows } = await tx.execute<{ today: string; week_start: number }>(
@@ -41,8 +44,8 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
     status: s.status as SummarySession['status'],
   }));
 
-  const { rows: activities } = await tx.execute<SummaryActivity>(
-    sql`select a.sport, a.duration_s::float8 as "durationS", a.distance_m::float8 as "distanceM",
+  const { rows: activities } = await tx.execute<SummaryActivity & StartDay>(
+    sql`select app.local_date(a.started_at, a.time_zone)::text as day, a.sport, a.duration_s::float8 as "durationS", a.distance_m::float8 as "distanceM",
                l.load_value::float8 as load, a.rpe
         from app.activities a left join app.activity_load l on l.activity_id = a.id
         where a.user_id = app.current_user_id() and a.deleted_at is null
@@ -50,8 +53,8 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
           and app.local_date(a.started_at, a.time_zone) < ${until}`,
   );
 
-  const { rows: workouts } = await tx.execute<SummaryWorkout>(
-    sql`select extract(epoch from (w.ended_at - w.started_at))::float8 as "durationS",
+  const { rows: workouts } = await tx.execute<SummaryWorkout & StartDay>(
+    sql`select app.local_date(w.started_at, w.time_zone)::text as day, extract(epoch from (w.ended_at - w.started_at))::float8 as "durationS",
                coalesce(v.sets, 0)::int as "workingSets", coalesce(v.volume, 0)::float8 as "volumeKg",
                l.load_value::float8 as load, w.rpe
         from app.workouts w left join app.workout_load l on l.workout_id = w.id
@@ -91,19 +94,20 @@ export async function readWeeklySummary(tx: Transaction, day: string | undefined
   );
   const series = load[0];
 
+  const summary = weeklySummary({
+    sessions,
+    activities,
+    workouts,
+    nutrition: nutrition.reverse(),
+    load:
+      series === undefined ? undefined : { ctlEnd: series.ctl_end, ctlStart: series.ctl_start, tsbEnd: series.tsb_end },
+  });
+  const trainingDays = [...new Set([...activities, ...workouts].map((row) => row.day))].sort();
   return {
     weekStart,
     weekEnd,
     complete: settings.today > weekEnd,
-    ...weeklySummary({
-      sessions,
-      activities,
-      workouts,
-      nutrition: nutrition.reverse(),
-      load:
-        series === undefined
-          ? undefined
-          : { ctlEnd: series.ctl_end, ctlStart: series.ctl_start, tsbEnd: series.tsb_end },
-    }),
+    ...summary,
+    training: { ...summary.training, trainingDays },
   };
 }

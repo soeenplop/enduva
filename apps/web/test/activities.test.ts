@@ -37,6 +37,7 @@ const row = (overrides: Partial<ActivityRow>): ActivityRow => ({
   rpe: null,
   source: 'healthkit',
   device: null,
+  createdAt: '2026-11-29T17:00:00Z',
   ...overrides,
 });
 

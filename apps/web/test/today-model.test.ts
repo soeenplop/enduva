@@ -1,7 +1,7 @@
 import type { PlannedSession, WorkoutSummary } from '@enduva/api-client';
 import { describe, expect, it } from 'vitest';
 import type { ActivityRow } from '../src/activities/model';
-import { formState, recentSessions, sessionDays, share, todaysSessions, weekMomentum } from '../src/today/model';
+import { formState, lastHealthImport, recentSessions, share, todaysSessions, weekMomentum } from '../src/today/model';
 
 // The data shaping of the daily overview (#674).
 
@@ -86,8 +86,20 @@ describe('recentSessions', () => {
   });
 });
 
-describe('sessionDays', () => {
-  it('takes the local day in the time zone', () => {
-    expect(sessionDays([{ startedAt: '2026-12-14T23:30:00Z' }], 'Europe/Berlin')).toEqual(['2026-12-15']);
+describe('lastHealthImport', () => {
+  it('is the latest import time of an Apple Health activity, whatever its start', () => {
+    expect(
+      lastHealthImport([
+        { source: 'healthkit', createdAt: '2026-12-14T08:00:00Z' },
+        { source: 'fit', createdAt: '2026-12-16T08:00:00Z' },
+        { source: 'healthkit', createdAt: '2026-12-15T09:30:00Z' },
+        { source: 'healthkit', createdAt: '2026-12-13T08:00:00Z' },
+      ]),
+    ).toBe('2026-12-15T09:30:00Z');
+  });
+
+  it('is undefined without an Apple Health activity', () => {
+    expect(lastHealthImport([{ source: 'gpx', createdAt: '2026-12-14T08:00:00Z' }])).toBeUndefined();
+    expect(lastHealthImport([])).toBeUndefined();
   });
 });

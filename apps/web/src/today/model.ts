@@ -1,6 +1,6 @@
 import type { PlannedSession, WorkoutSummary } from '@enduva/api-client';
 import type { ActivityRow } from '../activities/model';
-import { addDays, type Day, dayOf } from '../activities/time';
+import { addDays, type Day } from '../activities/time';
 
 // Data shaping for the daily overview (#674): today's planned sessions, the week's training days, the macro shares and
 // the recent sessions, from what the other pages already load. Pure functions, unit-tested.
@@ -34,9 +34,9 @@ export interface MomentumDay {
   readonly isFuture: boolean;
 }
 
-/** The seven days from `weekStart`, each with whether a session started on it (`startDays`, local days). */
-export function weekMomentum(startDays: readonly Day[], weekStart: Day, today: Day): MomentumDay[] {
-  const trained = new Set(startDays);
+/** The seven days from `weekStart`, each with whether a session started on it (`trainingDays`, local days). */
+export function weekMomentum(trainingDays: readonly Day[], weekStart: Day, today: Day): MomentumDay[] {
+  const trained = new Set(trainingDays);
   return Array.from({ length: 7 }, (_, i) => {
     const day = addDays(weekStart, i);
     return { day, trained: trained.has(day), isToday: day === today, isFuture: day > today };
@@ -71,6 +71,16 @@ export function recentSessions(
   return merged.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0, limit);
 }
 
-/** The local days the sessions started on, in `timeZone`. */
-export const sessionDays = (sessions: readonly { startedAt: string }[], timeZone: string): Day[] =>
-  sessions.map((s) => dayOf(s.startedAt, timeZone));
+/**
+ * When the newest Apple Health activity among `activities` reached the server, or undefined without one. The server
+ * records no Apple Health sync of its own (a catch-up without new workouts never reaches it), so the latest import
+ * stands in for it.
+ */
+export function lastHealthImport(activities: readonly Pick<ActivityRow, 'source' | 'createdAt'>[]): string | undefined {
+  let latest: string | undefined;
+  for (const { source, createdAt } of activities) {
+    if (source === 'healthkit' && (latest === undefined || Date.parse(createdAt) > Date.parse(latest)))
+      latest = createdAt;
+  }
+  return latest;
+}
