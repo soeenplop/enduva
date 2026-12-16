@@ -15,6 +15,13 @@
       "when": 1797356903734,
       "tag": "20261215174823_plan_adaptations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797401549044,
+      "tag": "20261216061229_admin_area",
+      "breakpoints": true
     }
   ]
 }

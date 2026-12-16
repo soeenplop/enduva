@@ -135,3 +135,4 @@ export {
 } from './plan.js';
 export { coachChanges, coachMessageSenders, coachMessages } from './coach.js';
 export { privacyEvents, privacyEventTypes } from './privacy-log.js';
+export { adminActions, adminAuditLog, aiQuotaOverrides, featureFlagKeys, featureFlags } from './admin.js';
