@@ -86,6 +86,9 @@ describe('web app shell', () => {
     // Signed out on a desktop, the header links the in-app About as the phone menu does (#596).
     const about = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'About & data sources' });
     expect(await about.getAttribute('href')).toBe('/about');
+    // …and the help pages on the public site, in the page's language (5.5).
+    const help = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Help' });
+    expect(await help.getAttribute('href')).toBe('https://enduva.de/en/help/');
     expect(errors).toEqual([]);
     await close();
   });
@@ -156,6 +159,9 @@ describe('web app shell', () => {
     expect(await focusedInSheet()).toBe(true);
     // The in-app "About" (G1.2), also signed out.
     expect(await sheet.getByRole('link', { name: 'About & data sources' }).getAttribute('href')).toBe('/about');
+    expect(await sheet.getByRole('link', { name: 'Help', exact: true }).getAttribute('href')).toBe(
+      'https://enduva.de/en/help/',
+    );
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'hidden' });
     await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false');

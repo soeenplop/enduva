@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-quer
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { helpUrl } from '../about/links';
 import { card, Field, primaryButton, secondaryButton, selectControl, useHydrated } from '../components/form';
 import { m } from '../paraglide/messages.js';
 import { getLocale, setLocale } from '../paraglide/runtime.js';
@@ -317,7 +318,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
 
 const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1';
 
-/** The design's "Profil & Darstellung" rows that aren't form fields: appearance, plan and the in-app About. */
+/** The design's "Profil & Darstellung" rows that aren't form fields: appearance, plan, the help and the in-app About. */
 function DisplayAndPlan() {
   return (
     <section aria-labelledby="display-title" className={`${card} flex flex-col gap-4`}>
@@ -334,9 +335,14 @@ function DisplayAndPlan() {
           <dd className="text-body-md text-primary">{m.profile_plan_value()}</dd>
         </div>
       </dl>
-      <Link to="/about" className="self-start text-label font-semibold text-primary underline">
-        {m.nav_about()}
-      </Link>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        <a href={helpUrl()} className="text-label font-semibold text-primary underline">
+          {m.nav_help()}
+        </a>
+        <Link to="/about" className="text-label font-semibold text-primary underline">
+          {m.nav_about()}
+        </Link>
+      </div>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { helpUrl } from '../about/links';
 import type { SignOut } from '../auth/useSignOut';
 import { m } from '../paraglide/messages.js';
 import { Avatar } from './AppNav';
@@ -63,6 +64,11 @@ export function AppHeader({
                   <Link to="/status" className={navLink} activeProps={activeLink}>
                     {m.nav_status()}
                   </Link>
+                </li>
+                <li>
+                  <a href={helpUrl()} className={navLink}>
+                    {m.nav_help()}
+                  </a>
                 </li>
                 <li>
                   <Link to="/about" className={navLink} activeProps={activeLink}>
