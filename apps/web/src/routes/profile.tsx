@@ -288,7 +288,7 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
               </button>
             </form>
           </section>
-          <DisplayAndPlan />
+          <DisplayAndPlan admin={me.role === 'admin'} />
           <Devices />
         </div>
         <section aria-labelledby="consent-title" className={`${card} flex flex-col gap-4`}>
@@ -318,8 +318,11 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
 
 const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1';
 
-/** The design's "Profil & Darstellung" rows that aren't form fields: appearance, plan, the help and the in-app About. */
-function DisplayAndPlan() {
+/**
+ * The design's "Profil & Darstellung" rows that aren't form fields: appearance, plan, the help and the in-app About, and
+ * for an admin the link to the admin area (the page itself asks the API again).
+ */
+function DisplayAndPlan({ admin }: Readonly<{ admin: boolean }>) {
   return (
     <section aria-labelledby="display-title" className={`${card} flex flex-col gap-4`}>
       <h2 id="display-title" className="text-lead">
@@ -342,6 +345,11 @@ function DisplayAndPlan() {
         <Link to="/about" className="text-label font-semibold text-primary underline">
           {m.nav_about()}
         </Link>
+        {admin && (
+          <Link to="/admin" className="text-label font-semibold text-primary underline">
+            {m.admin_link()}
+          </Link>
+        )}
       </div>
     </section>
   );
