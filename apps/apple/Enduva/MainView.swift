@@ -225,16 +225,6 @@ struct MainView: View {
             ).id(session))
     }
 
-    /// AI plan generation, bound to `session` like the calendar. Its client waits as long as a generation may take.
-    private func planGenerationRequests(forSession session: UUID) -> PlanGenerationModel.Requests {
-        let source = APIPlanGenerationSource(
-            client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
-        return PlanGenerationModel.Requests(
-            generate: { choices in try await planChanged(source.generate(choices)) },
-            discard: { id in try await planChanged(source.discard(id: id)) }
-        ).bound(to: session, isActive: { auth.isSessionActive($0) })
-    }
-
     /// The training screens the coach's cards open.
     private var coachTraining: CoachTrainingLinks {
         CoachTrainingLinks(
@@ -335,6 +325,19 @@ extension MainView {
             .summary(week: week)
         guard auth.isSessionActive(session) else { throw CancellationError() }
         return summary
+    }
+
+    /// AI plan generation, bound to `session` like the calendar. Its client waits as long as a generation may take. Only
+    /// keeping a draft changes the active plans (#695), so only that sends the schedule to the Watch.
+    fileprivate func planGenerationRequests(forSession session: UUID) -> PlanGenerationModel.Requests {
+        let source = APIPlanGenerationSource(
+            client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
+        return PlanGenerationModel.Requests(
+            generate: { choices in try await source.generate(choices) },
+            discard: { id in try await source.discard(id: id) },
+            draft: { try await source.draft() },
+            accept: { id in try await planChanged(source.accept(id: id)) }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
     /// Passes `value` through and sends the changed plan to the Watch.
