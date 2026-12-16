@@ -6,7 +6,7 @@ import Observation
 public struct ScheduledWorkoutEntry: Equatable, Sendable {
     public var id: UUID
     public var day: String
-    /// Done on the Watch; left alone.
+    /// Done on the Watch; left alone for `WorkoutScheduleModel.keepCompletedDays`, then removed.
     public var isComplete: Bool
 
     public init(id: UUID, day: String, isComplete: Bool = false) {
@@ -45,7 +45,8 @@ public enum WorkoutScheduleAuthorization: Equatable, Sendable {
 
 /// Sends the next planned endurance sessions to the Workout app on the Apple Watch (task 4.4) and keeps them in step
 /// with the plan: a moved or changed session is scheduled again, a skipped or done one, one of an archived plan or one
-/// past the window is removed. Off by default, per account; sign-out and an account switch remove what it scheduled.
+/// past the window is removed, and one done on the Watch a few days later. Off by default, per account; sign-out and an
+/// account switch remove what it scheduled, also when they happen while a sync is writing to the schedule.
 /// The planned session's id is the WorkoutKit plan's id, and what was sent is kept, so a sync is idempotent.
 @MainActor @Observable public final class WorkoutScheduleModel {
     public enum Status: Equatable, Sendable {
@@ -56,7 +57,8 @@ public enum WorkoutScheduleAuthorization: Equatable, Sendable {
         case denied
         /// On, not synced yet.
         case waiting
-        /// `scheduled` workouts are in the Workout app; `unsupported` open sessions have a sport it doesn't take.
+        /// `scheduled` workouts are in the Workout app, not counting completed ones; `unsupported` open sessions have a
+        /// sport or goal it doesn't take.
         case synced(scheduled: Int, unsupported: Int)
         /// The plan couldn't be read; the next sync tries again.
         case failed
@@ -64,6 +66,8 @@ public enum WorkoutScheduleAuthorization: Equatable, Sendable {
 
     /// Days from today the schedule covers, today included.
     public static let windowDays = 14
+    /// Days a workout completed on the Watch stays in the schedule; older ones are removed so they don't take up slots.
+    public static let keepCompletedDays = 3
 
     public private(set) var status = Status.off
     /// The bound account sends its plan to the Watch.
@@ -171,25 +175,45 @@ public enum WorkoutScheduleAuthorization: Equatable, Sendable {
         guard self.account == account, isEnabled else { return }
         if let owner, owner != account { await removeAll() }
         let supported = selection.workouts.filter { scheduler.supports($0) }
-        let wanted = Array(supported.prefix(scheduler.maxCount))
-        let sent = await Self.reconcile(wanted: wanted, sent: self.sent, scheduler: scheduler)
+        let (sent, scheduled) = await Self.reconcile(
+            candidates: supported, sent: self.sent, pruneBefore: PlanDays.add(-Self.keepCompletedDays, to: from),
+            scheduler: scheduler)
+        // Sign-out, an account switch or turning sending off while the schedule was written removed the workouts
+        // before this sync added the rest; remove those too.
+        guard self.account == account, isEnabled else {
+            await scheduler.removeAll()
+            owner = nil
+            self.sent = [:]
+            return
+        }
         self.owner = account
         self.sent = sent
         status = .synced(
-            scheduled: wanted.count, unsupported: selection.unsupported + selection.workouts.count - supported.count)
+            scheduled: scheduled, unsupported: selection.unsupported + selection.workouts.count - supported.count)
     }
 
     /// Removes the scheduled workouts that aren't wanted or changed since they were sent, and schedules the wanted ones
-    /// that aren't there (again). Completed ones stay. Returns what is sent now.
+    /// that aren't there (again). Completed ones stay until their day is before `pruneBefore`; the ones kept take up
+    /// slots of `maxCount` but aren't scheduled again. Returns what is sent now and how many open workouts that is.
     static func reconcile(
-        wanted: [PlannedWorkout], sent: [UUID: PlannedWorkout], scheduler: any WorkoutScheduling
-    ) async -> [UUID: PlannedWorkout] {
+        candidates: [PlannedWorkout], sent: [UUID: PlannedWorkout], pruneBefore: String,
+        scheduler: any WorkoutScheduling
+    ) async -> (sent: [UUID: PlannedWorkout], scheduled: Int) {
+        let entries = await scheduler.scheduled()
+        var completed = Set<UUID>()
+        for entry in entries where entry.isComplete {
+            if entry.day < pruneBefore {
+                await scheduler.remove(id: entry.id)
+            } else {
+                completed.insert(entry.id)
+            }
+        }
+        let open = candidates.filter { !completed.contains($0.id) }
+        let wanted = Array(open.prefix(max(0, scheduler.maxCount - completed.count)))
         let byId = Dictionary(wanted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var present = Set<UUID>()
-        for entry in await scheduler.scheduled() {
-            if entry.isComplete {
-                present.insert(entry.id)
-            } else if let workout = byId[entry.id], sent[entry.id] == workout, entry.day == workout.day {
+        for entry in entries where !entry.isComplete {
+            if let workout = byId[entry.id], sent[entry.id] == workout, entry.day == workout.day {
                 present.insert(entry.id)
             } else {
                 await scheduler.remove(id: entry.id)
@@ -198,7 +222,7 @@ public enum WorkoutScheduleAuthorization: Equatable, Sendable {
         for workout in wanted where !present.contains(workout.id) {
             await scheduler.schedule(workout)
         }
-        return byId
+        return (byId, wanted.count)
     }
 
     private func removeAll() async {

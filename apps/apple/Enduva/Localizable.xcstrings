@@ -13600,18 +13600,18 @@
       }
     },
     "workoutSchedule.skipped %lld" : {
-      "comment" : "Settings: planned sessions not sent because the Workout app doesn't support their sport.",
+      "comment" : "Settings: planned sessions not sent because the Workout app doesn't support their sport or targets.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht gesendet, Sportart nicht in der Trainings-App verfügbar: %lld"
+            "value" : "Nicht gesendet, Sportart oder Vorgaben von der Trainings-App nicht unterstützt: %lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not sent, sport not supported by the Workout app: %lld"
+            "value" : "Not sent, sport or targets not supported by the Workout app: %lld"
           }
         }
       }

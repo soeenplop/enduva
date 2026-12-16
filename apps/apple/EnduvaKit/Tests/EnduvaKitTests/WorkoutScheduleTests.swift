@@ -110,6 +110,8 @@ private func session(
     var removed: [UUID] = []
     var removedAll = 0
     var authorizationRequests = 0
+    /// Runs while a workout is being scheduled, once.
+    var whileScheduling: (() async -> Void)?
 
     func authorization() async -> WorkoutScheduleAuthorization { state }
 
@@ -124,6 +126,10 @@ private func session(
     func scheduled() async -> [ScheduledWorkoutEntry] { entries }
 
     func schedule(_ workout: PlannedWorkout) async {
+        if let whileScheduling {
+            self.whileScheduling = nil
+            await whileScheduling()
+        }
         scheduledWorkouts.append(workout)
         entries.append(.init(id: workout.id, day: workout.day))
     }
@@ -243,9 +249,50 @@ private func session(
         ]
         await model.setEnabled(true, sessions: fetch(sessions))
         #expect(scheduler.removed.isEmpty)
+        // The completed workout takes a slot but isn't counted or scheduled again.
         #expect(scheduler.entries.count == 2)
         #expect(scheduler.entries.first?.isComplete == true)
-        #expect(model.status == .synced(scheduled: 2, unsupported: 2))
+        #expect(scheduler.scheduledWorkouts.map(\.day) == ["2026-12-16"])
+        #expect(model.status == .synced(scheduled: 1, unsupported: 2))
+    }
+
+    @Test func prunesCompletedWorkoutsAfterAFewDays() async {
+        let model = model()
+        await model.bind(account: account)
+        let (old, recent) = (UUID(), UUID())
+        scheduler.entries = [
+            .init(id: old, day: "2026-12-11", isComplete: true), .init(id: recent, day: "2026-12-12", isComplete: true),
+        ]
+        scheduler.maxCount = 2
+        let run = UUID()
+        await model.setEnabled(true, sessions: fetch([session(run, date: "2026-12-16"), session(date: "2026-12-17")]))
+        #expect(scheduler.removed == [old])
+        #expect(scheduler.entries.map(\.id) == [recent, run])
+        #expect(model.status == .synced(scheduled: 1, unsupported: 0))
+    }
+
+    @Test func signOutOrTurningOffDuringASyncRemovesWhatItAdded() async {
+        let model = model()
+        await model.bind(account: account)
+        let sessions = [session(date: "2026-12-16"), session(date: "2026-12-17")]
+        scheduler.whileScheduling = { await model.clear() }
+        await model.setEnabled(true, sessions: fetch(sessions))
+        #expect(scheduler.entries.isEmpty)
+        #expect(model.status == .off)
+
+        await model.bind(account: account)
+        await model.setEnabled(true, sessions: fetch(sessions))
+        #expect(scheduler.entries.count == 2)
+        let other = [session(date: "2026-12-18")]
+        scheduler.whileScheduling = { await model.setEnabled(false, sessions: self.fetch(other)) }
+        await model.sync(sessions: fetch(other))
+        #expect(scheduler.entries.isEmpty)
+        #expect(model.status == .off)
+
+        // The next sync starts from an empty schedule.
+        await model.setEnabled(true, sessions: fetch(other))
+        #expect(scheduler.entries.count == 1)
+        #expect(model.status == .synced(scheduled: 1, unsupported: 0))
     }
 
     @Test func turningOffSignOutAndAccountSwitchRemoveTheWorkouts() async {

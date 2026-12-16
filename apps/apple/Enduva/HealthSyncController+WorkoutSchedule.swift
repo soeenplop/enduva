@@ -1,8 +1,8 @@
 import EnduvaKit
 import Foundation
 
-/// The Apple Watch workout schedule (task 4.4): synced on launch, on return to the foreground and after the app changes
-/// the plan; bound to the signed-in account, cleared on sign-out.
+/// The Apple Watch workout schedule (task 4.4): synced on launch, on return to the foreground, after the app changes
+/// the plan and when HealthKit wakes the app for a new workout; bound to the signed-in account, cleared on sign-out.
 extension HealthSyncController {
     /// The plan's sessions in the Workout app on the Apple Watch, one schedule per app.
     private static let appWorkoutSchedule = WorkoutScheduleModel(scheduler: WorkoutKitScheduler())
@@ -29,5 +29,12 @@ extension HealthSyncController {
     func syncWorkoutSchedule(auth: AuthModel) async {
         guard workoutSchedule.account != nil, workoutSchedule.account == auth.accountId else { return }
         await workoutSchedule.sync(sessions: plannedSessions(auth: auth))
+    }
+
+    /// After a HealthKit background launch the views haven't bound the account yet: binds it first, then syncs, so a
+    /// plan changed on the web (or a session done) reaches the Watch without opening the app.
+    func syncWorkoutScheduleInBackground(auth: AuthModel) async {
+        if workoutSchedule.account != auth.accountId { await workoutSchedule.bind(account: auth.accountId) }
+        await syncWorkoutSchedule(auth: auth)
     }
 }
