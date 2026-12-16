@@ -7,14 +7,17 @@ import { heldValues, RECORDING_GAP_S, type ActivityStream } from './stream.js';
  */
 export const DEFAULT_ZONE_FRACTIONS: readonly number[] = [0.6, 0.7, 0.8, 0.9];
 
+/** Number of bpm boundaries that split the five heart-rate zones (Z1–Z5). */
+export const HR_ZONE_BOUNDARY_COUNT = DEFAULT_ZONE_FRACTIONS.length;
+
 /**
  * Heart-rate zones are given as ascending boundaries in bpm: `n` boundaries define `n + 1` zones, where zone `i`
  * covers `[boundaries[i - 1], boundaries[i])`. The first zone is open downwards, the last upwards.
  */
 export type HeartRateZoneBoundaries = readonly number[];
 
-/** How the zone boundaries were derived. */
-export type HeartRateZoneBasis = 'hr_reserve' | 'max_hr' | 'observed_max_hr';
+/** How the zone boundaries were derived (`custom` when set explicitly by the user). */
+export type HeartRateZoneBasis = 'custom' | 'hr_reserve' | 'max_hr' | 'observed_max_hr';
 
 /** Time spent in a single heart-rate zone. */
 export interface HeartRateZoneBucket {
@@ -50,6 +53,8 @@ export interface HeartRateZoneOptions {
   readonly isHrRestEstimated?: boolean | undefined;
   /** Fallback max HR from the activity summary when the stream is too short for a 5-second rolling mean. */
   readonly maxHeartRateFallback?: number | null | undefined;
+  /** User-set ascending bpm boundaries splitting Z1–Z5; overrides percentage-based derivation when valid. */
+  readonly boundaries?: readonly number[] | undefined;
   readonly fractions?: readonly number[] | undefined;
   readonly maxGapS?: number | undefined;
 }
@@ -88,6 +93,19 @@ export const VALID_HR_SAMPLE_BPM = { min: 30, max: 250 } as const;
 const isValidHrSample = (bpm: number | null | undefined): bpm is number =>
   bpm != null && Number.isFinite(bpm) && bpm >= VALID_HR_SAMPLE_BPM.min && bpm <= VALID_HR_SAMPLE_BPM.max;
 
+/** Whether `boundaries` is a valid four-boundary ascending bpm split for Z1–Z5. */
+export function isValidHeartRateZoneBoundaries(
+  boundaries: readonly number[] | null | undefined,
+): boundaries is readonly number[] {
+  if (!boundaries || boundaries.length !== HR_ZONE_BOUNDARY_COUNT) return false;
+  for (let i = 0; i < boundaries.length; i++) {
+    const value = boundaries[i]!;
+    if (!isValidHrSample(value)) return false;
+    if (i > 0 && value <= boundaries[i - 1]!) return false;
+  }
+  return true;
+}
+
 /**
  * Seconds spent in each zone (`boundaries.length + 1` entries). Each valid heart-rate sample is held until the next
  * one; invalid samples outside `VALID_HR_SAMPLE_BPM` are treated as missing (`null`), and spans longer than `maxGapS`
@@ -123,9 +141,10 @@ function fallbackObservedHrMax(stream: ActivityStream, maxHeartRateFallback?: nu
 
 /**
  * Computes an activity's heart-rate zone distribution from its stream and active HR thresholds:
- * 1. Karvonen heart-rate reserve (`hr_reserve`) when both `hrMax` and `hrRest` (`0 < hrRest < hrMax`) are available.
- * 2. Percentage of maximum heart rate (`max_hr`) when `hrMax` is available without `hrRest`.
- * 3. Observed peak heart rate from the stream (`observed_max_hr`, marked `isEstimate: true`) when no HRmax threshold
+ * 1. User-set bpm boundaries (`custom`, `isEstimate: false`) when `boundaries` is a valid four-boundary split.
+ * 2. Karvonen heart-rate reserve (`hr_reserve`) when both `hrMax` and `hrRest` (`0 < hrRest < hrMax`) are available.
+ * 3. Percentage of maximum heart rate (`max_hr`) when `hrMax` is available without `hrRest`.
+ * 4. Observed peak heart rate from the stream (`observed_max_hr`, marked `isEstimate: true`) when no HRmax threshold
  *    is configured, returning `null` if no plausible heart-rate data exists or no zoned duration is recorded.
  */
 export function heartRateZoneDistribution(
@@ -142,7 +161,25 @@ export function heartRateZoneDistribution(
   let hrRest: number | null = null;
   let boundaries: HeartRateZoneBoundaries;
 
-  if (options.hrMax !== undefined && Number.isFinite(options.hrMax) && options.hrMax > 0) {
+  if (isValidHeartRateZoneBoundaries(options.boundaries)) {
+    basis = 'custom';
+    isEstimate = false;
+    boundaries = options.boundaries;
+    const configuredMax =
+      options.hrMax !== undefined && Number.isFinite(options.hrMax) && options.hrMax > 0 ? options.hrMax : null;
+    hrMax =
+      configuredMax ??
+      fallbackObservedHrMax(stream, options.maxHeartRateFallback) ??
+      boundaries[boundaries.length - 1]!;
+    if (
+      options.hrRest !== undefined &&
+      Number.isFinite(options.hrRest) &&
+      options.hrRest > 0 &&
+      options.hrRest < hrMax
+    ) {
+      hrRest = options.hrRest;
+    }
+  } else if (options.hrMax !== undefined && Number.isFinite(options.hrMax) && options.hrMax > 0) {
     hrMax = options.hrMax;
     if (
       options.hrRest !== undefined &&

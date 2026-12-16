@@ -1,5 +1,15 @@
 import type { ActivityStream, EnduranceSport } from '../activity/stream.js';
-import { hrTss, srpeLoad, sTss, type LoadMethod, type SessionLoad, type Thresholds } from './methods.js';
+import {
+  DEFAULT_RESTING_HR,
+  hrTss,
+  srpeLoad,
+  sTss,
+  type LoadMethod,
+  type SessionLoad,
+  type ThresholdKey,
+  type Thresholds,
+  usesEstimate,
+} from './methods.js';
 import { rTss } from './rtss.js';
 import type { Sex } from '../nutrition/energy.js';
 import { type LoadModel, toTrimpScale, trimpExp } from './trimp.js';
@@ -89,4 +99,41 @@ export function sessionLoad(
     fallback ??= result;
   }
   return fallback;
+}
+
+/** One threshold value that went into a session's load, with whether it was auto-estimated (or defaulted). */
+export interface AppliedLoadThreshold {
+  readonly key: ThresholdKey;
+  readonly value: number;
+  readonly isEstimate: boolean;
+}
+
+/**
+ * The thresholds a chosen `LoadMethod` used to score a session (#699, ADR-0006 → Per-activity transparency).
+ * `trimp` and `hrtss` fall back to `DEFAULT_RESTING_HR` (60 bpm, marked `isEstimate: true`) when no resting HR is
+ * known; `srpe_if` uses only the session's RPE.
+ */
+export function appliedLoadThresholds(method: LoadMethod, thresholds: Thresholds): readonly AppliedLoadThreshold[] {
+  const entry = (key: ThresholdKey): AppliedLoadThreshold | null => {
+    const value = thresholds[key];
+    if (value === undefined) return null;
+    return { key, value, isEstimate: usesEstimate(thresholds, [key]) };
+  };
+  const rest = (): AppliedLoadThreshold => ({
+    key: 'hrRest',
+    value: thresholds.hrRest ?? DEFAULT_RESTING_HR,
+    isEstimate: thresholds.hrRest === undefined || usesEstimate(thresholds, ['hrRest']),
+  });
+  switch (method) {
+    case 'trimp':
+      return [entry('hrMax'), rest()].filter((item): item is AppliedLoadThreshold => item !== null);
+    case 'hrtss':
+      return [entry('lthr'), rest()].filter((item): item is AppliedLoadThreshold => item !== null);
+    case 'rtss':
+      return [entry('thresholdSpeedMps')].filter((item): item is AppliedLoadThreshold => item !== null);
+    case 'stss':
+      return [entry('cssMps')].filter((item): item is AppliedLoadThreshold => item !== null);
+    case 'srpe_if':
+      return [];
+  }
 }

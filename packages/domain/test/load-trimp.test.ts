@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   adaptationDecision,
+  appliedLoadThresholds,
   type ActivityStream,
   dailyLoadSeries,
   DEFAULT_HRR_AT_THRESHOLD,
@@ -169,5 +170,27 @@ describe('form bands scale with the model', () => {
     expect(day!.tsb).toBe(54 - 87);
     expect(day!.ctl).toBeCloseTo(54 + (181 - 54) / 42, 10);
     expect(day!.atl).toBeCloseTo(87 + (181 - 87) / 7, 10);
+  });
+
+  test('appliedLoadThresholds reports exact thresholds and default resting HR estimates per method', () => {
+    expect(appliedLoadThresholds('trimp', { hrMax: 190, hrRest: 50, estimated: ['hrMax'] })).toEqual([
+      { key: 'hrMax', value: 190, isEstimate: true },
+      { key: 'hrRest', value: 50, isEstimate: false },
+    ]);
+    expect(appliedLoadThresholds('trimp', { hrMax: 190 })).toEqual([
+      { key: 'hrMax', value: 190, isEstimate: false },
+      { key: 'hrRest', value: 60, isEstimate: true },
+    ]);
+    expect(appliedLoadThresholds('hrtss', { lthr: 170 })).toEqual([
+      { key: 'lthr', value: 170, isEstimate: false },
+      { key: 'hrRest', value: 60, isEstimate: true },
+    ]);
+    expect(appliedLoadThresholds('rtss', { thresholdSpeedMps: 4.1, estimated: ['thresholdSpeedMps'] })).toEqual([
+      { key: 'thresholdSpeedMps', value: 4.1, isEstimate: true },
+    ]);
+    expect(appliedLoadThresholds('stss', { cssMps: 1.25 })).toEqual([
+      { key: 'cssMps', value: 1.25, isEstimate: false },
+    ]);
+    expect(appliedLoadThresholds('srpe_if', { hrMax: 190, lthr: 170 })).toEqual([]);
   });
 });
