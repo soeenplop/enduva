@@ -114,6 +114,7 @@ import Observation
         guard case .preview(let plan) = phase else { return nil }
         phase = .keeping(plan)
         keepFailed = false
+        discardFailed = false
         do {
             try await requests.accept(plan.id)
             phase = .editing

@@ -285,8 +285,13 @@ import Testing
     }
 
     @Test func keepsTheResumeOfferOnScreenWhileDiscardingIt() async throws {
+        struct DiscardSnapshot {
+            let phase: PlanGenerationModel.Phase
+            let plan: GeneratedPlan?
+            let busy: Bool
+        }
         let draft = PlanGenerationModelTests.earlier()
-        var duringDiscard: (phase: PlanGenerationModel.Phase, plan: GeneratedPlan?, busy: Bool)?
+        var duringDiscard: DiscardSnapshot?
         var model: PlanGenerationModel?
         model = PlanGenerationModel(
             today: "2030-01-07",
@@ -296,7 +301,7 @@ import Testing
                     let current = try #require(model)
                     // Continuing while discarding is in flight does not switch to the preview.
                     current.continueDraft()
-                    duringDiscard = (current.phase, current.plan, current.isBusy)
+                    duringDiscard = DiscardSnapshot(phase: current.phase, plan: current.plan, busy: current.isBusy)
                 },
                 draft: { draft },
                 accept: { _ in }))
