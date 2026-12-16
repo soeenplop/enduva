@@ -151,6 +151,12 @@ jobs:
         if: env.E2E_WEB == 'true'
         with:
           version: 3.2.0
+      # The stacks' host ports (supabase/config.toml 54320-54329, the application database 54340) lie in Linux's
+      # ephemeral range, so an outgoing connection could hold one and `docker` fails with "address already in use".
+      # Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local stacks' ports
+        if: env.E2E_WEB == 'true'
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54349
       # The application database (db/compose.yaml: bootstrap, migrations, seed) and, from the Supabase stack, Auth,
       # Mailpit and Storage with its buckets (ADR-0010); the rest of the Supabase stack stays off.
       - name: Start the local stacks
