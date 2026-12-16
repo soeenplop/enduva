@@ -7,7 +7,7 @@ import type {
   WeeklySummary,
   WorkoutSummary,
 } from '@enduva/api-client';
-import { createElement, type ReactNode } from 'react';
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActivityRow } from '../src/activities/model';
@@ -34,7 +34,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   },
 }));
 
-const { SyncPill, TodayCards } = await import('../src/today/TodayCards');
+const { SlotState, SyncPill, TodayCards } = await import('../src/today/TodayCards');
 
 const today = '2026-12-15';
 
@@ -158,6 +158,7 @@ describe('TodayCards', () => {
       },
       nutrition: { day: diaryDay(3, 1250), target },
       recent,
+      retry: () => {},
     });
     // Form and weekly goal.
     expect(html).toContain('-12');
@@ -195,6 +196,7 @@ describe('TodayCards', () => {
       plan: { hasPlan: false, sessions: [], adaptations: [] },
       nutrition: { day: diaryDay(0, 0), target: undefined },
       recent: [],
+      retry: () => {},
     });
     expect(html).toContain('No training data yet');
     expect(html).toContain('href="/endurance/upload"');
@@ -216,11 +218,24 @@ describe('TodayCards', () => {
       plan: { hasPlan: true, sessions: [plannedSession({ date: '2026-12-16' })], adaptations: [] },
       nutrition: 'error',
       recent: 'loading',
+      retry: () => {},
     });
     expect(html).toContain('Nothing planned today.');
     expect(html).not.toContain('href="/plan/new"');
     expect(html).toContain('Loading…');
     expect(html).toContain('couldn’t be loaded');
+    // A failed card offers a retry of its own.
+    expect(html.match(/<button[^>]*>Try again<\/button>/g)).toHaveLength(1);
+  });
+
+  it('wires the retry button to the card’s retry', () => {
+    const retry = vi.fn();
+    const element = SlotState({ slot: 'error', retry });
+    const button = Children.toArray((element.props as { children: ReactNode }).children).find(
+      (child): child is ReactElement<{ onClick: () => void }> => isValidElement(child) && child.type === 'button',
+    );
+    button!.props.onClick();
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it('asks for the health-data consent instead of showing health data', () => {
@@ -231,6 +246,7 @@ describe('TodayCards', () => {
       plan: { hasPlan: false, sessions: [], adaptations: [] },
       nutrition: 'consent',
       recent: 'consent',
+      retry: () => {},
     });
     expect(html.match(/href="\/profile#consent-title"/g)).toHaveLength(3);
     expect(html).toContain('No training plan yet.');
@@ -247,11 +263,18 @@ describe('SyncPill', () => {
       consentRequired: false,
       ...overrides,
     }) as HevyStatus;
-  const pill = (status: HevyStatus | undefined) => renderToStaticMarkup(createElement(SyncPill, { hevy: status }));
+  const pill = (status: HevyStatus | undefined, healthImport?: string) =>
+    renderToStaticMarkup(createElement(SyncPill, { hevy: status, healthImport }));
 
-  it('shows Hevy’s last sync while connected and nothing otherwise', () => {
+  it('shows Hevy’s last sync while connected', () => {
     expect(pill(hevy({}))).toContain('Hevy synced');
     expect(pill(hevy({ syncError: 'invalid_key' }))).toContain('Hevy sync needs attention');
+    expect(pill(hevy({}), '2026-12-15T09:00:00Z')).toContain('Hevy synced');
+  });
+
+  it('shows the latest Apple Health import without Hevy, and nothing without either', () => {
+    expect(pill(undefined, '2026-12-15T09:00:00Z')).toContain('Apple Health: last import');
+    expect(pill(hevy({ connected: false }), '2026-12-15T09:00:00Z')).toContain('href="/endurance"');
     expect(pill(hevy({ connected: false }))).toBe('');
     expect(pill(undefined)).toBe('');
   });

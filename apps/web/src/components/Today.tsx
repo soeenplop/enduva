@@ -8,12 +8,12 @@ import { browserTimeZone } from '../nutrition/DiaryUi';
 import { diaryDayQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { planWeekQuery } from '../plan/queries';
-import { localToday, mondayOf } from '../plan/week';
+import { planDayQuery } from '../plan/queries';
+import { localToday } from '../plan/week';
 import { workoutPagesQuery } from '../strength/queries';
 import { weeklySummaryQuery } from '../summary/queries';
-import { recentSessions, sessionDays, weekMomentum } from '../today/model';
-import { type Slot, SyncPill, TodayCards, type TodayData } from '../today/TodayCards';
+import { lastHealthImport, recentSessions, weekMomentum } from '../today/model';
+import { type Slot, SyncPill, type TodayCard, TodayCards, type TodayData } from '../today/TodayCards';
 import { CaptureButton } from './CaptureButton';
 import { PageHeader } from './PageHeader';
 
@@ -71,11 +71,11 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
   // Wait for the consents before reading health data; only a failed load leaves the decision to the API.
   const on = today !== null && !consents.isPending && health;
   const day = today ?? '2000-01-01';
-  const monday = mondayOf(day);
   const timeZone = today === null ? 'UTC' : browserTimeZone();
 
   const summary = useQuery({ ...weeklySummaryQuery(userId, day), enabled: on });
-  const plan = useQuery({ ...planWeekQuery(userId, monday), enabled: today !== null });
+  // Only today's sessions: the plan calendar's weeks start on Monday, the form card's on the user's week start (#680).
+  const plan = useQuery({ ...planDayQuery(userId, day), enabled: today !== null });
   const diary = useQuery({ ...diaryDayQuery(userId, day), enabled: on });
   const targets = useQuery({ ...targetsQuery(userId, day), enabled: on });
   const activities = useInfiniteQuery({ ...activityPagesQuery(userId, {}), enabled: on });
@@ -93,20 +93,14 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
   const recent =
     activityRows === undefined || workoutRows === undefined ? undefined : recentSessions(activityRows, workoutRows);
   const momentum =
-    weekSummary === undefined || activityRows === undefined || workoutRows === undefined
-      ? undefined
-      : weekMomentum(sessionDays([...activityRows, ...workoutRows], timeZone), weekSummary.weekStart, day);
+    weekSummary === undefined ? undefined : weekMomentum(weekSummary.training.trainingDays, weekSummary.weekStart, day);
   const diaryDay = loaded(diary.data);
   const targetAnswer = loaded(targets.data);
 
   const data: TodayData = {
     today: day,
     timeZone,
-    week: !health
-      ? 'consent'
-      : activities.isError || workouts.isError
-        ? 'error'
-        : slotOf(summary, weekSummary && momentum && { summary: weekSummary, momentum }),
+    week: !health ? 'consent' : slotOf(summary, weekSummary && momentum && { summary: weekSummary, momentum }),
     plan: plan.isError ? 'error' : (loaded(plan.data) ?? 'loading'),
     nutrition: !health
       ? 'consent'
@@ -120,6 +114,12 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
         : workouts.data?.pages[0] === 'consent_required'
           ? 'consent'
           : (recent ?? 'loading'),
+    retry: (card: TodayCard) => {
+      const queries = { week: [summary], plan: [plan], nutrition: [diary, targets], recent: [activities, workouts] }[
+        card
+      ];
+      for (const query of queries) void query.refetch();
+    },
   };
 
   return (
@@ -130,7 +130,10 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
         subtitle={date}
         actions={
           <>
-            <SyncPill hevy={loaded(hevy.data)} />
+            <SyncPill
+              hevy={loaded(hevy.data)}
+              healthImport={activityRows === undefined ? undefined : lastHealthImport(activityRows)}
+            />
             <span className="hidden lg:contents">
               <CaptureButton />
             </span>

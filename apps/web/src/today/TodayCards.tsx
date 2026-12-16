@@ -19,6 +19,9 @@ import { formState, type MomentumDay, type RecentSession, share, todaysSessions 
 /** A card's data: loaded, still loading, failed, or hidden for want of the health-data consent. */
 export type Slot<T> = T | 'loading' | 'error' | 'consent';
 
+/** The overview's cards that load data. */
+export type TodayCard = 'week' | 'plan' | 'nutrition' | 'recent';
+
 export interface TodayData {
   /** Today in the browser's time zone, `YYYY-MM-DD`. */
   readonly today: string;
@@ -27,6 +30,8 @@ export interface TodayData {
   readonly plan: Slot<PlanWeek>;
   readonly nutrition: Slot<{ readonly day: DiaryDay; readonly target: DailyNutritionTarget | undefined }>;
   readonly recent: Slot<RecentSession[]>;
+  /** Loads a failed card again. */
+  readonly retry: (card: TodayCard) => void;
 }
 
 const cardBox = 'rounded-lg border border-border bg-surface p-4 lg:p-6';
@@ -42,8 +47,8 @@ const number = (value: number, digits = 0) =>
 const signed = (value: number) =>
   new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0, signDisplay: 'exceptZero' }).format(value);
 
-/** What a card shows while its data isn't there: loading, failed, or the consent hint. */
-function SlotState({ slot }: Readonly<{ slot: 'loading' | 'error' | 'consent' }>) {
+/** What a card shows while its data isn't there: loading, failed (with a retry), or the consent hint. */
+export function SlotState({ slot, retry }: Readonly<{ slot: 'loading' | 'error' | 'consent'; retry: () => void }>) {
   if (slot === 'loading')
     return (
       <p role="status" className="text-small text-muted">
@@ -52,9 +57,14 @@ function SlotState({ slot }: Readonly<{ slot: 'loading' | 'error' | 'consent' }>
     );
   if (slot === 'error')
     return (
-      <p role="alert" className="text-small text-danger">
-        {m.today_error()}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p role="alert" className="text-small text-danger">
+          {m.today_error()}
+        </p>
+        <button type="button" onClick={retry} className={`${textLink} min-h-11`}>
+          {m.error_retry()}
+        </button>
+      </div>
     );
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted">
@@ -68,17 +78,30 @@ function SlotState({ slot }: Readonly<{ slot: 'loading' | 'error' | 'consent' }>
 
 const isReady = <T,>(slot: Slot<T>): slot is T => slot !== 'loading' && slot !== 'error' && slot !== 'consent';
 
-/** The sync state in the header: Hevy's last sync while it is connected; nothing else reports a sync to the server. */
-export function SyncPill({ hevy }: Readonly<{ hevy: HevyStatus | undefined }>) {
-  if (hevy === undefined || !hevy.connected) return null;
+const dateTime = (iso: string) =>
+  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
+
+/**
+ * The sync state in the header: Hevy's last sync while it is connected, else when the latest Apple Health activity
+ * reached the server (`healthImport`), the closest the server knows to an Apple Health sync.
+ */
+export function SyncPill({
+  hevy,
+  healthImport,
+}: Readonly<{ hevy: HevyStatus | undefined; healthImport: string | undefined }>) {
+  if (hevy === undefined || !hevy.connected) {
+    if (healthImport === undefined) return null;
+    return (
+      <Link to="/endurance" className={`${pill} hover:bg-surface-strong`}>
+        <span aria-hidden="true" className="size-2 rounded-pill bg-success" />
+        {m.today_sync_health({ time: dateTime(healthImport) })}
+      </Link>
+    );
+  }
   const state = hevySyncState(hevy);
   const ok = typeof state === 'object';
   const text = ok
-    ? m.today_sync_hevy({
-        time: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(
-          new Date(state.syncedAt),
-        ),
-      })
+    ? m.today_sync_hevy({ time: dateTime(state.syncedAt) })
     : state === 'importing'
       ? m.today_sync_hevy_importing()
       : m.today_sync_hevy_issue();
@@ -93,7 +116,7 @@ export function SyncPill({ hevy }: Readonly<{ hevy: HevyStatus | undefined }>) {
   );
 }
 
-function FormCard({ week }: Readonly<{ week: TodayData['week'] }>) {
+function FormCard({ week, retry }: Readonly<{ week: TodayData['week']; retry: () => void }>) {
   return (
     <article
       aria-labelledby="today-form"
@@ -107,7 +130,7 @@ function FormCard({ week }: Readonly<{ week: TodayData['week'] }>) {
           <Icon name="ecgHeart" size={24} />
         </span>
       </div>
-      {isReady(week) ? <FormBody {...week} /> : <SlotState slot={week} />}
+      {isReady(week) ? <FormBody {...week} /> : <SlotState slot={week} retry={retry} />}
       <Link to="/summary" className={`${textLink} self-start`}>
         {m.today_week_link()}
       </Link>
@@ -187,6 +210,7 @@ function SessionCard({
   sessions,
   hasPlan,
   adapted,
+  retry,
   extra,
 }: Readonly<{
   label: string;
@@ -195,6 +219,7 @@ function SessionCard({
   sessions: Slot<PlannedSession[]>;
   hasPlan: boolean;
   adapted: ReadonlySet<string>;
+  retry: () => void;
   extra?: ReactNode;
 }>) {
   return (
@@ -205,7 +230,7 @@ function SessionCard({
           <Icon name={icon} />
         </h2>
         {!isReady(sessions) ? (
-          <SlotState slot={sessions} />
+          <SlotState slot={sessions} retry={retry} />
         ) : sessions.length === 0 ? (
           <p className="text-small text-muted">{hasPlan ? m.today_session_none() : m.today_no_plan()}</p>
         ) : (
@@ -245,7 +270,7 @@ function SessionCard({
   );
 }
 
-function SessionCards({ plan, today }: Readonly<{ plan: TodayData['plan']; today: string }>) {
+function SessionCards({ plan, today, retry }: Readonly<{ plan: TodayData['plan']; today: string; retry: () => void }>) {
   const sessions = isReady(plan) ? todaysSessions(plan.sessions, today) : { endurance: plan, strength: plan };
   const adapted = new Set(isReady(plan) ? plan.adaptations.flatMap((a) => a.changes.map((c) => c.sessionId)) : []);
   const hasPlan = isReady(plan) && plan.hasPlan;
@@ -258,6 +283,7 @@ function SessionCards({ plan, today }: Readonly<{ plan: TodayData['plan']; today
         sessions={sessions.endurance}
         hasPlan={hasPlan}
         adapted={adapted}
+        retry={retry}
       />
       <SessionCard
         label={m.today_strength()}
@@ -266,6 +292,7 @@ function SessionCards({ plan, today }: Readonly<{ plan: TodayData['plan']; today
         sessions={sessions.strength}
         hasPlan={hasPlan}
         adapted={adapted}
+        retry={retry}
         extra={
           <Link to="/strength/log" className={textLink}>
             {m.today_strength_log()}
@@ -282,7 +309,7 @@ const macros = [
   { key: 'fat', target: 'fatG', label: m.today_fat },
 ] as const;
 
-function NutritionCard({ nutrition }: Readonly<{ nutrition: TodayData['nutrition'] }>) {
+function NutritionCard({ nutrition, retry }: Readonly<{ nutrition: TodayData['nutrition']; retry: () => void }>) {
   const ready = isReady(nutrition);
   const totals = ready ? nutrition.day.totals : undefined;
   const target = ready ? nutrition.target : undefined;
@@ -306,7 +333,7 @@ function NutritionCard({ nutrition }: Readonly<{ nutrition: TodayData['nutrition
         )}
       </div>
       {!ready ? (
-        <SlotState slot={nutrition} />
+        <SlotState slot={nutrition} retry={retry} />
       ) : (
         <>
           {target !== undefined && (
@@ -401,7 +428,11 @@ function RecentItem({ item, timeZone }: Readonly<{ item: RecentSession; timeZone
   );
 }
 
-function RecentCard({ recent, timeZone }: Readonly<{ recent: TodayData['recent']; timeZone: string }>) {
+function RecentCard({
+  recent,
+  timeZone,
+  retry,
+}: Readonly<{ recent: TodayData['recent']; timeZone: string; retry: () => void }>) {
   const empty = isReady(recent) && recent.length === 0;
   return (
     <section aria-labelledby="recent-title" className={`${cardBox} flex flex-col gap-2`}>
@@ -416,7 +447,7 @@ function RecentCard({ recent, timeZone }: Readonly<{ recent: TodayData['recent']
         )}
       </div>
       {!isReady(recent) ? (
-        <SlotState slot={recent} />
+        <SlotState slot={recent} retry={retry} />
       ) : empty ? (
         <>
           <p className="text-small text-muted">{m.today_recent_empty()}</p>
@@ -449,13 +480,13 @@ export function TodayCards({ data }: Readonly<{ data: TodayData }>) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-8">
       <div className="grid items-stretch gap-4 lg:grid-cols-12 lg:gap-6">
-        <FormCard week={data.week} />
+        <FormCard week={data.week} retry={() => data.retry('week')} />
         <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7 lg:gap-6">
-          <SessionCards plan={data.plan} today={data.today} />
-          <NutritionCard nutrition={data.nutrition} />
+          <SessionCards plan={data.plan} today={data.today} retry={() => data.retry('plan')} />
+          <NutritionCard nutrition={data.nutrition} retry={() => data.retry('nutrition')} />
         </div>
       </div>
-      <RecentCard recent={data.recent} timeZone={data.timeZone} />
+      <RecentCard recent={data.recent} timeZone={data.timeZone} retry={() => data.retry('recent')} />
     </div>
   );
 }
