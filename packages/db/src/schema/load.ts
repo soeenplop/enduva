@@ -24,7 +24,9 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
 export const thresholdSources = ['auto', 'user'] as const;
-export const loadMethods = ['hrtss', 'rtss', 'stss', 'srpe_if'] as const;
+export const loadMethods = ['trimp', 'hrtss', 'rtss', 'stss', 'srpe_if'] as const;
+/** The scale of a user's loads (`profiles.load_model`, #699): Banister's TRIMP^exp or the TSS family. */
+export const loadModels = ['trimp', 'tss'] as const;
 
 /**
  * A user's thresholds from `valid_from` on (ADR-0006 → Threshold auto-estimation). `user` rows are the user's
@@ -119,6 +121,8 @@ export const workoutLoad = app.table(
     method: text('method', { enum: loadMethods }),
     intensityFactor: doublePrecision('intensity_factor'),
     workoutVersion: bigint('workout_version', { mode: 'number' }).notNull(),
+    /** The user's load model at the last computation (#699); a row of another model (or none) is stale. */
+    loadModel: text('load_model', { enum: loadModels }),
     /** The workout's local start day at the last computation, so a moved or deleted workout marks its old day. */
     localDate: date('local_date', { mode: 'string' }),
     computedAt: timestamptz('computed_at').notNull().defaultNow(),
@@ -128,6 +132,7 @@ export const workoutLoad = app.table(
       'cascade',
     ),
     check('workout_load_method_check', sql`${t.method} in (${inList(loadMethods)})`),
+    check('workout_load_load_model_check', sql`${t.loadModel} in (${inList(loadModels)})`),
     check(
       'workout_load_value_check',
       sql`(${t.loadValue} is null) = (${t.method} is null) and (${t.loadValue} is null) = (${t.intensityFactor} is null)
@@ -172,6 +177,18 @@ export const trainingLoadRecompute = app.table('training_load_recompute', {
  * draining `training_load_recompute` cannot consume it. The job computes the missing loads, then removes the row.
  */
 export const workoutLoadBackfill = app.table('workout_load_backfill', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => profiles.userId, { onDelete: 'cascade' }),
+});
+
+/**
+ * A user whose stored loads and series must be rebuilt from the start because the way loads are computed changed (#699:
+ * TRIMP^exp as the default, hrTSS for runs, `1/τ`). Only the recompute job that knows the new rules reads it, so an
+ * older worker draining `training_load_recompute` during a deploy cannot consume it. The job recomputes every stale
+ * load and the whole series, then removes the row; working it twice gives the same result.
+ */
+export const trainingLoadRebuild = app.table('training_load_rebuild', {
   userId: uuid('user_id')
     .primaryKey()
     .references(() => profiles.userId, { onDelete: 'cascade' }),

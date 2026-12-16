@@ -68,6 +68,10 @@ export const profiles = app.table(
       .notNull()
       .default('user'),
     onboardingCompletedAt: timestamptz('onboarding_completed_at'),
+    /** The scale of the user's training load (#699): Banister's TRIMP^exp (default) or the TSS family (ADR-0006). */
+    loadModel: text('load_model', { enum: ['trimp', 'tss'] })
+      .notNull()
+      .default('trimp'),
     /** Training goals picked in onboarding (task 0.13a), any subset of `profileGoals`. */
     goals: text('goals', { enum: profileGoals })
       .array()
@@ -82,6 +86,7 @@ export const profiles = app.table(
     check('profiles_height_cm_check', sql`${t.heightCm} between 50 and 300`),
     check('profiles_locale_check', sql`${t.locale} in ('de', 'en')`),
     check('profiles_role_check', sql`${t.role} in ('user', 'admin')`),
+    check('profiles_load_model_check', sql`${t.loadModel} in ('trimp', 'tss')`),
     check(
       'profiles_goals_check',
       sql`${t.goals} <@ array[${sql.raw(profileGoals.map((goal) => `'${goal}'`).join(', '))}]::text[]`,

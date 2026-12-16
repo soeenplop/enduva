@@ -203,6 +203,7 @@ describe('schema app', () => {
       'sync_entities',
       'sync_mutations',
       'sync_state',
+      'training_load_rebuild',
       'training_load_recompute',
       'training_plans',
       'user_settings',
@@ -604,7 +605,7 @@ describe('table grants', () => {
       'enduva_api INSERT app.plan_adaptations(plan_id, trigger, user_id, week_start)',
       'enduva_api INSERT app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, id, kind, notes, original_date, plan_id, routine_id, sort_order, sport, status, targets, title, user_id)',
       'enduva_api INSERT app.privacy_zones(center_lat, center_lng, label, radius_m, user_id)',
-      'enduva_api INSERT app.profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, onboarding_completed_at, sex, time_zone, user_id)',
+      'enduva_api INSERT app.profiles(avatar_path, birth_date, display_name, goals, height_cm, load_model, locale, onboarding_completed_at, sex, time_zone, user_id)',
       'enduva_api INSERT app.recipes(id, ingredients, name, servings, total_grams, user_id)',
       'enduva_api INSERT app.routine_folders(id, name, sort_order, user_id)',
       'enduva_api INSERT app.routines(exercises, folder_id, id, name, notes, sort_order, user_id)',
@@ -618,7 +619,7 @@ describe('table grants', () => {
       'enduva_api INSERT app.water_entries(amount_ml, date, id, user_id)',
       'enduva_api INSERT app.workout_analyses(requested_at, status, user_id, workout_id)',
       'enduva_api INSERT app.workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
-      'enduva_api INSERT app.workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
+      'enduva_api INSERT app.workout_load(computed_at, intensity_factor, load_model, load_value, local_date, method, user_id, workout_id, workout_version)',
       'enduva_api INSERT app.workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rir, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
       'enduva_api INSERT app.workouts(avg_heart_rate, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, id, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title, user_id)',
       'enduva_api INSERT privacy_log.events(id, payload, type, user_id)',
@@ -720,7 +721,7 @@ describe('table grants', () => {
       'enduva_api UPDATE app.plan_adaptations(requested_at, status, trigger)',
       'enduva_api UPDATE app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, date, kind, notes, original_date, routine_id, sort_order, sport, status, targets, title)',
       'enduva_api UPDATE app.privacy_zones(center_lat, center_lng, label, radius_m)',
-      'enduva_api UPDATE app.profiles(avatar_path, birth_date, display_name, food_search, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
+      'enduva_api UPDATE app.profiles(avatar_path, birth_date, display_name, food_search, goals, height_cm, load_model, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
       'enduva_api UPDATE app.recipes(deleted_at, ingredients, name, servings, total_grams)',
       'enduva_api UPDATE app.routine_folders(deleted_at, name, sort_order)',
       'enduva_api UPDATE app.routines(deleted_at, exercises, folder_id, name, notes, sort_order)',
@@ -733,7 +734,7 @@ describe('table grants', () => {
       'enduva_api UPDATE app.water_entries(amount_ml, date, deleted_at)',
       'enduva_api UPDATE app.workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_api UPDATE app.workout_exercises(deleted_at, exercise_id, notes, sort_order, superset_group, workout_id)',
-      'enduva_api UPDATE app.workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
+      'enduva_api UPDATE app.workout_load(computed_at, intensity_factor, load_model, load_value, local_date, method, workout_version)',
       'enduva_api UPDATE app.workout_sets(completed_at, deleted_at, distance_m, duration_s, kind, reps, rir, rpe, sort_order, weight_kg, workout_exercise_id)',
       'enduva_api UPDATE app.workouts(avg_heart_rate, deleted_at, ended_at, energy_kcal, healthkit_save_owner, healthkit_status, healthkit_workout_uuid, max_heart_rate, notes, recording_mode, routine_id, rpe, source, started_at, time_zone, title)',
       'enduva_definer DELETE app.activities(*)',
@@ -827,6 +828,7 @@ describe('table grants', () => {
       'enduva_worker DELETE app.routine_folders(*)',
       'enduva_worker DELETE app.routines(*)',
       'enduva_worker DELETE app.sync_mutations(*)',
+      'enduva_worker DELETE app.training_load_rebuild(*)',
       'enduva_worker DELETE app.training_load_recompute(*)',
       'enduva_worker DELETE app.vo2max_estimates(*)',
       'enduva_worker DELETE app.vo2max_readings(*)',
@@ -856,7 +858,7 @@ describe('table grants', () => {
       'enduva_worker INSERT app.vo2max_estimates(activity_id, activity_version, computed_at, method, user_id, value)',
       'enduva_worker INSERT app.workout_analyses(requested_at, status, user_id, workout_id)',
       'enduva_worker INSERT app.workout_exercises(exercise_id, id, notes, sort_order, superset_group, user_id, workout_id)',
-      'enduva_worker INSERT app.workout_load(computed_at, intensity_factor, load_value, local_date, method, user_id, workout_id, workout_version)',
+      'enduva_worker INSERT app.workout_load(computed_at, intensity_factor, load_model, load_value, local_date, method, user_id, workout_id, workout_version)',
       'enduva_worker INSERT app.workout_sets(completed_at, distance_m, duration_s, id, kind, reps, rpe, sort_order, user_id, weight_kg, workout_exercise_id)',
       'enduva_worker INSERT app.workouts(ended_at, healthkit_save_owner, id, notes, recording_mode, source, started_at, time_zone, title, user_id)',
       'enduva_worker INSERT privacy_log.events(id, payload, type, user_id)',
@@ -907,6 +909,7 @@ describe('table grants', () => {
       'enduva_worker SELECT app.routines(*)',
       'enduva_worker SELECT app.sync_mutations(*)',
       'enduva_worker SELECT app.sync_state(*)',
+      'enduva_worker SELECT app.training_load_rebuild(*)',
       'enduva_worker SELECT app.training_load_recompute(*)',
       'enduva_worker SELECT app.training_plans(*)',
       'enduva_worker SELECT app.user_settings(*)',
@@ -946,7 +949,7 @@ describe('table grants', () => {
       'enduva_worker UPDATE app.overall_analyses(completed_at, input_summary, locale, model_id, output, prompt, status)',
       'enduva_worker UPDATE app.plan_adaptations(changes, completed_at, locale, max_zone, model_id, prompt, reasons, status, summary, volume_percent)',
       'enduva_worker UPDATE app.planned_sessions(completed_activity_id, completed_workout_id, completion_source, status, targets)',
-      'enduva_worker UPDATE app.profiles(avatar_path, birth_date, display_name, goals, height_cm, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
+      'enduva_worker UPDATE app.profiles(avatar_path, birth_date, display_name, goals, height_cm, load_model, locale, locale_set_at, onboarding_completed_at, sex, time_zone)',
       'enduva_worker UPDATE app.sync_state(purged_seq)',
       'enduva_worker UPDATE app.training_load_recompute(from_date, requested_at)',
       'enduva_worker UPDATE app.user_settings(health_sync, notification_prefs, theme, week_start)',
@@ -954,7 +957,7 @@ describe('table grants', () => {
       'enduva_worker UPDATE app.vo2max_estimates(activity_version, computed_at, method, value)',
       'enduva_worker UPDATE app.workout_analyses(completed_at, locale, model_id, prompt, requested_at, status, text)',
       'enduva_worker UPDATE app.workout_exercises(deleted_at)',
-      'enduva_worker UPDATE app.workout_load(computed_at, intensity_factor, load_value, local_date, method, workout_version)',
+      'enduva_worker UPDATE app.workout_load(computed_at, intensity_factor, load_model, load_value, local_date, method, workout_version)',
       'enduva_worker UPDATE app.workout_sets(deleted_at)',
       'enduva_worker UPDATE app.workouts(deleted_at, ended_at, notes, started_at, title)',
       'food_catalog_app DELETE catalog.bls_foods(*)',
@@ -1021,7 +1024,7 @@ describe('table grants', () => {
     expect(rows).toEqual([]);
   });
 
-  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes and workout-load backfills, stale VO2max estimates, activity and workout analyses, failed or dropped overall analyses, and the coach chat history', async () => {
+  it('delete nothing but whole accounts (the worker, through profiles), expired tombstones, expired imports, expired sync log rows, threshold overrides, privacy zones, revoked shares, custom exercises, Hevy connections, nutrition goals, medication periods, training plans and planned sessions, Watch link codes and ended Watch session secrets, done load recomputes, load rebuilds and workout-load backfills, stale VO2max estimates, activity and workout analyses, failed or dropped overall analyses, and the coach chat history', async () => {
     const rows = await query(
       sql`select c.relname::text as table, r.role from pg_class c, unnest(array['enduva_api', 'enduva_worker']) r(role)
           where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p')
@@ -1080,6 +1083,8 @@ describe('table grants', () => {
       { table: 'routines', role: 'enduva_worker' },
       // The sync purge, limited to expired rows by a restrictive policy (sync_security migration).
       { table: 'sync_mutations', role: 'enduva_worker' },
+      // The recompute job removing a rebuild marker it has worked (…_trimp_load_model migration, #699).
+      { table: 'training_load_rebuild', role: 'enduva_worker' },
       // The recompute job removing a request it has worked (training_load_series_security migration).
       { table: 'training_load_recompute', role: 'enduva_worker' },
       // The user deleting a training plan with its sessions (training_plans_security migration).
