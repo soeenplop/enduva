@@ -27,7 +27,11 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
 export const trainingPlanFocuses = ['endurance', 'strength', 'hybrid'] as const;
-export const trainingPlanStatuses = ['active', 'completed', 'archived'] as const;
+/**
+ * `draft`: a generated plan the user hasn't accepted yet (#695). Only the draft endpoints read it; everything that
+ * reads plans or sessions otherwise leaves drafts out.
+ */
+export const trainingPlanStatuses = ['draft', 'active', 'completed', 'archived'] as const;
 /** `ai`: written by the plan generation (task 4.2); REST creates `manual` plans only. */
 export const trainingPlanSources = ['manual', 'ai'] as const;
 export const plannedSessionKinds = ['endurance', 'strength', 'rest'] as const;
@@ -76,6 +80,8 @@ export const trainingPlans = app.table(
           and length(${t.aiPrompt}) <= 200 and length(${t.aiModel}) <= 200
         else ${t.aiPrompt} is null and ${t.aiModel} is null end`,
     ),
+    // Only generated plans start as drafts.
+    check('training_plans_draft_check', sql`${t.status} <> 'draft' or ${t.source} = 'ai'`),
     check('training_plans_dates_check', sql`${t.endDate} >= ${t.startDate} and ${t.endDate} - ${t.startDate} < 366`),
   ],
 );

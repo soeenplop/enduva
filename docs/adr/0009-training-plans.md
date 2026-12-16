@@ -19,7 +19,7 @@ path), the REST edit and delete, and the Hevy sync (the worker).
 ### Model
 
 - `app.training_plans`: name, goal (free text), focus (`endurance`/`strength`/`hybrid`), status
-  (`active`/`completed`/`archived`), source (`manual`/`ai`), start and end date (inclusive, at most 366 days).
+  (`draft`/`active`/`completed`/`archived`; `draft` only for generated plans, see Generation), source (`manual`/`ai`), start and end date (inclusive, at most 366 days).
 - `app.planned_sessions`: plan, local day, order within the day, kind (`endurance`/`strength`/`rest`), sport (the
   activity sport, endurance only), title, notes, `targets` (jsonb: duration, distance, heart-rate zone and an optional
   structured workout of warm-up, interval blocks and cool-down that maps 1:1 to WorkoutKit's `CustomWorkout`), routine
@@ -93,6 +93,15 @@ Load is the planned training time: it is the one measure every generated session
 generates once more and then answers `ai_output_invalid`; nothing invalid is saved. Days without training get a
 `rest` session, so the calendar shows rest days explicitly. Structured interval workouts and linking strength sessions
 to the user's routines are left to later tasks (4.4 and follow-ups).
+
+**Drafts (#695).** A generated plan is saved as a `draft` until the user accepts it (`POST /v1/plans/{id}/accept`,
+→ `active`) or discards it (`DELETE /v1/plans/{id}`), so leaving the preview never leaves an unwanted active plan.
+Every read of plans and sessions (`readPlans`, `readSessions`) leaves drafts out unless it asks for them, and with
+them every edit that reads first; completion matching, the adaptation and its weekly queue use `active` plans only.
+So no calendar, Today, weekly summary, Watch schedule, adaptation or coach tool sees a draft. `GET /v1/plans/draft`
+serves the newest draft of the last 7 days; a new generation deletes the user's earlier drafts, stale or not. Drafts
+are the user's plans like any other: in the data export and removed with the account. The coach's `create_plan`
+writes `active` plans at once: the user asked for it in the chat, and its undo removes it.
 
 ### Adaptation (task 4.5)
 

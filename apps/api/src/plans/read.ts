@@ -28,21 +28,27 @@ const orphanOf = sql`cross join lateral (select
   or s.completed_workout_id is not null and not exists (
     select 1 from app.workouts w where w.id = s.completed_workout_id and w.deleted_at is null) as orphan) o`;
 
-/** The user's plans matching `where` (over `p`), newest start first. */
-export async function readPlans(tx: Transaction, where: SQL = sql`true`): Promise<TrainingPlan[]> {
+/**
+ * Drafts (#695) are generated plans the user hasn't accepted: only the draft endpoints read them (`drafts`), every
+ * other read of plans and sessions leaves them out, and with it every edit that reads first (`lockPlan`, `sessionOf`).
+ */
+const visible = (drafts: boolean) => (drafts ? sql`p.status = 'draft'` : sql`p.status <> 'draft'`);
+
+/** The user's plans matching `where` (over `p`), newest start first; with `drafts`, only drafts. */
+export async function readPlans(tx: Transaction, where: SQL = sql`true`, drafts = false): Promise<TrainingPlan[]> {
   const { rows } = await tx.execute<TrainingPlan>(
     sql`select ${planColumns} from app.training_plans p
-        where p.user_id = app.current_user_id() and ${where}
+        where p.user_id = app.current_user_id() and ${visible(drafts)} and ${where}
         order by p.start_date desc, p.created_at desc, p.id`,
   );
   return rows;
 }
 
-/** The user's sessions matching `where` (over `s` and its plan `p`), by day, then order. */
-export async function readSessions(tx: Transaction, where: SQL): Promise<PlannedSession[]> {
+/** The user's sessions matching `where` (over `s` and its plan `p`), by day, then order; with `drafts`, only drafts'. */
+export async function readSessions(tx: Transaction, where: SQL, drafts = false): Promise<PlannedSession[]> {
   const { rows } = await tx.execute<PlannedSession>(
     sql`select ${sessionColumns} from app.planned_sessions s join app.training_plans p on p.id = s.plan_id ${orphanOf}
-        where s.user_id = app.current_user_id() and ${where}
+        where s.user_id = app.current_user_id() and ${visible(drafts)} and ${where}
         order by s.date, s.sort_order, s.created_at, s.id`,
   );
   return rows.map((s) => ({ ...s, targets: readableTargets(s.targets) }));

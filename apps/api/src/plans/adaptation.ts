@@ -97,7 +97,7 @@ export async function requestAdaptation(tx: Transaction, planId: string): Promis
         from app.training_plans t
         join app.profiles p on p.user_id = t.user_id
         cross join lateral (select (now() at time zone p.time_zone)::date as today) d
-        where t.id = ${planId} and t.user_id = app.current_user_id()`,
+        where t.id = ${planId} and t.user_id = app.current_user_id() and t.status <> 'draft'`,
   );
   const plan = rows[0];
   if (plan === undefined) throw new ProblemException('not_found');

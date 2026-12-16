@@ -12817,6 +12817,108 @@
         }
       }
     },
+    "plan.create.draftNote" : {
+      "comment" : "Create plan (AI plan generation): the generated plan is a draft that isn't in the calendar until kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Plan steht erst in deinem Kalender, wenn du ihn behältst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This plan isn’t in your calendar until you keep it."
+          }
+        }
+      }
+    },
+    "plan.create.keeping" : {
+      "comment" : "Create plan (AI plan generation): keeping the generated plan is in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan wird gespeichert …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving the plan…"
+          }
+        }
+      }
+    },
+    "plan.create.keepFailed" : {
+      "comment" : "Create plan (AI plan generation): keeping the generated plan failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan konnte nicht gespeichert werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t keep the plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.resume.title" : {
+      "comment" : "Create plan (AI plan generation): title of the offer to continue with a draft from an earlier visit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plan, den du noch nicht behalten hast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A plan you haven’t kept yet"
+          }
+        }
+      }
+    },
+    "plan.create.resume.text %@" : {
+      "comment" : "Create plan (AI plan generation): the draft from an earlier visit; the argument is the plan's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ von deinem letzten Besuch steht noch nicht in deinem Kalender. Mach damit weiter oder verwirf ihn und erstelle einen neuen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” from your last visit isn’t in your calendar yet. Continue with it, or discard it and create a new one."
+          }
+        }
+      }
+    },
+    "plan.create.resume.continue" : {
+      "comment" : "Create plan (AI plan generation): continue with the draft from an earlier visit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
     "plan.create.consentRequired" : {
       "comment" : "Create plan (AI plan generation): the AI training/coach consent isn't given.",
       "localizations" : {

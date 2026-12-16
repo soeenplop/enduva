@@ -271,7 +271,10 @@ export const TrainingPlan = z
     name: z.string(),
     goal: z.string().nullable(),
     focus: z.string().meta({ description: 'Known values: `endurance`, `strength`, `hybrid`' }),
-    status: z.string().meta({ description: 'Known values: `active`, `completed`, `archived`' }),
+    status: z.string().meta({
+      description:
+        'Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`',
+    }),
     source: z.string().meta({ description: 'Known values: `manual` (made by the user), `ai` (generated)' }),
     startDate: day,
     endDate: day,
@@ -333,6 +336,18 @@ export const TrainingPlanDetail = TrainingPlan.extend({
   }),
 }).meta({ id: 'TrainingPlanDetail' });
 export type TrainingPlanDetail = z.output<typeof TrainingPlanDetail>;
+
+/** Body of `GET /v1/plans/draft`: the user's generated plan waiting to be accepted or discarded, if any. */
+export const TrainingPlanDraft = z
+  .object({
+    // Optional, not nullable: a nullable `$ref` would become `anyOf`, which the Swift generator drops.
+    plan: TrainingPlanDetail.optional().meta({
+      description:
+        'The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation',
+    }),
+  })
+  .meta({ id: 'TrainingPlanDraft' });
+export type TrainingPlanDraft = z.output<typeof TrainingPlanDraft>;
 
 export const TrainingPlanList = z.object({ items: z.array(TrainingPlan) }).meta({ id: 'TrainingPlanList' });
 export type TrainingPlanList = z.output<typeof TrainingPlanList>;

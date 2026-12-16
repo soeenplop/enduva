@@ -86,7 +86,7 @@ public struct PlanChoices: Equatable, Sendable {
     }
 }
 
-/// A generated plan as the API saved it (`active`, source `ai`): the preview shows it, discarding deletes it.
+/// A generated plan as the API saved it: a draft (#695) the preview shows, keeping accepts and discarding deletes.
 public struct GeneratedPlan: Equatable, Sendable, Identifiable {
     public let id: UUID
     public var name: String
@@ -142,7 +142,8 @@ public enum PlanGenerationProblem: Error, Equatable, Sendable {
     case invalidOutput
 }
 
-/// Generates a plan (`POST /v1/ai/plan-generations`) and discards one (`DELETE /v1/plans/{id}`).
+/// Generates a plan (`POST /v1/ai/plan-generations`), reads the draft left behind (`GET /v1/plans/draft`), keeps one
+/// (`POST /v1/plans/{id}/accept`) and discards one (`DELETE /v1/plans/{id}`).
 public struct APIPlanGenerationSource: Sendable {
     /// The API's two model calls of up to 60 s each, its checks and a margin.
     public static let timeout: TimeInterval = 150
@@ -185,6 +186,31 @@ public struct APIPlanGenerationSource: Sendable {
         } catch {
             throw .unavailable
         }
+    }
+
+    /// The draft waiting to be kept or discarded, if any.
+    public func draft() async throws(PlanGenerationProblem) -> GeneratedPlan? {
+        let response: Operations.getPlanDraft.Output
+        do {
+            response = try await client.getPlanDraft()
+        } catch {
+            throw .unavailable
+        }
+        guard case .ok(let ok) = response, let body = try? ok.body.json else { throw .unavailable }
+        guard let plan = body.plan else { return nil }
+        guard let draft = Self.plan(plan) else { throw .unavailable }
+        return draft
+    }
+
+    /// Keeps the draft: it becomes an active plan.
+    public func accept(id: UUID) async throws(PlanGenerationProblem) {
+        let response: Operations.acceptPlan.Output
+        do {
+            response = try await client.acceptPlan(path: .init(id: id.uuidString.lowercased()))
+        } catch {
+            throw .unavailable
+        }
+        guard case .ok = response else { throw .unavailable }
     }
 
     static func plan(_ plan: Components.Schemas.TrainingPlanDetail) -> GeneratedPlan? {

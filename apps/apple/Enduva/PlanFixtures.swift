@@ -3,12 +3,15 @@
     import SwiftUI
 
     /// A synthetic plan week for the UI tests' fixture launch (`-ui-test-plan-fixtures`): this week's run on Monday,
-    /// strength on Wednesday and a rest day on Friday, with edits that follow the API's rules in memory.
+    /// strength on Wednesday and a rest day on Friday, with edits that follow the API's rules in memory. "Create plan"
+    /// generates a one-run draft on the chosen start day at once; keeping it adds the run to the calendar.
     enum PlanFixtures {
         static let launchArgument = "-ui-test-plan-fixtures"
 
         @MainActor final class Server {
             var sessions: [PlannedSessionItem]
+            /// The generated plan not kept yet (#695).
+            var draft: GeneratedPlan?
 
             init(today: String) {
                 let monday = PlanDays.monday(of: today)
@@ -42,15 +45,40 @@
                         return session
                     })
             }
+
+            var generationRequests: PlanGenerationModel.Requests {
+                PlanGenerationModel.Requests(
+                    generate: { [unowned self] choices in
+                        let plan = GeneratedPlan(
+                            id: UUID(), name: "Fixture Base", startDate: choices.startDate,
+                            endDate: PlanDays.add(choices.weeks * 7 - 1, to: choices.startDate),
+                            sessions: [
+                                PlannedSessionItem(
+                                    id: UUID(), day: choices.startDate, kind: .endurance(.run), title: "Draft run")
+                            ])
+                        draft = plan
+                        return plan
+                    },
+                    discard: { [unowned self] id in
+                        if draft?.id == id { draft = nil }
+                    },
+                    draft: { [unowned self] in draft },
+                    accept: { [unowned self] id in
+                        guard let plan = draft, plan.id == id else { throw PlanUnavailable() }
+                        sessions += plan.sessions
+                        draft = nil
+                    })
+            }
         }
 
         struct CalendarView: View {
             @State private var server = Server(today: PlanDays.localDay(.now, calendar: .current))
 
             var body: some View {
+                let today = PlanDays.localDay(.now, calendar: .current)
                 PlanCalendarView(
-                    model: PlanCalendarModel(
-                        today: PlanDays.localDay(.now, calendar: .current), requests: server.requests))
+                    model: PlanCalendarModel(today: today, requests: server.requests),
+                    generation: { PlanGenerationModel(today: today, requests: server.generationRequests) })
             }
         }
     }
