@@ -123,7 +123,7 @@ einer Radfahrt in km/h; verwende nie m/s.`,
 } as const;
 
 /** What the blocks and units mean; the same for both languages, like the data. The coach's overview sends it too. */
-export const OVERALL_LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the TSS scale; pace as m:ss min/km (swims min/100 m). Days and weeks count back from today.
+export const OVERALL_LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the scale trainingLoad.scale names (TRIMP^exp: Banister, about 1.75 times TSS; TSS: one hour at threshold is 100; TRIMP^exp when absent); pace as m:ss min/km (swims min/100 m). Days and weeks count back from today.
 - trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore today; vo2max now and 8 weeks earlier;
   thresholds (hrMax, hrRest, lthr, thresholdPace, css as a pace per 100 m).
 - loadBalance: rampRate (CTL change over 7 days), monotony and strain of the last 7 days, weekLoad; split of the load
@@ -156,7 +156,7 @@ export type OverallAnalysisOutput = z.output<typeof OverallAnalysisOutput>;
 
 export const overallAnalysisPrompt = definePrompt({
   id: 'overall-analysis',
-  version: 3,
+  version: 4,
   feature: 'overall_analysis',
   output: OverallAnalysisOutput,
   render: (input: OverallInput, locale) => ({

@@ -99,7 +99,7 @@ export const BODY_LEGEND = `- body: mean weight per week (weightWeeks, weeksAgo 
   daysAgo; goal is the weight goal with its pace in kg per week.`;
 
 /** What the blocks and units mean; the same for both languages, like the data. */
-const LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the TSS scale. pace is m:ss min/km
+const LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the scale trainingLoad.scale names (TRIMP^exp: Banister, about 1.75 times TSS; TSS: one hour at threshold is 100; TRIMP^exp when absent). pace is m:ss min/km
   (swims min/100 m); rides and other sports have speedKmh instead.
 - session: this session. deviceLaps, kmSplits and swimSets are separate views of it (never add them up);
   heartRateZones.percent is the time share of zones 1-5; drift compares the first and second
@@ -117,7 +117,7 @@ ${BODY_LEGEND}
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 5,
+  version: 6,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({

@@ -3,7 +3,7 @@
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { thresholdsOn } from '../../training-load/thresholds.js';
+import { loadSettings, thresholdsOn } from '../../training-load/thresholds.js';
 import { formatPace } from './pace.js';
 import { round } from './round.js';
 
@@ -27,7 +27,12 @@ export interface LoadPoint {
   readonly tsb: number;
 }
 
+/** How the legends name each load model's scale. */
+export const LOAD_SCALE_NAMES = { trimp: 'TRIMP^exp', tss: 'TSS' } as const;
+
 export interface TrainingLoadContext {
+  /** The scale of every load, CTL, ATL and TSB in the context (#699); set with `load`. */
+  readonly scale?: (typeof LOAD_SCALE_NAMES)[keyof typeof LOAD_SCALE_NAMES];
   /** Latest values on or before each of `LOAD_TREND_DAYS` before the day; the first includes the day's sessions once computed. */
   readonly load?: readonly LoadPoint[];
   /** ml/kg/min: the latest value (device or estimate) and the latest `VO2MAX_TREND_DAYS` days earlier. */
@@ -93,10 +98,12 @@ export async function trainingLoadContext(
       : { estimated: t.estimated.map((key) => MODEL_THRESHOLD_KEYS[key] ?? key) }),
   };
   const current = vo2[0]?.current ?? null;
+  const { model } = await loadSettings(tx);
   const context: TrainingLoadContext = {
     ...(load.length === 0
       ? {}
       : {
+          scale: LOAD_SCALE_NAMES[model],
           load: load.map((row) => ({
             daysBefore: row.days_before,
             ctl: round(row.ctl, 1)!,

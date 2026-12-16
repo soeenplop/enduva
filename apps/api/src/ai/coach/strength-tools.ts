@@ -31,7 +31,7 @@ const localDay = sql`app.local_date(w.started_at, w.time_zone)`;
 const listWorkouts = defineTool({
   name: 'list_workouts',
   description:
-    'The user’s finished strength workouts, newest first: id, date, title, duration in minutes, working sets, volume in kg (weight × reps), working sets per primary muscle group, session RPE, load on the TSS scale and the routine it came from. For the latest workout, leave out the dates. Give the id to get_workout.',
+    'The user’s finished strength workouts, newest first: id, date, title, duration in minutes, working sets, volume in kg (weight × reps), working sets per primary muscle group, session RPE, load on the user’s load scale (TRIMP^exp unless get_overview’s trainingLoad.scale says TSS) and the routine it came from. For the latest workout, leave out the dates. Give the id to get_workout.',
   input: z.object({ from: date.optional(), to: date.optional() }),
   run: async (ctx, input) => {
     const { rows } = await ctx.tx.execute<

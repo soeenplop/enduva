@@ -307,8 +307,10 @@ describe('training load block', () => {
         },
       ],
       [{ birth_date: null }],
+      [{ load_model: 'tss', sex: null }],
     );
     expect(await trainingLoadContext(tx, { day: '2026-12-09', at: '2026-12-09T07:00:00Z' })).toEqual({
+      scale: 'TSS',
       load: [
         { daysBefore: 0, ctl: 42.3, atl: 55.6, tsb: -13.2 },
         { daysBefore: 7, ctl: 40, atl: 38, tsb: 2 },

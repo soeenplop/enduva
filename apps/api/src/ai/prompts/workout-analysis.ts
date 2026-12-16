@@ -88,7 +88,7 @@ schlage nie vor, sie zu ändern. Keine medizinischen Ratschläge oder Diagnosen.
 } as const;
 
 /** What the blocks and units mean; the same for both languages, like the data. */
-const LEGEND = `Data (JSON). Units: seconds, minutes (…Min), kg, km, bpm, kcal, grams; load on the TSS scale.
+const LEGEND = `Data (JSON). Units: seconds, minutes (…Min), kg, km, bpm, kcal, grams; load on the scale trainingLoad.scale names (TRIMP^exp: Banister, about 1.75 times TSS; TSS: one hour at threshold is 100; TRIMP^exp when absent).
 - workout: this strength workout. muscles: working sets and volume (kg × reps) per primary muscle group. exercises in
   order: warm-ups excluded from sets, volume and records; bestE1rmKg is the estimated one-rep max; medianRestS is the
   median gap between completed sets within the same exercise (rest plus the set); newRecords are records beaten against all earlier workouts
@@ -109,7 +109,7 @@ ${BODY_LEGEND}`;
 
 export const workoutAnalysisPrompt = definePrompt({
   id: 'workout-analysis',
-  version: 2,
+  version: 3,
   feature: 'workout_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: WorkoutAnalysisInput, locale) => ({

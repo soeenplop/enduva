@@ -159,7 +159,7 @@ export type SessionContext = {
     readonly avgCadence: N;
     readonly energyKcal: N;
     readonly rpe: N;
-    /** TSS-equivalent load and its method (ADR-0006), if computed. */
+    /** Load on the user's load model and its method (ADR-0006), if computed. */
     readonly load: { readonly value: number; readonly method: string } | null;
     /** Laps the device or the user recorded. */
     readonly deviceLaps?: readonly SessionLap[];
