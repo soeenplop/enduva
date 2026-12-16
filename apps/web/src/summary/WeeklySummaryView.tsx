@@ -54,7 +54,7 @@ function Training({ training, locale }: Readonly<{ training: WeeklySummary['trai
           ? m.summary_no_plan()
           : m.summary_plan({
               done: String(plan.done),
-              planned: String(plan.planned),
+              planned: plan.planned,
               percent: String(plan.completionPercent),
             })}
         {plan !== null && plan.skipped > 0 && ` ${m.summary_plan_skipped({ count: String(plan.skipped) })}`}
@@ -70,7 +70,7 @@ function Training({ training, locale }: Readonly<{ training: WeeklySummary['trai
       )}
       {training.averageRpe !== null && (
         <p className="text-small">
-          {m.summary_rpe({ rpe: decimal(training.averageRpe, locale), count: String(training.rpeRatings) })}
+          {m.summary_rpe({ rpe: decimal(training.averageRpe, locale), count: training.rpeRatings })}
         </p>
       )}
       {training.sports.length > 0 && (
@@ -81,7 +81,7 @@ function Training({ training, locale }: Readonly<{ training: WeeklySummary['trai
                 sport: isSport(sport.sport) ? sportName[sport.sport]() : sport.sport,
                 count: String(sport.sessions),
                 time: formatHours(sport.durationS, locale),
-                distance: formatDistance(sport.distanceM, locale),
+                distance: formatDistance(sport.distanceM, locale, isSport(sport.sport) ? sport.sport : undefined),
               })}
             </li>
           ))}
@@ -92,7 +92,7 @@ function Training({ training, locale }: Readonly<{ training: WeeklySummary['trai
           {m.summary_strength({
             count: String(strength.workouts),
             time: formatHours(strength.durationS, locale),
-            sets: String(strength.workingSets),
+            sets: strength.workingSets,
             volume: kg(strength.volumeKg, locale),
           })}
         </p>

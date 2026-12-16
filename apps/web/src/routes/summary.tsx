@@ -8,6 +8,7 @@ import { ConsentRequired } from '../consent/ConsentRequired';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { addDays, dayLabel, isDay } from '../plan/week';
+import { nextSummaryWeek } from '../summary/navigation';
 import { weeklySummaryQuery } from '../summary/queries';
 import { WeeklySummaryView } from '../summary/WeeklySummaryView';
 
@@ -45,6 +46,7 @@ function SummaryPage() {
   useAccountGuard([query.data], '/summary');
   const summary = typeof query.data === 'object' ? query.data : null;
   const locale = getLocale();
+  const next = summary === null ? undefined : nextSummaryWeek(summary);
   return (
     <>
       <PageHeader id="summary-title" title={m.summary_title()} subtitle={m.summary_subtitle()} />
@@ -52,7 +54,7 @@ function SummaryPage() {
         {summary !== null && (
           <nav aria-label={m.summary_week_nav()} className="flex flex-wrap items-center gap-2">
             <WeekStep week={addDays(summary.weekStart, -7)} label={m.summary_week_previous()} icon="chevronLeft" />
-            <WeekStep week={addDays(summary.weekStart, 7)} label={m.summary_week_next()} icon="chevronRight" />
+            {next !== undefined && <WeekStep week={next} label={m.summary_week_next()} icon="chevronRight" />}
             <h2 className="text-lead font-bold" aria-live="polite">
               {`${dayLabel(summary.weekStart, locale, { day: 'numeric', month: 'short' })} – ${dayLabel(summary.weekEnd, locale, { day: 'numeric', month: 'short', year: 'numeric' })}`}
             </h2>

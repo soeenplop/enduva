@@ -1464,16 +1464,43 @@
   "summary_highlight_no_nutrition": "Diese Woche keine Mahlzeiten erfasst.",
   "summary_training": "Training",
   "summary_no_plan": "Diese Woche keine geplanten Einheiten.",
-  "summary_plan": "{done} von {planned} geplanten Einheiten erledigt ({percent} %).",
+  "summary_plan": [
+    {
+      "declarations": ["input done", "input planned", "input percent", "local plannedPlural = planned: plural"],
+      "selectors": ["plannedPlural"],
+      "match": {
+        "plannedPlural=one": "{done} von {planned} geplanten Einheit erledigt ({percent} %).",
+        "plannedPlural=other": "{done} von {planned} geplanten Einheiten erledigt ({percent} %)."
+      }
+    }
+  ],
   "summary_plan_skipped": "{count} ausgelassen.",
   "summary_sessions": "Einheiten",
   "summary_time": "Zeit",
   "summary_distance": "Distanz",
   "summary_load": "Belastung",
   "summary_load_unscored": "Einheiten ohne Belastungswert (z. B. fehlende Schwellen): {count}",
-  "summary_rpe": "Durchschnittlicher RPE {rpe} ({count} Bewertungen)",
+  "summary_rpe": [
+    {
+      "declarations": ["input rpe", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Durchschnittlicher RPE {rpe} ({count} Bewertung)",
+        "countPlural=other": "Durchschnittlicher RPE {rpe} ({count} Bewertungen)"
+      }
+    }
+  ],
   "summary_sport": "{sport}: {count} × · {time} · {distance}",
-  "summary_strength": "Kraft: {count} × · {time} · {sets} Arbeitssätze · {volume} Volumen",
+  "summary_strength": [
+    {
+      "declarations": ["input count", "input time", "input sets", "input volume", "local setsPlural = sets: plural"],
+      "selectors": ["setsPlural"],
+      "match": {
+        "setsPlural=one": "Kraft: {count} × · {time} · {sets} Arbeitssatz · {volume} Volumen",
+        "setsPlural=other": "Kraft: {count} × · {time} · {sets} Arbeitssätze · {volume} Volumen"
+      }
+    }
+  ],
   "summary_fitness": "Fitness (CTL) {ctl} · Form (TSB) {tsb} am Ende der Woche",
   "summary_fitness_change": "Fitness (CTL) {ctl} ({change} diese Woche) · Form (TSB) {tsb} am Ende der Woche",
   "summary_nutrition": "Ernährung",
