@@ -19,8 +19,8 @@ struct PlanGenerationView: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                if case .resume(let draft) = model.phase {
-                    resumeCard(draft)
+                if case .resume(let draft, let discarding) = model.phase {
+                    resumeCard(draft, discarding: discarding)
                 } else if let plan = model.plan {
                     PlanDraftView(plan: plan)
                     actions(plan)
@@ -44,7 +44,7 @@ struct PlanGenerationView: View {
         .task { await model.load() }
     }
 
-    private func resumeCard(_ draft: GeneratedPlan) -> some View {
+    private func resumeCard(_ draft: GeneratedPlan, discarding: Bool) -> some View {
         FjordCard(spacing: 8) {
             CardTitle(text: "plan.create.resume.title")
             Text("plan.create.resume.text \(draft.name)").font(.subheadline).foregroundStyle(Palette.muted)
@@ -59,7 +59,11 @@ struct PlanGenerationView: View {
             if model.discardFailed {
                 Text("plan.create.discardFailed").font(.footnote).foregroundStyle(Palette.danger)
             }
+            if discarding {
+                discardingRow
+            }
         }
+        .disabled(model.isBusy)
     }
 
     private var generateCard: some View {
@@ -125,15 +129,19 @@ struct PlanGenerationView: View {
                 .accessibilityElement(children: .combine)
             }
             if case .discarding = model.phase {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("plan.create.discarding").font(.footnote).foregroundStyle(Palette.muted)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("plan.create.discarding")
+                discardingRow
             }
         }
         .disabled(model.isBusy)
+    }
+
+    private var discardingRow: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text("plan.create.discarding").font(.footnote).foregroundStyle(Palette.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("plan.create.discarding")
     }
 
     static func text(_ problem: PlanGenerationProblem) -> LocalizedStringKey {

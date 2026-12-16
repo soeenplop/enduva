@@ -144,6 +144,19 @@ import Testing
         #expect(server.discarded == [draft.id] && model.phase == .editing && model.canGenerate)
     }
 
+    @Test func continuingClearsAnEarlierDiscardFailure() async {
+        let server = FakeServer()
+        let draft = Self.earlier()
+        server.draft = draft
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.load()
+        server.discardError = PlanGenerationProblem.unavailable
+        await model.discard()
+        #expect(model.phase == .resume(draft) && model.discardFailed)
+        model.continueDraft()
+        #expect(model.phase == .preview(draft) && !model.discardFailed)
+    }
+
     @Test func startsAsOnAFirstVisitWithoutADraft() async {
         let server = FakeServer()
         let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
@@ -269,5 +282,30 @@ import Testing
         await generation.retry()
         await generation.discard()
         #expect(phases == ["generating", "discarding retry=true", "generating", "discarding retry=false"])
+    }
+
+    @Test func keepsTheResumeOfferOnScreenWhileDiscardingIt() async throws {
+        let draft = PlanGenerationModelTests.earlier()
+        var duringDiscard: (phase: PlanGenerationModel.Phase, plan: GeneratedPlan?, busy: Bool)?
+        var model: PlanGenerationModel?
+        model = PlanGenerationModel(
+            today: "2030-01-07",
+            requests: .init(
+                generate: { _ in throw PlanGenerationProblem.unavailable },
+                discard: { _ in
+                    let current = try #require(model)
+                    // Continuing while discarding is in flight does not switch to the preview.
+                    current.continueDraft()
+                    duringDiscard = (current.phase, current.plan, current.isBusy)
+                },
+                draft: { draft },
+                accept: { _ in }))
+        let generation = try #require(model)
+        await generation.load()
+        await generation.discard()
+        let recorded = try #require(duringDiscard)
+        #expect(recorded.phase == .resume(draft, discarding: true))
+        #expect(recorded.plan == nil && recorded.busy)
+        #expect(generation.phase == .editing && generation.plan == nil && !generation.isBusy)
     }
 }
