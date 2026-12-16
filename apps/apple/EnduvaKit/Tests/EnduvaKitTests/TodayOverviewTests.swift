@@ -81,6 +81,16 @@ private func session(
         #expect(TodayOverview.goal(PlanWeek(hasPlan: false, sessions: [])) == nil)
     }
 
+    @Test func reloadsTheTrainingLoadOnlyWhenStale() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(TodayOverview.needsReload(loadedAt: nil, now: now))
+        #expect(!TodayOverview.needsReload(loadedAt: now.addingTimeInterval(-60), now: now))
+        #expect(!TodayOverview.needsReload(loadedAt: now.addingTimeInterval(-14 * 60), now: now))
+        #expect(TodayOverview.needsReload(loadedAt: now.addingTimeInterval(-15 * 60), now: now))
+        #expect(TodayOverview.needsReload(loadedAt: now.addingTimeInterval(60), now: now))
+        #expect(!TodayOverview.needsReload(loadedAt: now.addingTimeInterval(-90), now: now, maxAge: 120))
+    }
+
     @Test func splitsTodaysSessionsByKind() {
         let week = PlanWeek(
             hasPlan: true,
