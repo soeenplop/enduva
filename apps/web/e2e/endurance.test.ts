@@ -253,8 +253,8 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(await load.getByRole('status').count()).toBe(0);
     const text = await load.textContent();
     expect(text).toContain('Fitness (CTL)');
-    expect(text).toContain('Weekly load');
-    expect(text).toContain('hrTSS (heart rate), rTSS (running pace)');
+    expect(text).toContain('Weekly load (TRIMP)');
+    expect(text).toContain("Load is in TRIMP (Banister's TRIMP^exp)");
     expect(text).toContain('Estimated thresholds (from your age or sessions, not set by you): max heart rate.');
     expect(await load.getByRole('listitem').count()).toBeGreaterThanOrEqual(13);
 
