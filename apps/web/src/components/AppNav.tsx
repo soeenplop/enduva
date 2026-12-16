@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { helpUrl } from '../about/links';
 import { m } from '../paraglide/messages.js';
 import { Icon, type IconName } from './icons';
 
@@ -101,7 +102,19 @@ export function AboutLink() {
   );
 }
 
-/** The service status and the in-app "About". */
+/** The help pages (task 5.5) on the public site, in the app's language. Signed in or not. */
+export function HelpLink() {
+  return (
+    <li>
+      <a href={helpUrl()} className={footerItem}>
+        <Icon name="help" size={18} />
+        {m.nav_help()}
+      </a>
+    </li>
+  );
+}
+
+/** The service status, the help and the in-app "About". */
 export function InfoLinks() {
   return (
     <>
@@ -111,6 +124,7 @@ export function InfoLinks() {
           {m.nav_status()}
         </Link>
       </li>
+      <HelpLink />
       <AboutLink />
     </>
   );

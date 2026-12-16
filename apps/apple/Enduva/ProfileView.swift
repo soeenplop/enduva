@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Profile and settings after the web settings screen ("Web · Konto · Einstellungen, Export & Löschung"), as cards:
 /// the profile, food search preferences, devices, consents, data export (on the web),
-/// about (legal pages, data sources and licences), sign-out and account deletion. `MainView` loads the profile and handles onboarding.
+/// help (on the website) and about (legal pages, data sources and licences), sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     @Environment(\.watchLink) private var watchLink
     let auth: AuthModel
@@ -47,6 +47,9 @@ struct ProfileView: View {
                 }
                 FjordCard(spacing: 12) {
                     CardTitle(text: "settings.about.title")
+                    Link(destination: AboutLinks.site(.help, language: Bundle.main.preferredLocalizations.first)) {
+                        SettingsRow(title: "settings.help.open", systemImage: "arrow.up.right.square")
+                    }
                     NavigationLink {
                         AboutView()
                     } label: {

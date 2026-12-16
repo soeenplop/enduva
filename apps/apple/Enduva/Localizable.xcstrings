@@ -8860,6 +8860,23 @@
         }
       }
     },
+    "settings.help.open" : {
+      "comment" : "Settings: row that opens the help pages on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe & häufige Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help & common questions"
+          }
+        }
+      }
+    },
     "settings.notConnected" : {
       "comment" : "Settings: a device or service that isn't connected.",
       "localizations" : {

@@ -15,6 +15,9 @@ export function SiteFooter() {
         <nav aria-label={m.footer_legal_label()}>
           <ul className="footer-links">
             <li>
+              <Link to="/help/">{m.page_help()}</Link>
+            </li>
+            <li>
               <Link to="/data-sources/">{m.footer_data_sources()}</Link>
             </li>
             <li>
