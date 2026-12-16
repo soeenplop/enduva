@@ -36,6 +36,8 @@ export const EXPORTED_TABLES = [
   // Strength workout analyses (#520).
   'workout_analyses',
   'ai_usage',
+  // An AI quota an admin set for the user (task 5.3); without the admin's ID.
+  'ai_quota_overrides',
   // Food recognitions (task 3.8a); a photo still in the `meal-photos` bucket (at most 3 hours) is exported as an object.
   'ai_recognitions',
   // Every version of the overall analysis (#520).
@@ -98,6 +100,8 @@ export const OMITTED_COLUMNS: Readonly<Partial<Record<(typeof EXPORTED_TABLES)[n
   // Live capability URL tokens never go into an export ZIP; the row still records which activities are shared.
   activity_shares: ['token'],
   hevy_connections: ['api_key_ciphertext', 'webhook_token_hash'],
+  // Another person's ID (the admin who set it).
+  ai_quota_overrides: ['updated_by'],
 };
 
 /** Tables with a `user_id` that aren't exported, and why. */
@@ -112,6 +116,8 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   ended_sessions: 'IDs of signed-out Auth sessions (ADR-0010): credentials bookkeeping, no data about the user.',
   account_suspensions: 'Operator suspension marker (ADR-0010): an account that can still export has no row in it.',
   device_session_secrets: 'Encrypted refresh tokens of Watch sessions (ADR-0010): credentials, never exported.',
+  admin_audit_log:
+    'The operator’s record of admin actions (ADR-0012); what they set (quota override, entitlement) is exported in its own table.',
 };
 
 /** Private bucket of the export ZIPs: `<user_id>/<export_id>.zip`. Its objects aren't exported again. */

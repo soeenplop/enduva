@@ -246,6 +246,11 @@ keeps that role for its session. Locally `postgresql://enduva_worker_login:enduv
   `412 precondition_failed`. HTTP allows `*` and lists, but this endpoint deliberately takes only the single form.
   An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`. Setting body
   data (`heightCm`) needs an active `health_data` consent (`403 consent_required`); clearing it doesn't.
+- **Admin area** (5.3, [`src/admin`](src/admin), [ADR-0012](../../docs/adr/0012-admin-area-and-ai-kill-switch.md)):
+  `/v1/admin/…` lists users (no health data, no email; search by ID prefix or exact email via Auth), sets a user's
+  daily AI quota and manual entitlement, switches feature flags (`ai_kill_switch`: every AI call refused at the egress
+  gate, requests answer `ai_unavailable`) and reads the audit log. `403 forbidden` unless the profile's `role` is
+  `admin`, which only an operator sets; the database's admin functions check it again and write the audit entries.
 - **Consents** (0.13a, [`src/consent`](src/consent)): `GET /v1/me/consents` lists the state of each purpose
   (`health_data`, `ai_nutrition`, `ai_coach`); `PUT /v1/me/consents/{purpose}` grants (`granted: true` with the
   current text version from `consentVersions` in the contracts, else `409 consent_version_outdated`) or withdraws

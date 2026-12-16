@@ -49,6 +49,9 @@ erDiagram
 | `consents` | user_id, purpose (`health_data`/`ai_nutrition`/`ai_coach`), consent_version, granted_at, revoked_at. One active row per purpose (ADR-0002) |
 | `entitlements` | user_id, tier (`free`/`premium`), source (`manual`/`app_store`/`web`), valid_until |
 | `ai_usage` | user_id, feature, model, input/output tokens, cost_estimate, created_at |
+| `ai_quota_overrides` | user_id (PK), daily_quota, updated_by, updated_at. A user's AI quota when an admin set one (ADR-0012) |
+| `feature_flags` | key (PK, `ai_kill_switch`), enabled, updated_by, updated_at. Global; a missing row is off (ADR-0012) |
+| `admin_audit_log` | actor_id, action, target_user_id (null once that account is deleted), details, created_at. Append-only (ADR-0012) |
 | `data_exports` | user_id, status (`pending`/`ready`/`failed`/`expired`), requested_at, completed_at, expires_at. The ZIP is at `exports/<user_id>/<id>.zip` |
 
 ## Endurance

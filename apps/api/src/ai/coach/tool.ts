@@ -60,7 +60,10 @@ export interface ToolContext {
   readonly nutrition: boolean;
   /** The model that makes the call, recorded with a plan it writes. */
   readonly modelId: string;
-  /** What the daily AI quota leaves besides this turn's model calls, for the analysis a logged session queues. */
+  /**
+   * The default daily AI quota, for the analysis a logged session queues. The turn's own model calls are reserved in its
+   * transaction (`reserveAiCalls`), so that analysis leaves room for them.
+   */
   readonly quota: number;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;

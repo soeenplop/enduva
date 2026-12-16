@@ -1018,6 +1018,48 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/sync/snapshot`.
     /// - Remark: Generated from `#/paths//v1/sync/snapshot/get(syncSnapshot)`.
     func syncSnapshot(_ input: Operations.syncSnapshot.Input) async throws -> Operations.syncSnapshot.Output
+    /// Admin: the users, newest first
+    ///
+    /// Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/users`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/get(listAdminUsers)`.
+    func listAdminUsers(_ input: Operations.listAdminUsers.Input) async throws -> Operations.listAdminUsers.Output
+    /// Admin: set a user’s daily AI quota, or go back to the default
+    ///
+    /// Admins only. Applies to the user’s next AI request. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/ai-quota`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/ai-quota/put(setAdminUserAiQuota)`.
+    func setAdminUserAiQuota(_ input: Operations.setAdminUserAiQuota.Input) async throws -> Operations.setAdminUserAiQuota.Output
+    /// Admin: set a user’s manual entitlement
+    ///
+    /// Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/entitlement`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/entitlement/put(setAdminUserEntitlement)`.
+    func setAdminUserEntitlement(_ input: Operations.setAdminUserEntitlement.Input) async throws -> Operations.setAdminUserEntitlement.Output
+    /// Admin: the feature flags
+    ///
+    /// Admins only. Every known flag; one that was never set is off.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/feature-flags`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/get(listFeatureFlags)`.
+    func listFeatureFlags(_ input: Operations.listFeatureFlags.Input) async throws -> Operations.listFeatureFlags.Output
+    /// Admin: switch a feature flag
+    ///
+    /// Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/feature-flags/{key}`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/{key}/put(setFeatureFlag)`.
+    func setFeatureFlag(_ input: Operations.setFeatureFlag.Input) async throws -> Operations.setFeatureFlag.Output
+    /// Admin: the latest admin actions
+    ///
+    /// Admins only. Who changed what and when, newest first.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/audit-log`.
+    /// - Remark: Generated from `#/paths//v1/admin/audit-log/get(getAdminAuditLog)`.
+    func getAdminAuditLog(_ input: Operations.getAdminAuditLog.Input) async throws -> Operations.getAdminAuditLog.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -3195,6 +3237,96 @@ extension APIProtocol {
         headers: Operations.syncSnapshot.Input.Headers = .init()
     ) async throws -> Operations.syncSnapshot.Output {
         try await syncSnapshot(Operations.syncSnapshot.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Admin: the users, newest first
+    ///
+    /// Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/users`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/get(listAdminUsers)`.
+    public func listAdminUsers(
+        query: Operations.listAdminUsers.Input.Query = .init(),
+        headers: Operations.listAdminUsers.Input.Headers = .init()
+    ) async throws -> Operations.listAdminUsers.Output {
+        try await listAdminUsers(Operations.listAdminUsers.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Admin: set a user’s daily AI quota, or go back to the default
+    ///
+    /// Admins only. Applies to the user’s next AI request. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/ai-quota`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/ai-quota/put(setAdminUserAiQuota)`.
+    public func setAdminUserAiQuota(
+        path: Operations.setAdminUserAiQuota.Input.Path,
+        headers: Operations.setAdminUserAiQuota.Input.Headers = .init(),
+        body: Operations.setAdminUserAiQuota.Input.Body
+    ) async throws -> Operations.setAdminUserAiQuota.Output {
+        try await setAdminUserAiQuota(Operations.setAdminUserAiQuota.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: set a user’s manual entitlement
+    ///
+    /// Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/entitlement`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/entitlement/put(setAdminUserEntitlement)`.
+    public func setAdminUserEntitlement(
+        path: Operations.setAdminUserEntitlement.Input.Path,
+        headers: Operations.setAdminUserEntitlement.Input.Headers = .init(),
+        body: Operations.setAdminUserEntitlement.Input.Body
+    ) async throws -> Operations.setAdminUserEntitlement.Output {
+        try await setAdminUserEntitlement(Operations.setAdminUserEntitlement.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: the feature flags
+    ///
+    /// Admins only. Every known flag; one that was never set is off.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/feature-flags`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/get(listFeatureFlags)`.
+    public func listFeatureFlags(headers: Operations.listFeatureFlags.Input.Headers = .init()) async throws -> Operations.listFeatureFlags.Output {
+        try await listFeatureFlags(Operations.listFeatureFlags.Input(headers: headers))
+    }
+    /// Admin: switch a feature flag
+    ///
+    /// Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/feature-flags/{key}`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/{key}/put(setFeatureFlag)`.
+    public func setFeatureFlag(
+        path: Operations.setFeatureFlag.Input.Path,
+        headers: Operations.setFeatureFlag.Input.Headers = .init(),
+        body: Operations.setFeatureFlag.Input.Body
+    ) async throws -> Operations.setFeatureFlag.Output {
+        try await setFeatureFlag(Operations.setFeatureFlag.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: the latest admin actions
+    ///
+    /// Admins only. Who changed what and when, newest first.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/audit-log`.
+    /// - Remark: Generated from `#/paths//v1/admin/audit-log/get(getAdminAuditLog)`.
+    public func getAdminAuditLog(
+        query: Operations.getAdminAuditLog.Input.Query = .init(),
+        headers: Operations.getAdminAuditLog.Input.Headers = .init()
+    ) async throws -> Operations.getAdminAuditLog.Output {
+        try await getAdminAuditLog(Operations.getAdminAuditLog.Input(
             query: query,
             headers: headers
         ))

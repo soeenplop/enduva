@@ -15,6 +15,7 @@ import { ProblemException } from '../../problem/problem.js';
 import type { ModelRegistry } from '../models.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
+import { assertAiSwitchedOn } from '../egress.js';
 import { overallAnalysisConsented } from './analysis.js';
 
 type Row = {
@@ -82,6 +83,7 @@ export class OverallAnalysisController {
   async generate(@RequestTx() tx: Transaction): Promise<OverallAnalysis> {
     await assertHealthDataConsent(tx);
     if (this.models === undefined) throw new ProblemException('ai_unavailable');
+    await assertAiSwitchedOn(tx);
     if (!(await overallAnalysisConsented(tx))) throw new ProblemException('ai_consent_required');
     const pending = sql`status = 'pending'`;
     const [current] = await versions(tx, pending, false, 1);

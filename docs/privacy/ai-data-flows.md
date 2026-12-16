@@ -9,6 +9,18 @@ towards the daily quota. A retry is sent only while the quota has room for it: s
 plan generation) re-check it and answer `ai_quota_exceeded`; worker jobs count their own queued slot once and, without
 room, end as `failed` without the retry.
 
+The daily quota is `AI_DAILY_QUOTA`, unless an admin set another one for the user. While an admin has the **AI kill
+switch** on, the gate refuses every call, as without consent: nothing is sent, requests answer `ai_unavailable` and
+queued jobs are dropped ([ADR-0012](../adr/0012-admin-area-and-ai-kill-switch.md)).
+
+## Admin access
+
+The admin area (task 5.3) shows the operator, per account: the user ID, creation and approximate last activity, role,
+language, a pending deletion or suspension, the active consent purposes, AI call and token counts, the quota and the
+entitlement. It shows no health data, no other profile field and no email (an exact email can be used to search; it is
+looked up at Auth and not returned). Admin changes (quota, entitlement, feature flags) are recorded in an audit log
+with the admin's ID; an entry loses the target's ID when that account is deleted.
+
 ## Post-activity analysis (task 1.9, #518, #520)
 
 - **Consent:** `health_data` + `ai_coach`, checked (rows locked) before the worker reads any of the activity's data or

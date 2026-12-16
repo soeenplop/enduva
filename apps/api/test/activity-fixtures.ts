@@ -49,6 +49,11 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
           values (${userId}, 'activity_analysis', 'activity-analysis@1', 'fixture-model', 100, 20)`,
     );
+    // An AI quota an admin set (task 5.3).
+    await tx.execute(
+      sql`insert into app.ai_quota_overrides (user_id, daily_quota, updated_by) values (${userId}, 30, gen_random_uuid())
+          on conflict (user_id) do nothing`,
+    );
     // AI food recognition (task 3.8a): a recognised description.
     await tx.execute(
       sql`insert into app.ai_recognitions (user_id, status, photo, input_text, items, questions, prompt, model_id, locale)

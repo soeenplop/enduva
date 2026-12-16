@@ -4121,6 +4121,107 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AdminAiQuotaUpdate`.
+        public struct AdminAiQuotaUpdate: Codable, Hashable, Sendable {
+            /// AI calls in any 24 hours; null: back to the default
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAiQuotaUpdate/dailyQuota`.
+            public var dailyQuota: Swift.Int?
+            /// Creates a new `AdminAiQuotaUpdate`.
+            ///
+            /// - Parameters:
+            ///   - dailyQuota: AI calls in any 24 hours; null: back to the default
+            public init(dailyQuota: Swift.Int? = nil) {
+                self.dailyQuota = dailyQuota
+            }
+            public enum CodingKeys: String, CodingKey {
+                case dailyQuota
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.dailyQuota = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .dailyQuota
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "dailyQuota"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate`.
+        public struct AdminEntitlementUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/tier`.
+            @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case free = "free"
+                case premium = "premium"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/tier`.
+            public var tier: Components.Schemas.AdminEntitlementUpdate.tierPayload
+            /// When it ends, in the future; null: open-ended
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/validUntil`.
+            public var validUntil: Foundation.Date?
+            /// Creates a new `AdminEntitlementUpdate`.
+            ///
+            /// - Parameters:
+            ///   - tier:
+            ///   - validUntil: When it ends, in the future; null: open-ended
+            public init(
+                tier: Components.Schemas.AdminEntitlementUpdate.tierPayload,
+                validUntil: Foundation.Date? = nil
+            ) {
+                self.tier = tier
+                self.validUntil = validUntil
+            }
+            public enum CodingKeys: String, CodingKey {
+                case tier
+                case validUntil
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.tier = try container.decode(
+                    Components.Schemas.AdminEntitlementUpdate.tierPayload.self,
+                    forKey: .tier
+                )
+                self.validUntil = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .validUntil
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "tier",
+                    "validUntil"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagKey`.
+        @frozen public enum FeatureFlagKey: String, Codable, Hashable, Sendable, CaseIterable {
+            case ai_kill_switch = "ai_kill_switch"
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagUpdate`.
+        public struct FeatureFlagUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlagUpdate/enabled`.
+            public var enabled: Swift.Bool
+            /// Creates a new `FeatureFlagUpdate`.
+            ///
+            /// - Parameters:
+            ///   - enabled:
+            public init(enabled: Swift.Bool) {
+                self.enabled = enabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case enabled
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.enabled = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .enabled
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "enabled"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivitySource`.
         @frozen public enum ActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
             case healthkit = "healthkit"
@@ -14393,6 +14494,348 @@ extension Components {
                 case records
                 case nextPage
                 case cursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminUserList`.
+        public struct AdminUserList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/users`.
+            public var users: [Components.Schemas.AdminUser]
+            /// Users matching the query
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/total`.
+            public var total: Swift.Int
+            /// AI calls per user in any 24 hours without an override
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/defaultAiQuota`.
+            public var defaultAiQuota: Swift.Int
+            /// Creates a new `AdminUserList`.
+            ///
+            /// - Parameters:
+            ///   - users:
+            ///   - total: Users matching the query
+            ///   - defaultAiQuota: AI calls per user in any 24 hours without an override
+            public init(
+                users: [Components.Schemas.AdminUser],
+                total: Swift.Int,
+                defaultAiQuota: Swift.Int
+            ) {
+                self.users = users
+                self.total = total
+                self.defaultAiQuota = defaultAiQuota
+            }
+            public enum CodingKeys: String, CodingKey {
+                case users
+                case total
+                case defaultAiQuota
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminUser`.
+        public struct AdminUser: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminUser/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminUser/createdAt`.
+            public var createdAt: Foundation.Date
+            /// Approximate: the latest of the profile change, a device’s last request and the last AI call
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/lastActiveAt`.
+            public var lastActiveAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/AdminUser/role`.
+            @frozen public enum rolePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case user = "user"
+                case admin = "admin"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminUser/role`.
+            public var role: Components.Schemas.AdminUser.rolePayload
+            /// - Remark: Generated from `#/components/schemas/AdminUser/locale`.
+            @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case de = "de"
+                case en = "en"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminUser/locale`.
+            public var locale: Components.Schemas.AdminUser.localePayload
+            /// - Remark: Generated from `#/components/schemas/AdminUser/deletionRequested`.
+            public var deletionRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AdminUser/suspended`.
+            public var suspended: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consentsPayload`.
+            @frozen public enum consentsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case health_data = "health_data"
+                case ai_nutrition = "ai_nutrition"
+                case ai_coach = "ai_coach"
+            }
+            /// The active consents
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consents`.
+            public typealias consentsPayload = [Components.Schemas.AdminUser.consentsPayloadPayload]
+            /// The active consents
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consents`.
+            public var consents: Components.Schemas.AdminUser.consentsPayload
+            /// AI calls in the last 24 hours (what the quota counts)
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiCalls24h`.
+            public var aiCalls24h: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiCalls30d`.
+            public var aiCalls30d: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiTokens30d`.
+            public var aiTokens30d: Swift.Int
+            /// The AI calls the user may make in any 24 hours
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiQuota`.
+            public var aiQuota: Swift.Int
+            /// Set by an admin; null: the default applies
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiQuotaOverride`.
+            public var aiQuotaOverride: Swift.Int?
+            /// The best active entitlement; `free` without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/tier`.
+            @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case free = "free"
+                case premium = "premium"
+            }
+            /// The best active entitlement; `free` without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/tier`.
+            public var tier: Components.Schemas.AdminUser.tierPayload
+            /// The entitlement set by an admin, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement`.
+            public struct manualEntitlementPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/tier`.
+                @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case free = "free"
+                    case premium = "premium"
+                }
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/tier`.
+                public var tier: Components.Schemas.AdminUser.manualEntitlementPayload.tierPayload
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/validUntil`.
+                public var validUntil: Foundation.Date?
+                /// Creates a new `manualEntitlementPayload`.
+                ///
+                /// - Parameters:
+                ///   - tier:
+                ///   - validUntil:
+                public init(
+                    tier: Components.Schemas.AdminUser.manualEntitlementPayload.tierPayload,
+                    validUntil: Foundation.Date? = nil
+                ) {
+                    self.tier = tier
+                    self.validUntil = validUntil
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case tier
+                    case validUntil
+                }
+            }
+            /// The entitlement set by an admin, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement`.
+            public var manualEntitlement: Components.Schemas.AdminUser.manualEntitlementPayload?
+            /// Creates a new `AdminUser`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - lastActiveAt: Approximate: the latest of the profile change, a device’s last request and the last AI call
+            ///   - role:
+            ///   - locale:
+            ///   - deletionRequested:
+            ///   - suspended:
+            ///   - consents: The active consents
+            ///   - aiCalls24h: AI calls in the last 24 hours (what the quota counts)
+            ///   - aiCalls30d:
+            ///   - aiTokens30d:
+            ///   - aiQuota: The AI calls the user may make in any 24 hours
+            ///   - aiQuotaOverride: Set by an admin; null: the default applies
+            ///   - tier: The best active entitlement; `free` without one
+            ///   - manualEntitlement: The entitlement set by an admin, if any
+            public init(
+                id: Swift.String,
+                createdAt: Foundation.Date,
+                lastActiveAt: Foundation.Date,
+                role: Components.Schemas.AdminUser.rolePayload,
+                locale: Components.Schemas.AdminUser.localePayload,
+                deletionRequested: Swift.Bool,
+                suspended: Swift.Bool,
+                consents: Components.Schemas.AdminUser.consentsPayload,
+                aiCalls24h: Swift.Int,
+                aiCalls30d: Swift.Int,
+                aiTokens30d: Swift.Int,
+                aiQuota: Swift.Int,
+                aiQuotaOverride: Swift.Int? = nil,
+                tier: Components.Schemas.AdminUser.tierPayload,
+                manualEntitlement: Components.Schemas.AdminUser.manualEntitlementPayload? = nil
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.lastActiveAt = lastActiveAt
+                self.role = role
+                self.locale = locale
+                self.deletionRequested = deletionRequested
+                self.suspended = suspended
+                self.consents = consents
+                self.aiCalls24h = aiCalls24h
+                self.aiCalls30d = aiCalls30d
+                self.aiTokens30d = aiTokens30d
+                self.aiQuota = aiQuota
+                self.aiQuotaOverride = aiQuotaOverride
+                self.tier = tier
+                self.manualEntitlement = manualEntitlement
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt
+                case lastActiveAt
+                case role
+                case locale
+                case deletionRequested
+                case suspended
+                case consents
+                case aiCalls24h
+                case aiCalls30d
+                case aiTokens30d
+                case aiQuota
+                case aiQuotaOverride
+                case tier
+                case manualEntitlement
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagList`.
+        public struct FeatureFlagList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlagList/flags`.
+            public var flags: [Components.Schemas.FeatureFlag]
+            /// Creates a new `FeatureFlagList`.
+            ///
+            /// - Parameters:
+            ///   - flags:
+            public init(flags: [Components.Schemas.FeatureFlag]) {
+                self.flags = flags
+            }
+            public enum CodingKeys: String, CodingKey {
+                case flags
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlag`.
+        public struct FeatureFlag: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/key`.
+            public var key: Components.Schemas.FeatureFlagKey
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/enabled`.
+            public var enabled: Swift.Bool
+            /// Null: never set, so off
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/updatedAt`.
+            public var updatedAt: Foundation.Date?
+            /// Creates a new `FeatureFlag`.
+            ///
+            /// - Parameters:
+            ///   - key:
+            ///   - enabled:
+            ///   - updatedAt: Null: never set, so off
+            public init(
+                key: Components.Schemas.FeatureFlagKey,
+                enabled: Swift.Bool,
+                updatedAt: Foundation.Date? = nil
+            ) {
+                self.key = key
+                self.enabled = enabled
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case enabled
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminAuditLog`.
+        public struct AdminAuditLog: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminAuditLog/entries`.
+            public var entries: [Components.Schemas.AdminAuditEntry]
+            /// Creates a new `AdminAuditLog`.
+            ///
+            /// - Parameters:
+            ///   - entries:
+            public init(entries: [Components.Schemas.AdminAuditEntry]) {
+                self.entries = entries
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entries
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminAuditEntry`.
+        public struct AdminAuditEntry: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/actorId`.
+            public var actorId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/action`.
+            @frozen public enum actionPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai_quota_set = "ai_quota_set"
+                case ai_quota_cleared = "ai_quota_cleared"
+                case entitlement_set = "entitlement_set"
+                case feature_flag_set = "feature_flag_set"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/action`.
+            public var action: Components.Schemas.AdminAuditEntry.actionPayload
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/targetUserId`.
+            public var targetUserId: Swift.String?
+            /// The new values, and the previous ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/details`.
+            public struct detailsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `detailsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The new values, and the previous ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/details`.
+            public var details: Components.Schemas.AdminAuditEntry.detailsPayload
+            /// Creates a new `AdminAuditEntry`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - actorId:
+            ///   - action:
+            ///   - targetUserId:
+            ///   - details: The new values, and the previous ones
+            public init(
+                id: Swift.String,
+                createdAt: Foundation.Date,
+                actorId: Swift.String,
+                action: Components.Schemas.AdminAuditEntry.actionPayload,
+                targetUserId: Swift.String? = nil,
+                details: Components.Schemas.AdminAuditEntry.detailsPayload
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.actorId = actorId
+                self.action = action
+                self.targetUserId = targetUserId
+                self.details = details
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt
+                case actorId
+                case action
+                case targetUserId
+                case details
             }
         }
         /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput`.

@@ -9,6 +9,7 @@ import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
 import { ActivitiesModule } from './activities/activities.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { mealPhotoUploadCors } from './ai/nutrition/upload-token.js';
 import { AppleModule } from './apple/apple.module.js';
@@ -93,6 +94,7 @@ export class AppModule {
         PlansModule,
         AiModule.register(env),
         ContactModule.register(env),
+        AdminModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },

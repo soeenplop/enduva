@@ -9,6 +9,7 @@ import { ProblemException } from '../../problem/problem.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import type { ModelRegistry } from '../models.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
+import { assertAiSwitchedOn } from '../egress.js';
 import { analysisConsented, queueAnalysis } from './analysis.js';
 
 type Row = {
@@ -75,6 +76,7 @@ export class ActivityAnalysisController {
   ): Promise<ActivityAnalysis> {
     await this.liveActivity(tx, id);
     if (this.models === undefined) throw new ProblemException('ai_unavailable');
+    await assertAiSwitchedOn(tx);
     if (!(await analysisConsented(tx))) throw new ProblemException('ai_consent_required');
     const current = await storedAnalysis(tx, id);
     if (current?.status === 'pending') return current;

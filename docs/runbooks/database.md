@@ -153,6 +153,30 @@ hour.
 separate Supabase project, with its own keys, buckets and synthetic users. The production `SUPABASE_SECRET_KEY` is
 never set in a drill.
 
+## Admins
+
+The admin area (`/admin` in the web app, [ADR-0012](../adr/0012-admin-area-and-ai-kill-switch.md)) is open to profiles
+with `role = 'admin'`. No endpoint or migration grants the role; the owner sets it once per environment, after signing
+in once (the first request creates the profile). Find the user ID in the Supabase dashboard (Authentication → Users),
+then, with psql as the superuser (see Access):
+
+```sql
+update app.profiles set role = 'admin' where user_id = '<user-id>';  -- expect: UPDATE 1
+```
+
+`role = 'user'` takes it away again; both apply to the next request. The table forces row-level security, which the
+superuser bypasses; the runtime roles can't write `role`.
+
+**AI emergency stop:** in `/admin`, *Switch AI off* sets the `ai_kill_switch` flag. From its commit on, every AI call
+is refused at the egress gate: requests answer `ai_unavailable`, queued jobs are dropped, and nothing reaches the
+provider. *Switch AI on again* ends it. Each switch is in the audit log. If the web app is down, the same flag by psql
+(no audit entry, so note it in the incident):
+
+```sql
+insert into app.feature_flags (key, enabled) values ('ai_kill_switch', true)
+  on conflict (key) do update set enabled = excluded.enabled, updated_at = now();
+```
+
 ## Food catalog
 
 The catalog (`catalog` schema, BLS and Open Food Facts) lives in the same database. The sync
