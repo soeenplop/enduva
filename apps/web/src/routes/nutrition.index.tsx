@@ -82,7 +82,8 @@ function DiaryPage() {
         ) : (
           <>
             <DayNav date={date} today={today} />
-            <Day userId={userId} date={date} />
+            {/* Keyed by the day, so the select mode and its naming step start over on another day. */}
+            <Day key={date} userId={userId} date={date} />
           </>
         )}
       </div>
@@ -329,7 +330,7 @@ function EntryRow({
           className="size-5 shrink-0 accent-primary"
           aria-label={m.diary_combine_pick({ name })}
           checked={selection.ids.has(entry.id)}
-          disabled={!canCombine(entry)}
+          disabled={!canCombine(entry) || selection.naming}
           onChange={() => onToggle(entry.id)}
         />
       )}
