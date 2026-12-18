@@ -297,7 +297,7 @@ extension MainView {
                 named: HKHealthStore.HKUserPreferencesDidChangeMessage.name)
             {
                 guard scenePhase == .active else { continue }
-                await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+                await healthSync.preferencesDidChange()
             }
         }
     }

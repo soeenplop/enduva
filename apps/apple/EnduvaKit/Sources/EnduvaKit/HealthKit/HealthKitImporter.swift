@@ -85,6 +85,8 @@ public actor HealthKitImporter {
     let now: @Sendable () -> Date
     var runningCatchUp: Task<HealthKitCatchUpReport, Never>?
     var invalidated = false
+    private var refreshingZones = false
+    private var zonesPending = false
 
     public init(
         healthStore: any HealthKitStoreProtocol,
@@ -151,6 +153,42 @@ public actor HealthKitImporter {
         let report = await task.value
         runningCatchUp = nil
         return report
+    }
+
+    /// Preference changes must reach the importer even when a workout catch-up is still running.
+    public func preferencesDidChange() async {
+        await refreshZones(verifyConsent: true)
+    }
+
+    /// Serialize reads and writes so an older upload cannot finish after a newer one. A burst of
+    /// notifications during a refresh needs just one more read of the latest configuration.
+    func refreshZones(verifyConsent: Bool = false) async {
+        guard let zoneSource, !invalidated else { return }
+        guard !refreshingZones else {
+            zonesPending = true
+            return
+        }
+        refreshingZones = true
+        defer { refreshingZones = false }
+        var verify = verifyConsent
+        repeat {
+            zonesPending = false
+            if verify, await preflightGate(refreshConsent: true) != nil { return }
+            verify = true
+            do {
+                try await HeartRateZoneSync.refresh(
+                    read: { await self.healthStore.preferredHeartRateZones() },
+                    load: { await zoneSource.load() },
+                    check: { try await self.ensureActiveAndConsented() },
+                    save: { date, zones in
+                        _ = await zoneSource.save(
+                            validFrom: date, update: .init(hrZoneBoundaries: zones, appleHealth: true))
+                    })
+            } catch {
+                // A cancelled or no longer consented pass cannot send another reading.
+                return
+            }
+        } while zonesPending && !invalidated
     }
 
     /// Explicitly re-imports one tracked HealthKit workout (e.g. when checking for a delayed GPS route).

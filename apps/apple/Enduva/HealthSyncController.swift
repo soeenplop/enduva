@@ -310,6 +310,8 @@ final class HealthSyncController {
 
 // Syncing with the server, for the activity list and the other screens on the account's store.
 extension HealthSyncController {
+    func preferencesDidChange() async { await importer?.preferencesDidChange() }
+
     /// Load and pull to refresh: a HealthKit catch-up when connected, then a sync (so web uploads show up too).
     func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
         await catchUpIfEligible(auth: auth, consents: consents)
@@ -395,5 +397,4 @@ extension HealthSyncController {
     }
 }
 
-/// The health-data consent couldn't be read from the server.
 private struct ConsentUnverified: Error {}

@@ -42,17 +42,8 @@ extension HealthKitImporter {
 
         do {
             try await ensureActiveAndConsented()
-            if let zoneSource {
-                try await HeartRateZoneSync.refresh(
-                    read: { await self.healthStore.preferredHeartRateZones() },
-                    load: { await zoneSource.load() },
-                    check: { try await self.ensureActiveAndConsented() },
-                    save: { date, zones in
-                        _ = await zoneSource.save(
-                            validFrom: date, update: .init(hrZoneBoundaries: zones, appleHealth: true))
-                    })
-                try await ensureActiveAndConsented()
-            }
+            await refreshZones()
+            try await ensureActiveAndConsented()
             var session = CatchUpSession(state: try stateStore.load())
             try await reconcileTrackedStates(&session)
             try await retryPendingWorkouts(&session)
