@@ -13,10 +13,10 @@ export interface LoadView extends TrainingLoad {
   readonly hasThresholds?: boolean;
 }
 
-export const ranges = ['6w', '3m', '1y'] as const;
+export const ranges = ['7d', '30d', '6w', '90d', '1y'] as const;
 export type LoadRange = (typeof ranges)[number];
 
-const rangeDays: Record<LoadRange, number> = { '6w': 42, '3m': 91, '1y': 365 };
+const rangeDays: Record<LoadRange, number> = { '7d': 7, '30d': 30, '90d': 90, '6w': 42, '1y': 365 };
 
 /** The days `[from, to]` (both inclusive, as the API takes them) that end today. */
 export function rangeOf(range: LoadRange, today: Day): { from: Day; to: Day } {

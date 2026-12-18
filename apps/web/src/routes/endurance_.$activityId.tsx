@@ -385,7 +385,7 @@ function ActivityDetailPage() {
 
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
-        <StreamCharts preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
+        <StreamCharts key={activity.id} preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
 
         <HeartRateZonesCard zones={activity.heartRateZones} />
 

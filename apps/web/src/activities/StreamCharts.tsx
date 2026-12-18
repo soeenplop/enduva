@@ -1,5 +1,5 @@
 import type { ActivityStreams } from '@enduva/api-client';
-import { type PointerEvent, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -9,11 +9,18 @@ import {
   type ChartBox,
   type ChartKind,
   type ChartSeries,
-  clientPointToSvgX,
-  nearestPointIndex,
 } from './charts';
 import { formatClock, formatElevation, formatPace } from './format';
 import type { ActivitySport } from './model';
+import {
+  InteractiveLineChart,
+  stepZoomWindow,
+  type TimeWindow,
+  downsampleLttb,
+  sliceTimeWindow,
+  targetPointsForWidth,
+  useChartWidth,
+} from '../charts';
 import { box } from './ui';
 
 const CHART_BOX: ChartBox = { width: 640, height: 150, left: 54, right: 14, top: 12, bottom: 26 };
@@ -89,6 +96,17 @@ export function StreamCharts({
 }>) {
   const seriesList = useMemo(() => buildChartSeries(preview, sport, summary), [preview, sport, summary]);
 
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [zoom, setZoom] = useState<TimeWindow | null>(null);
+  const bounds = {
+    startS: Math.min(...seriesList.map((s) => s.points[0]!.timeS)),
+    endS: Math.max(...seriesList.map((s) => s.points.at(-1)!.timeS)),
+  };
+  const visible = zoom ?? bounds;
+  function changeZoom(next: TimeWindow | null) {
+    setCursor(null);
+    setZoom(next);
+  }
   return (
     <section aria-labelledby="activity-charts-title" className={`${box} flex flex-col gap-4 p-4 lg:p-6`}>
       <h2 id="activity-charts-title" className="text-lead">
@@ -100,8 +118,45 @@ export function StreamCharts({
         </p>
       ) : (
         <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center gap-2 text-small">
+            <button
+              type="button"
+              className="min-h-11 min-w-11 rounded-md border border-border disabled:opacity-50"
+              aria-label={m.chart_zoom_in()}
+              disabled={visible.endS - visible.startS <= 10}
+              onClick={() => changeZoom(stepZoomWindow(bounds, zoom, 0.5, cursor))}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="min-h-11 min-w-11 rounded-md border border-border disabled:opacity-50"
+              aria-label={m.chart_zoom_out()}
+              disabled={!zoom}
+              onClick={() => changeZoom(stepZoomWindow(bounds, zoom, 2, cursor))}
+            >
+              −
+            </button>
+            {zoom && (
+              <button type="button" className="min-h-11 px-2 text-primary underline" onClick={() => changeZoom(null)}>
+                {m.chart_zoom_reset()}
+              </button>
+            )}
+            <span className="text-muted" role="status">
+              {zoom
+                ? m.chart_zoom_window({ from: formatClock(zoom.startS), to: formatClock(zoom.endS) })
+                : m.chart_zoom_hint()}
+            </span>
+          </div>
           {seriesList.map((series) => (
-            <SeriesChart key={series.kind} series={series} />
+            <SeriesChart
+              key={series.kind}
+              series={series}
+              visible={visible}
+              cursor={cursor}
+              onCursor={setCursor}
+              onZoom={changeZoom}
+            />
           ))}
         </div>
       )}
@@ -109,11 +164,34 @@ export function StreamCharts({
   );
 }
 
-function SeriesChart({ series }: Readonly<{ series: ChartSeries }>) {
+function SeriesChart({
+  series,
+  visible,
+  cursor,
+  onCursor,
+  onZoom,
+}: Readonly<{
+  series: ChartSeries;
+  visible: TimeWindow;
+  cursor: number | null;
+  onCursor: (v: number | null) => void;
+  onZoom: (v: TimeWindow | null) => void;
+}>) {
   const locale = getLocale();
-  const geometry = useMemo(() => buildChartGeometry(series, CHART_BOX), [series]);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
+  const { startS, endS } = visible;
+  const { containerRef, width } = useChartWidth();
+  const cap = targetPointsForWidth(width);
+  const ticks = useMemo(() => buildChartGeometry(series, CHART_BOX).yTicks.map((t) => t.value), [series]);
+  const points = useMemo(
+    () =>
+      downsampleLttb(
+        sliceTimeWindow(series.points, { startS, endS }),
+        cap,
+        (p) => p.timeS,
+        (p) => p.value,
+      ).map((p) => ({ x: p.timeS, y: p.value })),
+    [series, startS, endS, cap],
+  );
   const title = chartTitle(series);
   // For inverted pace charts, `min` seconds is the fastest pace and `max` seconds is the slowest.
   const minText = formatChartValue(series, series.min, locale);
@@ -127,108 +205,54 @@ function SeriesChart({ series }: Readonly<{ series: ChartSeries }>) {
     series.avgSource === 'activity'
       ? m.activity_chart_aria({ title, min: minText, avg: avgText, max: maxText })
       : m.activity_chart_aria_sample({ title, min: minText, avg: avgText, max: maxText });
-  const active = activeIndex !== null ? geometry.plotted[activeIndex] : undefined;
-
-  function onPointerMove(event: PointerEvent<SVGSVGElement>) {
-    const svg = event.currentTarget;
-    const svgX = clientPointToSvgX(
-      event.clientX,
-      event.clientY,
-      svg.getBoundingClientRect(),
-      CHART_BOX.width,
-      CHART_BOX.height,
-      svg.getScreenCTM(),
-    );
-    if (svgX === null) return;
-    setActiveIndex(nearestPointIndex(geometry.plotted, svgX));
-  }
-
   return (
-    <article className="flex flex-col gap-2">
+    <article className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-label font-semibold">{title}</h3>
         <p className="text-small text-muted tabular-nums">
-          {active !== undefined
-            ? m.activity_chart_cursor({
-                time: formatClock(active.point.timeS),
-                value: formatChartValue(series, active.point.value, locale),
-              })
-            : `${m.activity_chart_min({ value: minText })} · ${avgLabel} · ${m.activity_chart_max({ value: maxText })}`}
+          {m.activity_chart_min({ value: minText })} · {avgLabel} · {m.activity_chart_max({ value: maxText })}
         </p>
       </div>
-      <div className="rounded-md border border-border bg-surface-muted p-2">
-        <svg
-          viewBox={`0 0 ${CHART_BOX.width} ${CHART_BOX.height}`}
-          role="img"
-          aria-label={ariaLabel}
-          className="h-36 w-full touch-none select-none sm:h-40"
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => setActiveIndex(null)}
-        >
-          {geometry.yTicks.map((tick) => (
-            <g key={tick.y}>
-              <line
-                x1={CHART_BOX.left}
-                x2={CHART_BOX.width - CHART_BOX.right}
-                y1={tick.y}
-                y2={tick.y}
-                stroke="var(--enduva-color-border)"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-              />
-              <text
-                x={CHART_BOX.left - 8}
-                y={tick.y + 4}
-                textAnchor="end"
-                fontSize="11"
-                fill="var(--enduva-color-muted)"
-              >
-                {formatAxisValue(series, tick.value, locale)}
-              </text>
-            </g>
-          ))}
-          <path d={geometry.areaPath} fill={FILL[series.kind]} />
-          <path
-            d={geometry.linePath}
-            fill="none"
-            stroke={STROKE[series.kind]}
-            strokeWidth="2.25"
-            strokeLinejoin="round"
-            strokeLinecap="round"
+      <div ref={containerRef} className="rounded-md border border-border bg-surface-muted p-2">
+        {points.length === 0 ? (
+          <p className="text-small text-muted">{m.activity_charts_empty()}</p>
+        ) : (
+          <InteractiveLineChart
+            ariaLabel={ariaLabel}
+            height={150}
+            svgClassName="w-full"
+            margins={CHART_BOX}
+            series={[
+              {
+                id: series.kind,
+                label: title,
+                points,
+                color: STROKE[series.kind],
+                areaFill: FILL[series.kind],
+                showPoints: points.length === 1,
+                formatValue: (v) => formatChartValue(series, v, locale),
+              },
+            ]}
+            xDomain={[startS, endS]}
+            yDomain={[Math.min(...ticks), Math.max(...ticks)]}
+            yTicks={ticks}
+            xTicks={[
+              { value: startS, label: formatClock(startS), anchor: 'start' },
+              { value: (startS + endS) / 2, label: formatClock((startS + endS) / 2) },
+              { value: endS, label: formatClock(endS), anchor: 'end' },
+            ]}
+            formatYTick={(v) => formatAxisValue(series, v, locale)}
+            formatTooltipHeading={formatClock}
+            invertY={series.invertY}
+            activeX={cursor}
+            onActiveXChange={onCursor}
+            enableZoom
+            onZoomSelect={(a, b) => {
+              if (b - a >= 10) onZoom({ startS: a, endS: b });
+            }}
+            onZoomReset={() => onZoom(null)}
           />
-          {active !== undefined && (
-            <g aria-hidden="true">
-              <line
-                x1={active.x}
-                x2={active.x}
-                y1={CHART_BOX.top}
-                y2={CHART_BOX.height - CHART_BOX.bottom}
-                stroke="var(--enduva-color-outline)"
-                strokeWidth="1"
-              />
-              <circle
-                cx={active.x}
-                cy={active.y}
-                r="4"
-                fill={STROKE[series.kind]}
-                stroke="var(--enduva-color-surface)"
-                strokeWidth="2"
-              />
-            </g>
-          )}
-          {geometry.xTicks.map((tick, i) => (
-            <text
-              key={tick.x}
-              x={tick.x}
-              y={CHART_BOX.height - 6}
-              textAnchor={i === 0 ? 'start' : i === geometry.xTicks.length - 1 ? 'end' : 'middle'}
-              fontSize="11"
-              fill="var(--enduva-color-muted)"
-            >
-              {formatClock(tick.timeS)}
-            </text>
-          ))}
-        </svg>
+        )}
       </div>
     </article>
   );

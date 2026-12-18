@@ -1,6 +1,8 @@
 import type { ExerciseProgress, ExerciseProgressRecord, StrengthRecordKind } from '@enduva/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { InteractiveBarChart, InteractiveLineChart, ChartRangeSelector } from '../charts';
 import { LoadError, useAccountGuard } from '../activities/ui';
 import { card } from '../components/form';
 import { ConsentRequired } from '../consent/ConsentRequired';
@@ -11,7 +13,6 @@ import { exerciseProgressQuery } from './queries';
 import { formatKg } from './workout-summary';
 
 const BOX: Box = { width: 640, height: 180, left: 60, right: 16, top: 10, bottom: 24 };
-const axisLabel = { fontSize: 11, fill: 'var(--enduva-color-muted)' } as const;
 
 const recordName: Record<StrengthRecordKind, () => string> = {
   max_weight: m.progress_record_max_weight,
@@ -52,14 +53,43 @@ export function ExerciseProgressSection({ userId, exerciseId }: Readonly<{ userI
 /** Records and charts of one loaded progress; split out so tests can render it from fixture data. */
 export function ProgressPanel({ progress }: Readonly<{ progress: ExerciseProgress }>) {
   const locale = getLocale();
+  const [days, setDays] = useState(0);
+  const end = Math.max(...progress.sessions.map((s) => Date.parse(s.startedAt.slice(0, 10))));
+  const visible =
+    days === 0
+      ? progress
+      : {
+          ...progress,
+          sessions: progress.sessions.filter(
+            (s) => Date.parse(s.startedAt.slice(0, 10)) >= end - (days - 1) * 86400000,
+          ),
+        };
   if (progress.sessions.length === 0)
     return <p className="rounded-md border border-border bg-surface-muted p-4 text-muted">{m.progress_empty()}</p>;
   const kg = (value: number) => formatKg(value, locale);
   return (
     <>
       <Records records={progress.records} locale={locale} />
-      <Chart progress={progress} metric="estOneRepMaxKg" title={m.progress_one_rep_max()} format={kg} />
-      <Chart progress={progress} metric="volumeKg" title={m.progress_volume()} format={kg} />
+      <ChartRangeSelector
+        label={m.load_range()}
+        value={days}
+        onChange={setDays}
+        options={[
+          { value: 7, label: m.chart_range_7d() },
+          { value: 30, label: m.chart_range_30d() },
+          { value: 90, label: m.chart_range_90d() },
+          { value: 365, label: m.chart_range_1y() },
+          { value: 0, label: m.chart_range_all() },
+        ]}
+      />
+      <Chart
+        key={'max' + days}
+        progress={visible}
+        metric="estOneRepMaxKg"
+        title={m.progress_one_rep_max()}
+        format={kg}
+      />
+      <Chart key={days} progress={visible} metric="volumeKg" title={m.progress_volume()} format={kg} />
       <p className="text-small text-muted">{m.progress_methods()}</p>
     </>
   );
@@ -106,93 +136,61 @@ function Chart({ progress, metric, title, format }: ChartProps) {
   const day = (startedAt: string) => date.format(new Date(startedAt));
   // One session: one centred date under its point, not the same date at both axis ends.
   const single = chart.points.length === 1;
-  const barWidth = Math.round(Math.min(24, (BOX.width - BOX.left - BOX.right) / chart.points.length) * 0.7);
+  const ariaLabel = single
+    ? m.progress_chart_aria_single({ title, date: day(first.session.startedAt), value: format(first.value) })
+    : m.progress_chart_aria({
+        title,
+        count: chart.points.length,
+        from: day(first.session.startedAt),
+        to: day(last.session.startedAt),
+        latest: format(last.value),
+        best: format(Math.max(...chart.points.map((p) => p.value))),
+      });
+  const ticks = single
+    ? [{ value: 0, label: day(first.session.startedAt), anchor: 'middle' as const }]
+    : [
+        { value: 0, label: day(first.session.startedAt), anchor: 'start' as const },
+        { value: chart.points.length - 1, label: day(last.session.startedAt), anchor: 'end' as const },
+      ];
+  const color = 'var(--enduva-color-secondary)';
+  const common = { ariaLabel, formatYTick: format, yTicks: [chart.max, chart.max / 2], margins: { ...BOX, left: 76 } };
   return (
     <figure className="flex flex-col gap-2" data-chart={metric}>
       <figcaption className="text-label font-semibold">{title}</figcaption>
-      <svg
-        viewBox={`0 0 ${BOX.width} ${BOX.height}`}
-        role="img"
-        aria-label={
-          single
-            ? m.progress_chart_aria_single({ title, date: day(first.session.startedAt), value: format(first.value) })
-            : m.progress_chart_aria({
-                title,
-                count: chart.points.length,
-                from: day(first.session.startedAt),
-                to: day(last.session.startedAt),
-                latest: format(last.value),
-                best: format(Math.max(...chart.points.map((p) => p.value))),
-              })
-        }
-        className="h-44 w-full"
-      >
-        {[chart.max, chart.max / 2].map((tick) => {
-          const y = BOX.top + ((chart.max - tick) / chart.max) * (chart.baseY - BOX.top);
-          return (
-            <g key={tick}>
-              <line
-                x1={BOX.left}
-                x2={BOX.width - BOX.right}
-                y1={y}
-                y2={y}
-                stroke="var(--enduva-color-border)"
-                strokeDasharray="3 3"
-              />
-              <text x={BOX.left - 6} y={y + 4} textAnchor="end" {...axisLabel}>
-                {format(tick)}
-              </text>
-            </g>
-          );
-        })}
-        <line
-          x1={BOX.left}
-          x2={BOX.width - BOX.right}
-          y1={chart.baseY}
-          y2={chart.baseY}
-          stroke="var(--enduva-color-border)"
+      {metric === 'volumeKg' ? (
+        <InteractiveBarChart
+          {...common}
+          seriesLabel={title}
+          color={color}
+          height={180}
+          maxValue={chart.max}
+          bars={chart.points.map((p) => ({
+            key: p.session.workoutId,
+            label: day(p.session.startedAt),
+            value: p.value,
+            formattedValue: format(p.value),
+          }))}
+          xTicks={ticks.map((t) => ({ ...t, xRatio: single ? 0.5 : t.value / (chart.points.length - 1) }))}
         />
-        {metric === 'volumeKg' ? (
-          chart.points.map((p) => (
-            <rect
-              key={p.session.workoutId}
-              x={p.x - barWidth / 2}
-              y={p.y}
-              width={barWidth}
-              height={chart.baseY - p.y}
-              rx="2"
-              fill="var(--enduva-color-secondary)"
-            />
-          ))
-        ) : (
-          <>
-            <path
-              d={chart.path}
-              fill="none"
-              stroke="var(--enduva-color-secondary)"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            {chart.points.map((p) => (
-              <circle key={p.session.workoutId} cx={p.x} cy={p.y} r="3.5" fill="var(--enduva-color-secondary)" />
-            ))}
-          </>
-        )}
-        {single ? (
-          <text x={first.x} y={BOX.height - 6} textAnchor="middle" {...axisLabel}>
-            {day(first.session.startedAt)}
-          </text>
-        ) : (
-          <>
-            <text x={BOX.left} y={BOX.height - 6} {...axisLabel}>
-              {day(first.session.startedAt)}
-            </text>
-            <text x={BOX.width - BOX.right} y={BOX.height - 6} textAnchor="end" {...axisLabel}>
-              {day(last.session.startedAt)}
-            </text>
-          </>
-        )}
-      </svg>
+      ) : (
+        <InteractiveLineChart
+          {...common}
+          series={[
+            {
+              id: metric,
+              label: title,
+              color,
+              points: chart.points.map((p, x) => ({ x, y: p.value })),
+              showPoints: true,
+              formatValue: format,
+            },
+          ]}
+          xDomain={[0, chart.points.length - 1]}
+          yDomain={[0, chart.max]}
+          xTicks={ticks}
+          formatTooltipHeading={(x) => day(chart.points[x]!.session.startedAt)}
+        />
+      )}
       <ul className="sr-only">
         {chart.points.map((p) => (
           <li key={p.session.workoutId}>

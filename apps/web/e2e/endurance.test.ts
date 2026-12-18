@@ -258,6 +258,12 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(text).toContain('Estimated thresholds (from your age or sessions, not set by you): max heart rate.');
     expect(await load.getByRole('listitem').count()).toBeGreaterThanOrEqual(13);
 
+    const lineChart = load.getByRole('img', { name: /^Fitness, fatigue and form/ });
+    await lineChart.press('End');
+    await load.locator('[data-chart-tooltip]').waitFor();
+    await lineChart.press('Escape');
+    await load.locator('[data-chart-tooltip]').waitFor({ state: 'hidden' });
+
     // A shorter range: fewer weeks.
     await load.getByRole('button', { name: '6 weeks' }).click();
     await expect.poll(() => load.getByRole('button', { name: '6 weeks' }).getAttribute('aria-pressed')).toBe('true');

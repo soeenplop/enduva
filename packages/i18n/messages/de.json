@@ -1638,5 +1638,16 @@
   "thresholds_short_lthr": "LTHR",
   "thresholds_short_pace": "Tempo",
   "thresholds_short_css": "CSS",
-  "thresholds_short_zones": "Zonen"
+  "thresholds_short_zones": "Zonen",
+  "chart_range_7d": "7 Tage",
+  "chart_range_30d": "30 Tage",
+  "chart_range_90d": "90 Tage",
+  "chart_range_1y": "1 Jahr",
+  "chart_range_all": "Alle",
+  "chart_zoom_hint": "Zum Zoomen über ein Diagramm ziehen",
+  "chart_zoom_window": "Ausschnitt {from} – {to}",
+  "chart_zoom_in": "Diagramme vergrößern",
+  "chart_zoom_out": "Diagramme verkleinern",
+  "chart_zoom_reset": "Zoom zurücksetzen",
+  "chart_scrub_aria": "{title} interaktive Werte, mit Pfeiltasten Links und Rechts Punkte abfragen"
 }
