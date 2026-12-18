@@ -399,7 +399,10 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
     expect(await charts.locator('svg[role="img"]').count()).toBe(3);
 
     const pace = charts.locator('svg[role="img"]').first();
+    const announcers = charts.locator('[aria-live="polite"]');
+    expect(await announcers.count()).toBe(3);
     await pace.press('Home');
+    await expect.poll(async () => (await announcers.allTextContents()).filter(Boolean).length).toBe(1);
     await expect.poll(() => charts.locator('[data-chart-crosshair]').count()).toBe(3);
     await pace.press('ArrowRight');
     await expect.poll(() => charts.locator('[data-chart-tooltip]').count()).toBe(3);

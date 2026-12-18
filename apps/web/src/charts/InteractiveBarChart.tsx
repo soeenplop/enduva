@@ -56,6 +56,7 @@ export function InteractiveBarChart({
   svgClassName = 'w-full',
   showBaseline = false,
 }: Readonly<InteractiveBarChartProps>) {
+  const [focused, setFocused] = useState(false);
   const { containerRef, width } = useChartWidth(defaultWidth);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -158,7 +159,11 @@ export function InteractiveBarChart({
         onPointerDown={updateFromPointer}
         onPointerMove={updateFromPointer}
         onPointerLeave={() => setActiveIndex(null)}
-        onBlur={() => setActiveIndex(null)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          setActiveIndex(null);
+        }}
         onKeyDown={onKeyDown}
       >
         {yTicks.map((tickValue) => {
@@ -237,11 +242,9 @@ export function InteractiveBarChart({
           );
         })}
       </svg>
-      {activeBar !== undefined && (
-        <span className="sr-only" aria-live="polite">
-          {`${activeBar.bar.label}: ${seriesLabel} ${activeValueText}`}
-        </span>
-      )}
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {focused && activeBar ? `${activeBar.bar.label}: ${seriesLabel} ${activeValueText}` : ''}
+      </span>
     </div>
   );
 }

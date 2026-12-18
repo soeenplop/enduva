@@ -128,6 +128,15 @@ public enum TrainingLoadRange: String, CaseIterable, Sendable {
 }
 
 public enum TrainingLoadShaping {
+    /// Match Swift Charts calendar bins, including short and long daylight-saving days.
+    public static func selected<Item>(
+        _ items: [Item], at cursor: Date?, unit: Calendar.Component, calendar: Calendar, date: KeyPath<Item, Date>
+    ) -> Item? {
+        guard let cursor else { return items.last }
+        guard let interval = calendar.dateInterval(of: unit, for: cursor) else { return nil }
+        return items.first { interval.start <= $0[keyPath: date] && $0[keyPath: date] < interval.end }
+    }
+
     /// The summed load per week, oldest first; weeks without a stored day are left out.
     public static func weekly(_ days: [TrainingLoadDay], calendar: Calendar) -> [TrainingLoadWeek] {
         var sums: [Date: Double] = [:]

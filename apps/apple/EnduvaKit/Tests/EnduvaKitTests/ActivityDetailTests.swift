@@ -10,6 +10,13 @@ private func preview(_ channels: [String: Channel]) -> ActivityStreamPreview {
 }
 
 @Suite struct ActivityDetailTests {
+    @Test func sparseZoomWindowsOnlyIncludeVisibleSamples() {
+        let series = ActivityChartSeries(
+            kind: .heartRate, points: [.init(timeS: 10, value: 100), .init(timeS: 60, value: 140)])
+        #expect(series.samples(in: 15...55).isEmpty)
+        #expect(series.samples(in: 15...60).map(\.value) == [140])
+    }
+
     @Test func decodesAnEncodedPolyline() {
         // The reference example of the encoded polyline format.
         let points = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@")

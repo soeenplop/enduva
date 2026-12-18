@@ -46,6 +46,7 @@ struct TrainingLoadView: View {
     let fetch: TrainingLoadModel.Fetch
     var consents: ConsentsModel?
 
+    @Environment(\.calendar) private var calendar
     @State private var range = TrainingLoadRange.sixWeeks
 
     var body: some View {
@@ -55,9 +56,9 @@ struct TrainingLoadView: View {
                 .accessibilityIdentifier("trainingLoad.range")
             if case .loaded(let snapshot) = model.state, !snapshot.isEmpty {
                 if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
-                let days = range.filter(snapshot.days, endingOn: .now, calendar: .current)
+                let days = range.filter(snapshot.days, endingOn: .now, calendar: calendar)
                 LoadChartCard(days: days, scale: snapshot.scale)
-                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current), scale: snapshot.scale)
+                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: calendar), scale: snapshot.scale)
                 MethodsCard(methods: snapshot.methods, scale: snapshot.scale)
             } else {
                 FjordCard { TrainingLoadStatus(state: model.state, consents: consents) { await model.load(fetch) } }
@@ -118,6 +119,7 @@ private struct TrainingLoadFigures: View {
 
 /// CTL, ATL and TSB as lines over the range, with a VoiceOver summary of the last day.
 private struct LoadChartCard: View {
+    @Environment(\.calendar) private var calendar
     @State private var cursor: Date?
     let days: [TrainingLoadDay]
     let scale: TrainingLoadScale
@@ -157,10 +159,8 @@ private struct LoadChartCard: View {
 
     private var summary: Text {
         guard
-            let day = cursor.flatMap({ date in
-                days.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-            }) ?? days.last
-        else { return Text("trainingLoad.empty") }
+            let day = TrainingLoadShaping.selected(days, at: cursor, unit: .day, calendar: calendar, date: \.date)
+        else { return Text("chart.empty") }
         let formattedDate = day.date.formatted(date: .abbreviated, time: .omitted)
         let ctl = Int(day.ctl.rounded())
         let atl = Int(day.atl.rounded())
@@ -174,6 +174,7 @@ private struct LoadChartCard: View {
 
 /// The summed load per week as bars, with a VoiceOver summary of the latest week.
 private struct WeeklyLoadCard: View {
+    @Environment(\.calendar) private var calendar
     @State private var cursor: Date?
     let weeks: [TrainingLoadWeek]
     let scale: TrainingLoadScale
@@ -199,10 +200,9 @@ private struct WeeklyLoadCard: View {
 
     private var summary: Text {
         guard
-            let week = cursor.flatMap({ date in
-                weeks.min { abs($0.start.timeIntervalSince(date)) < abs($1.start.timeIntervalSince(date)) }
-            }) ?? weeks.last
-        else { return Text("trainingLoad.empty") }
+            let week = TrainingLoadShaping.selected(
+                weeks, at: cursor, unit: .weekOfYear, calendar: calendar, date: \.start)
+        else { return Text("chart.empty") }
         let formattedDate = week.start.formatted(date: .abbreviated, time: .omitted)
         let load = Int(week.load.rounded())
         if scale == .tss {

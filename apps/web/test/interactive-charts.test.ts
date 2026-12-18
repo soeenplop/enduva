@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { InteractiveLineChart, InteractiveBarChart } from '../src/charts';
 import { describe, it, expect } from 'vitest';
 import { projectLineChart, nearestXIndex, stepZoomWindow, sliceTimeWindow, downsampleLttb } from '../src/charts';
 describe('interactive charts', () => {
@@ -46,4 +49,26 @@ describe('interactive charts', () => {
     expect(reduced.at(-1)).toBe(data.at(-1));
     expect(reduced).toContain(data[2178]);
   });
+});
+
+it('keeps the cursor at the linked time but labels the observed sample and pre-mounts the announcer', () => {
+  const axis = { ariaLabel: 'Pulse', xTicks: [], yTicks: [], formatYTick: String };
+  const html = renderToStaticMarkup(
+    createElement(InteractiveLineChart, {
+      ...axis,
+      activeX: 20,
+      xDomain: [0, 120],
+      yDomain: [0, 200],
+      formatTooltipHeading: (t) => 'Time ' + t,
+      series: [{ id: 'hr', color: 'red', label: 'Pulse', points: [{ x: 60, y: 120 }] }],
+    }),
+  );
+  expect(html).toContain('Time 60');
+  expect(html).not.toContain('Time 20');
+  expect(html).toContain('data-chart-crosshair');
+  expect(html).toContain('aria-live="polite" aria-atomic="true"></span>');
+  const bar = renderToStaticMarkup(
+    createElement(InteractiveBarChart, { ...axis, seriesLabel: 'Load', maxValue: 100, bars: [] }),
+  );
+  expect(bar).toContain('aria-live="polite" aria-atomic="true"></span>');
 });

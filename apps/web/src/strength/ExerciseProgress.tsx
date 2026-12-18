@@ -4,11 +4,11 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { InteractiveBarChart, InteractiveLineChart, ChartRangeSelector } from '../charts';
 import { LoadError, useAccountGuard } from '../activities/ui';
-import { card } from '../components/form';
+import { card, useHydrated } from '../components/form';
 import { ConsentRequired } from '../consent/ConsentRequired';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { type Box, type ProgressMetric, progressChart } from './progress';
+import { type Box, type ProgressMetric, progressChart, sessionsInRange } from './progress';
 import { exerciseProgressQuery } from './queries';
 import { formatKg } from './workout-summary';
 
@@ -21,9 +21,9 @@ const recordName: Record<StrengthRecordKind, () => string> = {
   max_reps: m.progress_record_max_reps,
 };
 
-/** Dates in UTC, so the server render and the browser agree. */
-const dateFormat = (locale: string) =>
-  new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+/** SSR and hydration agree on UTC, then display and filter by the device calendar. */
+const dateFormat = (locale: string, timeZone: string) =>
+  new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The progress section of an exercise page: loads the user's progress and shows `ProgressPanel`. */
 export function ExerciseProgressSection({ userId, exerciseId }: Readonly<{ userId: string; exerciseId: string }>) {
@@ -54,22 +54,15 @@ export function ExerciseProgressSection({ userId, exerciseId }: Readonly<{ userI
 export function ProgressPanel({ progress }: Readonly<{ progress: ExerciseProgress }>) {
   const locale = getLocale();
   const [days, setDays] = useState(0);
-  const end = Math.max(...progress.sessions.map((s) => Date.parse(s.startedAt.slice(0, 10))));
-  const visible =
-    days === 0
-      ? progress
-      : {
-          ...progress,
-          sessions: progress.sessions.filter(
-            (s) => Date.parse(s.startedAt.slice(0, 10)) >= end - (days - 1) * 86400000,
-          ),
-        };
+  const timeZone = useHydrated() ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC';
+  const date = dateFormat(locale, timeZone);
+  const visible = { ...progress, sessions: sessionsInRange(progress.sessions, days, timeZone) };
   if (progress.sessions.length === 0)
     return <p className="rounded-md border border-border bg-surface-muted p-4 text-muted">{m.progress_empty()}</p>;
   const kg = (value: number) => formatKg(value, locale);
   return (
     <>
-      <Records records={progress.records} locale={locale} />
+      <Records records={progress.records} locale={locale} date={date} />
       <ChartRangeSelector
         label={m.load_range()}
         value={days}
@@ -84,19 +77,23 @@ export function ProgressPanel({ progress }: Readonly<{ progress: ExerciseProgres
       />
       <Chart
         key={'max' + days}
+        date={date}
         progress={visible}
         metric="estOneRepMaxKg"
         title={m.progress_one_rep_max()}
         format={kg}
       />
-      <Chart key={days} progress={visible} metric="volumeKg" title={m.progress_volume()} format={kg} />
+      <Chart key={days} date={date} progress={visible} metric="volumeKg" title={m.progress_volume()} format={kg} />
       <p className="text-small text-muted">{m.progress_methods()}</p>
     </>
   );
 }
 
-function Records({ records, locale }: Readonly<{ records: readonly ExerciseProgressRecord[]; locale: string }>) {
-  const date = dateFormat(locale);
+function Records({
+  records,
+  locale,
+  date,
+}: Readonly<{ records: readonly ExerciseProgressRecord[]; locale: string; date: Intl.DateTimeFormat }>) {
   const value = (record: ExerciseProgressRecord) =>
     record.kind === 'max_reps' ? m.progress_reps({ reps: record.value }) : formatKg(record.value, locale);
   return (
@@ -120,6 +117,7 @@ function Records({ records, locale }: Readonly<{ records: readonly ExerciseProgr
 }
 
 interface ChartProps {
+  readonly date: Intl.DateTimeFormat;
   readonly progress: ExerciseProgress;
   readonly metric: ProgressMetric;
   readonly title: string;
@@ -127,12 +125,12 @@ interface ChartProps {
 }
 
 /** The 1RM as a line with dots, the volume as bars; both with a screen-reader list of the values. */
-function Chart({ progress, metric, title, format }: ChartProps) {
+function Chart({ progress, metric, title, format, date }: ChartProps) {
   const chart = progressChart(progress.sessions, metric, BOX);
   const first = chart.points[0];
   const last = chart.points.at(-1);
   if (first === undefined || last === undefined) return null;
-  const date = dateFormat(getLocale());
+
   const day = (startedAt: string) => date.format(new Date(startedAt));
   // One session: one centred date under its point, not the same date at both axis ends.
   const single = chart.points.length === 1;

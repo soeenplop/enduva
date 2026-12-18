@@ -164,6 +164,7 @@ export function InteractiveLineChart({
   onZoomSelect,
   onZoomReset,
 }: Readonly<InteractiveLineChartProps>) {
+  const [focused, setFocused] = useState(false);
   const { containerRef, width } = useChartWidth(defaultWidth);
   const [uncontrolledActiveX, setUncontrolledActiveX] = useState<number | null>(null);
   const [brush, setBrush] = useState<{ readonly startPx: number; readonly currentPx: number } | null>(null);
@@ -191,6 +192,7 @@ export function InteractiveLineChart({
     if (activeX === null || layout.scrubStops.length === 0) return null;
     const cursorPx = layout.xToPx(activeX);
     const entries: ChartTooltipEntry[] = [];
+    let sampleX = activeX;
     const markers: {
       readonly key: string;
       readonly px: number;
@@ -205,13 +207,11 @@ export function InteractiveLineChart({
 
     for (const item of layout.projected) {
       if (item.plotted.length === 0) continue;
-      const idx = nearestXIndex(
-        item.plotted.map((p) => ({ x: p.px })),
-        cursorPx,
-      );
+      const idx = nearestXIndex(item.series.points, activeX);
       if (idx < 0) continue;
       const hit = item.plotted[idx]!;
       if (layout.projected.length > 1 && Math.abs(hit.point.x - activeX) > maxSnapDist) continue;
+      if (layout.projected.length === 1) sampleX = hit.point.x;
       const formatted =
         hit.point.formattedValue ??
         (item.series.formatValue ? item.series.formatValue(hit.point.y, hit.point) : String(hit.point.y));
@@ -243,7 +243,7 @@ export function InteractiveLineChart({
       });
     }
     if (entries.length === 0) return null;
-    const heading = formatTooltipHeading(activeX);
+    const heading = formatTooltipHeading(sampleX);
     const xRatio = width > 0 ? cursorPx / width : 0.5;
     const liveSummary = `${heading}: ${entries.map((e) => `${e.label} ${e.value}`).join(', ')}`;
     return { cursorPx, xRatio, heading, entries, markers, liveSummary };
@@ -380,7 +380,11 @@ export function InteractiveLineChart({
         onPointerLeave={() => {
           if (brush === null) setActiveX(null);
         }}
-        onBlur={() => setActiveX(null)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          setActiveX(null);
+        }}
         onKeyDown={onKeyDown}
       >
         {yTicks.map((tickValue) => {
@@ -490,11 +494,9 @@ export function InteractiveLineChart({
           );
         })}
       </svg>
-      {activeDetails !== null && (
-        <span className="sr-only" aria-live="polite">
-          {activeDetails.liveSummary}
-        </span>
-      )}
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {focused ? activeDetails?.liveSummary : ''}
+      </span>
     </div>
   );
 }

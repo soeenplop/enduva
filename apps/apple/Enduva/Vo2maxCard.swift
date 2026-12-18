@@ -91,6 +91,7 @@ private struct Vo2maxLatest: View {
 
 /// The days as points on a line, coloured by source, with a VoiceOver summary of the latest day.
 private struct Vo2maxChart: View {
+    @Environment(\.calendar) private var calendar
     @State private var cursor: Date?
     let points: [Vo2maxPoint]
 
@@ -116,9 +117,7 @@ private struct Vo2maxChart: View {
 
     private var summary: Text {
         guard
-            let point = cursor.flatMap({ date in
-                points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-            }) ?? points.last
+            let point = TrainingLoadShaping.selected(points, at: cursor, unit: .day, calendar: calendar, date: \.date)
         else { return Text("vo2max.empty") }
         let day = point.date.formatted(date: .abbreviated, time: .omitted)
         let value = point.value.formatted(.number.precision(.fractionLength(1)))

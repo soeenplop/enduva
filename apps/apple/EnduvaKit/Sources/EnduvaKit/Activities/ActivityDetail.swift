@@ -108,6 +108,10 @@ public struct ActivityChartSeries: Equatable, Sendable, Identifiable {
 }
 
 extension ActivityChartSeries {
+    public func samples(in domain: ClosedRange<Double>) -> [Point] {
+        points.filter { domain.contains($0.timeS) }
+    }
+
     // The web's limits (apps/web/src/activities/charts.ts): standing still or a GPS jump doesn't stretch the axis.
     private static let minSpeedForPaceMps = 0.3
     private static let minSwimSpeedMps = 0.1
