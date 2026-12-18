@@ -124,9 +124,8 @@ struct ActivitySummaryView: View {
         case .loaded(let detail):
             if let streams = detail?.streams {
                 if streams.route.count >= 2 { RouteMapCard(route: streams.route) }
-                ForEach(ActivityChartSeries.series(streams, sport: activity.sport)) {
-                    StreamChartCard(series: $0, sport: activity.sport)
-                }
+                let series = ActivityChartSeries.series(streams, sport: activity.sport)
+                StreamChartGroup(series: series, sport: activity.sport)
                 let rows = ActivitySplitRow.rows(streams.splits)
                 if !rows.isEmpty { SplitsCard(rows: rows, sport: activity.sport) }
             }

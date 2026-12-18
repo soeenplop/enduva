@@ -105,3 +105,9 @@ Individual HealthKit import queries time out after 30 seconds. Uploads start new
 more after 45 seconds per pass. The current request can finish later and outstanding uploads remain queued.
 The web run detail hides an overlapping mile series only when the metric and imperial series cover the same
 time span and distance. The original laps remain stored.
+
+## Interactive charts
+
+The training-load, VO2max and strength charts share the period picker and Swift Charts selection overlay.
+Activity charts use a shared elapsed-time selection and zoom window. Use the slider to move the window.
+The server sends up to 500 downsampled points per channel and a separate route without timestamps.

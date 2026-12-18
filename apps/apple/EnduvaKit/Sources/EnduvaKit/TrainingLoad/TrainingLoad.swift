@@ -101,13 +101,17 @@ public struct TrainingLoadSnapshot: Equatable, Sendable {
 
 /// The ranges the chart offers; the app loads the longest once and filters.
 public enum TrainingLoadRange: String, CaseIterable, Sendable {
-    case sixWeeks, threeMonths, oneYear
+    case sevenDays, thirtyDays, sixWeeks, ninetyDays, threeMonths, oneYear, allHistory
 
     /// The first day of the range that ends on `today` (inclusive).
     public func start(endingOn today: Date, calendar: Calendar) -> Date {
         let end = calendar.startOfDay(for: today)
         let start =
             switch self {
+            case .allHistory: Date.distantPast
+            case .sevenDays: calendar.date(byAdding: .day, value: -6, to: end)
+            case .thirtyDays: calendar.date(byAdding: .day, value: -29, to: end)
+            case .ninetyDays: calendar.date(byAdding: .day, value: -89, to: end)
             case .sixWeeks: calendar.date(byAdding: .day, value: -41, to: end)
             case .threeMonths: calendar.date(byAdding: .month, value: -3, to: end)
             case .oneYear: calendar.date(byAdding: .year, value: -1, to: end)

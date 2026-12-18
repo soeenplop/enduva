@@ -24,17 +24,21 @@ struct RouteMapCard: View {
 
 /// One stream over the activity's time, with the axis labelled in the series' unit.
 struct StreamChartCard: View {
+    let domain: ClosedRange<Double>
+    @Binding var cursor: Double?
     let series: ActivityChartSeries
     let sport: ActivitySport
 
     var body: some View {
         FjordCard(spacing: 8) {
             Eyebrow(text: LocalizedStringKey(title))
-            Chart(series.points, id: \.timeS) { point in
+            Chart(series.points.filter { domain.contains($0.timeS) }, id: \.timeS) { point in
                 LineMark(x: .value("activity.splits.time", point.timeS), y: .value(title, point.value))
                     .foregroundStyle(Palette.primary)
                     .interpolationMethod(.monotone)
             }
+            .chartXScale(domain: domain)
+            .inspectChart(selection: $cursor, label: selected)
             .chartYScale(domain: .automatic(includesZero: false, reversed: series.kind == .pace))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
@@ -54,6 +58,13 @@ struct StreamChartCard: View {
         .accessibilityLabel(Text(title))
         .accessibilityValue(summary)
         .accessibilityIdentifier("activity.chart.\(series.kind.rawValue)")
+    }
+
+    private var selected: Text? {
+        guard let cursor, let point = series.points.min(by: { abs($0.timeS - cursor) < abs($1.timeS - cursor) }),
+            domain.contains(point.timeS)
+        else { return nil }
+        return Text(verbatim: "\(ActivityFormat.clock(point.timeS)) · \(spoken(point.value))")
     }
 
     /// Pace per km, per 100 m for swims.

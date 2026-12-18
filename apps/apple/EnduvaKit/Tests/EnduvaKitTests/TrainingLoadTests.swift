@@ -36,6 +36,9 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
                 TrainingLoadShaping.apiDay($0.date, calendar: calendar)
             }
         }
+        #expect(dates(.sevenDays) == ["2026-12-03"])
+        #expect(dates(.thirtyDays) == ["2026-12-03"])
+        #expect(dates(.ninetyDays) == ["2026-10-22", "2026-10-23", "2026-12-03"])
         #expect(dates(.sixWeeks) == ["2026-10-23", "2026-12-03"])
         #expect(dates(.threeMonths) == ["2026-09-03", "2026-10-22", "2026-10-23", "2026-12-03"])
         #expect(dates(.oneYear).first == "2025-12-03")
