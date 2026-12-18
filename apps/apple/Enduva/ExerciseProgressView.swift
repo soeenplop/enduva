@@ -6,18 +6,24 @@ import SwiftUI
 /// (task 2.10), from the finished workouts on this device.
 struct ExerciseProgressView: View {
     let name: String
+    @State private var period = TrainingLoadRange.allHistory
     let progress: ExerciseProgress
 
     var body: some View {
         CardPage {
             Text(verbatim: name).font(.manrope(24, relativeTo: .title)).foregroundStyle(Palette.text)
             records
-            let oneRepMax = ProgressChartPoint.series(progress.sessions) { $0.estOneRepMaxKg }
+            ChartPeriodPicker(period: $period, includeAll: true)
+            let end = progress.sessions.map(\.startedAt).max() ?? .now
+            let start = period.start(endingOn: end, calendar: .current)
+            let visible = progress.sessions.filter { $0.startedAt >= start }
+            if visible.isEmpty { Text("chart.empty") }
+            let oneRepMax = ProgressChartPoint.series(visible) { $0.estOneRepMaxKg }
             if !oneRepMax.isEmpty {
                 ProgressChartCard(title: "progress.oneRepMax", points: oneRepMax, bars: false)
                     .accessibilityIdentifier("progress.oneRepMax")
             }
-            let volume = ProgressChartPoint.series(progress.sessions) { $0.volumeKg > 0 ? $0.volumeKg : nil }
+            let volume = ProgressChartPoint.series(visible) { $0.volumeKg > 0 ? $0.volumeKg : nil }
             if !volume.isEmpty {
                 ProgressChartCard(title: "progress.volume", points: volume, bars: true)
                     .accessibilityIdentifier("progress.volume")
@@ -86,6 +92,13 @@ struct ProgressChartPoint: Identifiable, Equatable {
 
 /// A per-workout series in the strength colour, with a VoiceOver summary (count, latest, best).
 private struct ProgressChartCard: View {
+    @State private var cursor: String?
+    private var selected: Text? {
+        guard let index = cursor.flatMap(Int.init), points.indices.contains(index) else { return nil }
+        let point = points[index]
+        return Text(
+            verbatim: point.date.formatted(date: .abbreviated, time: .omitted) + " · " + WorkoutFormat.weight(point.kg))
+    }
     let title: LocalizedStringKey
     let points: [ProgressChartPoint]
     let bars: Bool
@@ -111,6 +124,7 @@ private struct ProgressChartCard: View {
                     }
                 }
             }
+            .inspectChart(selection: $cursor, label: selected)
             .frame(height: 180)
         }
         .accessibilityElement(children: .ignore)

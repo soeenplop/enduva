@@ -24,36 +24,58 @@ struct RouteMapCard: View {
 
 /// One stream over the activity's time, with the axis labelled in the series' unit.
 struct StreamChartCard: View {
+    let domain: ClosedRange<Double>
+    @Binding var cursor: Double?
     let series: ActivityChartSeries
     let sport: ActivitySport
 
     var body: some View {
         FjordCard(spacing: 8) {
             Eyebrow(text: LocalizedStringKey(title))
-            Chart(series.points, id: \.timeS) { point in
-                LineMark(x: .value("activity.splits.time", point.timeS), y: .value(title, point.value))
-                    .foregroundStyle(Palette.primary)
-                    .interpolationMethod(.monotone)
-            }
-            .chartYScale(domain: .automatic(includesZero: false, reversed: series.kind == .pace))
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine()
-                    AxisValueLabel { Text(verbatim: value.as(Double.self).map(ActivityFormat.clock) ?? "") }
+            let visible = self.visible
+            if visible.isEmpty {
+                Text("chart.empty").foregroundStyle(Palette.muted)
+            } else {
+                Chart(visible, id: \.timeS) { point in
+                    if visible.count == 1 {
+                        PointMark(x: .value("activity.splits.time", point.timeS), y: .value(title, point.value))
+                            .foregroundStyle(Palette.primary)
+                    } else {
+                        LineMark(x: .value("activity.splits.time", point.timeS), y: .value(title, point.value))
+                            .foregroundStyle(Palette.primary)
+                            .interpolationMethod(.monotone)
+                    }
                 }
-            }
-            .chartYAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine()
-                    AxisValueLabel { Text(verbatim: value.as(Double.self).map(label) ?? "") }
+                .chartXScale(domain: domain)
+                .inspectChart(selection: $cursor, label: selected)
+                .chartYScale(domain: .automatic(includesZero: false, reversed: series.kind == .pace))
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                        AxisGridLine()
+                        AxisValueLabel { Text(verbatim: value.as(Double.self).map(ActivityFormat.clock) ?? "") }
+                    }
                 }
+                .chartYAxis {
+                    AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                        AxisGridLine()
+                        AxisValueLabel { Text(verbatim: value.as(Double.self).map(label) ?? "") }
+                    }
+                }
+                .frame(height: 160)
             }
-            .frame(height: 160)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(summary)
         .accessibilityIdentifier("activity.chart.\(series.kind.rawValue)")
+    }
+
+    private var visible: [ActivityChartSeries.Point] { series.samples(in: domain) }
+
+    private var selected: Text? {
+        guard let cursor, let point = visible.min(by: { abs($0.timeS - cursor) < abs($1.timeS - cursor) })
+        else { return nil }
+        return Text(verbatim: "\(ActivityFormat.clock(point.timeS)) · \(spoken(point.value))")
     }
 
     /// Pace per km, per 100 m for swims.
@@ -81,8 +103,8 @@ struct StreamChartCard: View {
 
     /// For VoiceOver, which can't read the chart: the average and the range, each with its unit.
     private var summary: Text {
-        let values = series.points.map(\.value)
-        guard let low = values.min(), let high = values.max() else { return Text(verbatim: "") }
+        let values = visible.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return Text("chart.empty") }
         let average = values.reduce(0, +) / Double(values.count)
         return Text("activity.chart.summary \(spoken(average)) \(spoken(low)) \(spoken(high))")
     }

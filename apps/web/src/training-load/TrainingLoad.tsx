@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ChartRangeSelector } from '../charts';
 import { useState } from 'react';
 import type { Day } from '../activities/time';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
@@ -8,14 +9,16 @@ import { LoadPanel } from './LoadPanel';
 import { type LoadRange, rangeOf, ranges } from './model';
 
 const rangeName: Record<LoadRange, () => string> = {
+  '7d': m.chart_range_7d,
+  '30d': m.chart_range_30d,
+  '90d': m.chart_range_90d,
   '6w': m.load_range_6w,
-  '3m': m.load_range_3m,
   '1y': m.load_range_1y,
 };
 
 /** The training-load section of the endurance page: range picker, then the panel for the chosen range. */
 export function TrainingLoadSection({ userId, today }: Readonly<{ userId: string; today: Day }>) {
-  const [range, setRange] = useState<LoadRange>('3m');
+  const [range, setRange] = useState<LoadRange>('90d');
   const { from, to } = rangeOf(range, today);
   const query = useQuery(loadViewQuery(userId, { from, to }));
   useAccountGuard([query.data]);
@@ -27,19 +30,12 @@ export function TrainingLoadSection({ userId, today }: Readonly<{ userId: string
         <h2 id="load-title" className="text-lead">
           {m.load_title()}
         </h2>
-        <div role="group" aria-label={m.load_range()} className="flex gap-1">
-          {ranges.map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={r === range}
-              onClick={() => setRange(r)}
-              className="min-h-11 rounded-md border border-border px-3 text-label font-semibold aria-pressed:bg-primary aria-pressed:text-on-primary"
-            >
-              {rangeName[r]()}
-            </button>
-          ))}
-        </div>
+        <ChartRangeSelector
+          label={m.load_range()}
+          options={ranges.map((value) => ({ value, label: rangeName[value]() }))}
+          value={range}
+          onChange={setRange}
+        />
       </div>
       {view !== undefined && <LoadPanel view={view} from={from} to={to} />}
     </section>

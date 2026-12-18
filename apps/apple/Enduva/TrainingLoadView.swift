@@ -46,23 +46,19 @@ struct TrainingLoadView: View {
     let fetch: TrainingLoadModel.Fetch
     var consents: ConsentsModel?
 
+    @Environment(\.calendar) private var calendar
     @State private var range = TrainingLoadRange.sixWeeks
 
     var body: some View {
         CardPage {
             PageTitle(text: "trainingLoad.title")
-            Picker("trainingLoad.range", selection: $range) {
-                Text("trainingLoad.range.sixWeeks").tag(TrainingLoadRange.sixWeeks)
-                Text("trainingLoad.range.threeMonths").tag(TrainingLoadRange.threeMonths)
-                Text("trainingLoad.range.oneYear").tag(TrainingLoadRange.oneYear)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("trainingLoad.range")
+            ChartPeriodPicker(period: $range)
+                .accessibilityIdentifier("trainingLoad.range")
             if case .loaded(let snapshot) = model.state, !snapshot.isEmpty {
                 if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
-                let days = range.filter(snapshot.days, endingOn: .now, calendar: .current)
+                let days = range.filter(snapshot.days, endingOn: .now, calendar: calendar)
                 LoadChartCard(days: days, scale: snapshot.scale)
-                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: .current), scale: snapshot.scale)
+                WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: calendar), scale: snapshot.scale)
                 MethodsCard(methods: snapshot.methods, scale: snapshot.scale)
             } else {
                 FjordCard { TrainingLoadStatus(state: model.state, consents: consents) { await model.load(fetch) } }
@@ -123,6 +119,8 @@ private struct TrainingLoadFigures: View {
 
 /// CTL, ATL and TSB as lines over the range, with a VoiceOver summary of the last day.
 private struct LoadChartCard: View {
+    @Environment(\.calendar) private var calendar
+    @State private var cursor: Date?
     let days: [TrainingLoadDay]
     let scale: TrainingLoadScale
 
@@ -135,12 +133,13 @@ private struct LoadChartCard: View {
             Eyebrow(text: "trainingLoad.chart")
             Chart(days, id: \.date) { day in
                 line(day, names.ctl, day.ctl)
-                line(day, names.atl, day.atl)
-                line(day, names.tsb, day.tsb)
+                line(day, names.atl, day.atl, dash: [6, 3])
+                line(day, names.tsb, day.tsb, dash: [2, 3])
             }
             .chartForegroundStyleScale([
                 names.ctl: Palette.primary, names.atl: Palette.accent, names.tsb: Palette.secondary,
             ])
+            .inspectChart(selection: $cursor, label: cursor == nil ? nil : summary)
             .frame(height: 200)
         }
         .accessibilityElement(children: .ignore)
@@ -149,14 +148,19 @@ private struct LoadChartCard: View {
         .accessibilityIdentifier("trainingLoad.chart")
     }
 
-    private func line(_ day: TrainingLoadDay, _ name: String, _ value: Double) -> some ChartContent {
+    private func line(_ day: TrainingLoadDay, _ name: String, _ value: Double, dash: [CGFloat] = [])
+        -> some ChartContent
+    {
         LineMark(x: .value("trainingLoad.day", day.date, unit: .day), y: .value(name, value))
             .foregroundStyle(by: .value("trainingLoad.series", name))
+            .lineStyle(StrokeStyle(lineWidth: 2, dash: dash))
             .interpolationMethod(.monotone)
     }
 
     private var summary: Text {
-        guard let day = days.last else { return Text("trainingLoad.empty") }
+        guard
+            let day = TrainingLoadShaping.selected(days, at: cursor, unit: .day, calendar: calendar, date: \.date)
+        else { return Text("chart.empty") }
         let formattedDate = day.date.formatted(date: .abbreviated, time: .omitted)
         let ctl = Int(day.ctl.rounded())
         let atl = Int(day.atl.rounded())
@@ -170,6 +174,8 @@ private struct LoadChartCard: View {
 
 /// The summed load per week as bars, with a VoiceOver summary of the latest week.
 private struct WeeklyLoadCard: View {
+    @Environment(\.calendar) private var calendar
+    @State private var cursor: Date?
     let weeks: [TrainingLoadWeek]
     let scale: TrainingLoadScale
 
@@ -183,6 +189,7 @@ private struct WeeklyLoadCard: View {
                 )
                 .foregroundStyle(Palette.primary)
             }
+            .inspectChart(selection: $cursor, label: cursor == nil ? nil : summary)
             .frame(height: 140)
         }
         .accessibilityElement(children: .ignore)
@@ -192,7 +199,10 @@ private struct WeeklyLoadCard: View {
     }
 
     private var summary: Text {
-        guard let week = weeks.last else { return Text("trainingLoad.empty") }
+        guard
+            let week = TrainingLoadShaping.selected(
+                weeks, at: cursor, unit: .weekOfYear, calendar: calendar, date: \.start)
+        else { return Text("chart.empty") }
         let formattedDate = week.start.formatted(date: .abbreviated, time: .omitted)
         let load = Int(week.load.rounded())
         if scale == .tss {

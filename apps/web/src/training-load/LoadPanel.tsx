@@ -1,3 +1,4 @@
+import { InteractiveBarChart, InteractiveLineChart } from '../charts';
 import type { ThresholdKey } from '@enduva/api-client';
 import { type Day, dayDate } from '../activities/time';
 import { m } from '../paraglide/messages.js';
@@ -5,7 +6,6 @@ import { getLocale } from '../paraglide/runtime.js';
 import { type Box, loadLines, type LoadView, type Metric, metrics, weeklyLoad } from './model';
 
 const LINES: Box = { width: 640, height: 180, left: 40, right: 12, top: 10, bottom: 24 };
-const BARS: Box = { width: 640, height: 110, left: 40, right: 12, top: 8, bottom: 22 };
 
 /** Data colors (design system): fitness in the endurance color, fatigue in the accent, form as the third series. */
 const COLOR: Record<Metric, string> = {
@@ -22,8 +22,6 @@ const thresholdName: Record<ThresholdKey, () => string> = {
   thresholdSpeedMps: m.load_threshold_pace,
   cssMps: m.load_threshold_css,
 };
-
-const axisLabel = { fontSize: 11, fill: 'var(--enduva-color-muted)' } as const;
 
 /** The unit of a load model, e.g. "TRIMP" (an unknown model reads as the TRIMP^exp default, ADR-0008). */
 export const loadUnit = (model: string) => (model === 'tss' ? m.load_unit_tss() : m.load_unit_trimp());
@@ -48,7 +46,17 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
           <dl className="flex flex-wrap gap-x-6 gap-y-1">
             {metrics.map((metric) => (
               <div key={metric} className="flex items-center gap-2">
-                <span aria-hidden="true" className="h-1 w-4 rounded-pill" style={{ background: COLOR[metric] }} />
+                <span
+                  aria-hidden="true"
+                  className="w-5"
+                  style={{
+                    borderTop:
+                      '3px ' +
+                      (metric === 'ctl' ? 'solid' : metric === 'atl' ? 'dashed' : 'dotted') +
+                      ' ' +
+                      COLOR[metric],
+                  }}
+                />
                 <dt className="text-small text-muted">{metricName[metric]()}</dt>
                 <dd className="font-headline text-lead font-bold tabular-nums">{number.format(last[metric])}</dd>
               </div>
@@ -86,83 +94,56 @@ interface ChartProps {
 function LoadChart({ view, from, to, date, number }: ChartProps) {
   const lines = loadLines(view.days, from, to, LINES);
   const last = view.days.at(-1)!;
+  const ticks = lines.yTicks.map((t) => t.value);
+  const x = (day: Day) => dayDate(day).getTime();
   return (
-    <svg
-      viewBox={`0 0 ${LINES.width} ${LINES.height}`}
-      role="img"
-      aria-label={m.load_chart_aria({
+    <InteractiveLineChart
+      key={from}
+      ariaLabel={m.load_chart_aria({
         ctl: number.format(last.ctl),
         atl: number.format(last.atl),
         tsb: number.format(last.tsb),
       })}
-      className="h-44 w-full"
-    >
-      {lines.yTicks.map((tick) => (
-        <g key={tick.y}>
-          <line
-            x1={LINES.left}
-            x2={LINES.width - LINES.right}
-            y1={tick.y}
-            y2={tick.y}
-            stroke="var(--enduva-color-border)"
-            strokeDasharray={tick.value === 0 ? undefined : '3 3'}
-          />
-          <text x={LINES.left - 6} y={tick.y + 4} textAnchor="end" {...axisLabel}>
-            {number.format(tick.value)}
-          </text>
-        </g>
-      ))}
-      {metrics.map((metric) => (
-        <path
-          key={metric}
-          d={lines.paths[metric]}
-          fill="none"
-          stroke={COLOR[metric]}
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      ))}
-      <text x={LINES.left} y={LINES.height - 6} {...axisLabel}>
-        {date.format(dayDate(from))}
-      </text>
-      <text x={LINES.width - LINES.right} y={LINES.height - 6} textAnchor="end" {...axisLabel}>
-        {date.format(dayDate(to))}
-      </text>
-    </svg>
+      series={metrics.map((metric) => ({
+        id: metric,
+        label: metricName[metric](),
+        color: COLOR[metric],
+        ...(metric === 'ctl' ? {} : { strokeDasharray: metric === 'atl' ? '6 3' : '2 3' }),
+        points: view.days.map((d) => ({ x: x(d.date), y: d[metric] })),
+        formatValue: (v: number) => number.format(v),
+        showPoints: view.days.length === 1,
+      }))}
+      xDomain={[x(from), x(to)]}
+      yDomain={[Math.min(...ticks), Math.max(...ticks)]}
+      yTicks={ticks}
+      xTicks={[
+        { value: x(from), label: date.format(x(from)), anchor: 'start' },
+        { value: x(to), label: date.format(x(to)), anchor: 'end' },
+      ]}
+      formatYTick={(v) => number.format(v)}
+      formatTooltipHeading={(v) => date.format(v)}
+      emphasizeZero
+    />
   );
 }
 
 function WeeklyBars({ view, from, to, date, number }: ChartProps) {
   const weeks = weeklyLoad(view.days, from, to);
   const max = Math.max(1, ...weeks.map((w) => w.load));
-  const plotW = BARS.width - BARS.left - BARS.right;
-  const plotH = BARS.height - BARS.top - BARS.bottom;
-  const slot = plotW / weeks.length;
+  const label = m.load_weekly_unit({ unit: loadUnit(view.model) });
   return (
     <figure className="flex flex-col gap-2">
       <figcaption className="text-label font-semibold">{m.load_weekly_unit({ unit: loadUnit(view.model) })}</figcaption>
-      <svg viewBox={`0 0 ${BARS.width} ${BARS.height}`} className="h-28 w-full" aria-hidden="true">
-        <text x={BARS.left - 6} y={BARS.top + 4} textAnchor="end" {...axisLabel}>
-          {number.format(max)}
-        </text>
-        {weeks.map((w, i) => {
-          const h = (w.load / max) * plotH;
-          return (
-            <rect
-              key={w.week}
-              x={BARS.left + i * slot + slot * 0.15}
-              y={BARS.top + plotH - h}
-              width={slot * 0.7}
-              height={h}
-              rx="2"
-              fill="var(--enduva-color-primary)"
-            />
-          );
-        })}
-        <text x={BARS.left} y={BARS.height - 6} {...axisLabel}>
-          {date.format(dayDate(weeks[0]!.week))}
-        </text>
-      </svg>
+      <InteractiveBarChart
+        key={from}
+        ariaLabel={label}
+        seriesLabel={label}
+        bars={weeks.map((w) => ({ key: w.week, label: date.format(dayDate(w.week)), value: w.load }))}
+        maxValue={max}
+        yTicks={[max, 0]}
+        xTicks={[{ xRatio: 0, label: date.format(dayDate(weeks[0]!.week)), anchor: 'start' }]}
+        formatYTick={(v) => number.format(v)}
+      />
       <ul className="sr-only">
         {weeks.map((w) => (
           <li key={w.week}>{m.load_week_item({ week: date.format(dayDate(w.week)), load: number.format(w.load) })}</li>

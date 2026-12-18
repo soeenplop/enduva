@@ -8,6 +8,9 @@ const day = (date: string, load: number, ctl = 0, atl = 0, tsb = 0): LoadDay => 
 
 describe('rangeOf', () => {
   it('ends today and spans the range, both ends inclusive', () => {
+    expect(rangeOf('7d', '2026-12-03').from).toBe('2026-11-27');
+    expect(rangeOf('30d', '2026-12-03').from).toBe('2026-11-04');
+    expect(rangeOf('90d', '2026-12-03').from).toBe('2026-09-05');
     expect(rangeOf('6w', '2026-12-03')).toEqual({ from: '2026-10-23', to: '2026-12-03' });
     expect(rangeOf('1y', '2026-12-03')).toEqual({ from: '2025-12-04', to: '2026-12-03' });
   });

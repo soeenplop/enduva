@@ -19,6 +19,8 @@ final class TrainingLoadUITests: XCTestCase {
         XCTAssertTrue(chart.waitForExistence(timeout: 5))
         XCTAssertTrue((chart.value as? String ?? "").contains("TRIMP"))
         XCTAssertTrue(any["trainingLoad.weekly"].exists)
+        any["trainingLoad.range"].tap()
+        XCTAssertTrue(app.buttons["7 days"].waitForExistence(timeout: 5))
         app.buttons["1 year"].tap()
         XCTAssertTrue(chart.exists)
 

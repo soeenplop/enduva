@@ -2,7 +2,7 @@ import type { ExerciseProgress, ExerciseProgressSession } from '@enduva/api-clie
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { nice, progressChart } from '../src/strength/progress';
+import { nice, progressChart, sessionsInRange } from '../src/strength/progress';
 
 // `Link` needs a router; a plain anchor is enough for the static render.
 vi.mock('@tanstack/react-router', () => ({
@@ -101,4 +101,10 @@ describe('ProgressPanel', () => {
     expect(html).toContain('Log this exercise in a workout');
     expect(html).not.toContain('<svg');
   });
+});
+
+it('uses the displayed calendar day for sessions spanning UTC midnight', () => {
+  const sessions = [session(W1, '2026-11-01T23:30:00Z', 100, 500), session(W2, '2026-11-02T00:30:00Z', 110, 400)];
+  expect(sessionsInRange(sessions, 1, 'Europe/Berlin')).toEqual(sessions);
+  expect(sessionsInRange(sessions, 1, 'UTC')).toEqual([sessions[1]]);
 });

@@ -15,6 +15,21 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
 }
 
 @Suite struct TrainingLoadTests {
+    @Test func selectionUsesContainingPeriodAndLeavesGapsEmpty() {
+        let days = [day("2026-11-23", load: 1), day("2026-11-30", load: 2)]
+        let weeks = TrainingLoadShaping.weekly(days, calendar: calendar)
+        let late = days[0].date.addingTimeInterval(23 * 3600)
+        let sunday = late.addingTimeInterval(6 * 86400)
+        #expect(
+            TrainingLoadShaping.selected(weeks, at: sunday, unit: .weekOfYear, calendar: calendar, date: \.start)?.load
+                == 1)
+        #expect(
+            TrainingLoadShaping.selected(weeks, at: days[1].date, unit: .weekOfYear, calendar: calendar, date: \.start)?
+                .load == 2)
+        #expect(TrainingLoadShaping.selected(days, at: sunday, unit: .day, calendar: calendar, date: \.date) == nil)
+        #expect(TrainingLoadShaping.selected(days, at: late, unit: .day, calendar: calendar, date: \.date)?.load == 1)
+    }
+
     @Test func sumsTheLoadPerCalendarWeek() {
         // Mon 23 Nov to Sun 6 Dec 2026: two ISO weeks.
         let days = [
@@ -36,6 +51,9 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
                 TrainingLoadShaping.apiDay($0.date, calendar: calendar)
             }
         }
+        #expect(dates(.sevenDays) == ["2026-12-03"])
+        #expect(dates(.thirtyDays) == ["2026-12-03"])
+        #expect(dates(.ninetyDays) == ["2026-10-22", "2026-10-23", "2026-12-03"])
         #expect(dates(.sixWeeks) == ["2026-10-23", "2026-12-03"])
         #expect(dates(.threeMonths) == ["2026-09-03", "2026-10-22", "2026-10-23", "2026-12-03"])
         #expect(dates(.oneYear).first == "2025-12-03")

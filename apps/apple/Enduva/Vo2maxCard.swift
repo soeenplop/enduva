@@ -15,6 +15,7 @@ struct Vo2maxCard: View {
         case consentRequired
     }
 
+    @State private var period = TrainingLoadRange.oneYear
     let fetch: Fetch
     /// Counts finished activity syncs; new readings and estimates arrive with them, so the trend reloads.
     let activitySyncs: Int
@@ -41,7 +42,10 @@ struct Vo2maxCard: View {
             case .loaded(let points):
                 if let latest = points.last {
                     Vo2maxLatest(point: latest)
-                    Vo2maxChart(points: points)
+                    ChartPeriodPicker(period: $period)
+                    let start = period.start(endingOn: .now, calendar: .current)
+                    let visible = points.filter { $0.date >= start }
+                    if visible.isEmpty { Text("chart.empty") } else { Vo2maxChart(points: visible) }
                     if points.contains(where: \.isEstimate) {
                         Text("vo2max.estimate.note").font(.caption).foregroundStyle(Palette.muted)
                     }
@@ -87,6 +91,8 @@ private struct Vo2maxLatest: View {
 
 /// The days as points on a line, coloured by source, with a VoiceOver summary of the latest day.
 private struct Vo2maxChart: View {
+    @Environment(\.calendar) private var calendar
+    @State private var cursor: Date?
     let points: [Vo2maxPoint]
 
     var body: some View {
@@ -102,6 +108,7 @@ private struct Vo2maxChart: View {
         }
         .chartForegroundStyleScale([apple: Palette.primary, estimate: Palette.accent])
         .chartYScale(domain: .automatic(includesZero: false))
+        .inspectChart(selection: $cursor, label: cursor == nil ? nil : summary)
         .frame(height: 160)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("vo2max.title"))
@@ -109,7 +116,9 @@ private struct Vo2maxChart: View {
     }
 
     private var summary: Text {
-        guard let point = points.last else { return Text("vo2max.empty") }
+        guard
+            let point = TrainingLoadShaping.selected(points, at: cursor, unit: .day, calendar: calendar, date: \.date)
+        else { return Text("vo2max.empty") }
         let day = point.date.formatted(date: .abbreviated, time: .omitted)
         let value = point.value.formatted(.number.precision(.fractionLength(1)))
         let source =

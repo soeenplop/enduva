@@ -218,3 +218,11 @@ We use the library, not `@playwright/test`: its runner (`playwright`) bundles a 
 files, and `playwright-core` contains neither a loader nor TypeScript compiler code. Vitest transforms the tests with
 Vite, like every other test. Install the matching browser once with `pnpm exec playwright-core install chromium`, then
 run `pnpm turbo test:e2e` from the repository root (it builds first). CI runs the `e2e` job.
+
+## Interactive charts
+
+The shared SVG charts in `src/charts` measure their container after hydration. Hover, touch or focus a chart
+and use Left/Right to inspect samples, Shift to move faster, Home/End to jump and Escape to clear. Activity
+channels share elapsed seconds, even when their sample times differ. Drag horizontally or use the zoom
+buttons to inspect a shorter interval. Zoom operates on the server's downsampled preview. The encoded
+route has no timestamps, so scrubbing does not imply a position on the map.
