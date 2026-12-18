@@ -93,6 +93,18 @@ export class TrainingLoadController {
             hrZoneBoundaries.map((value) => sql`${value}::double precision`),
             sql`, `,
           )}]::double precision[]`;
+    if (parsed.data.appleHealth) {
+      // Keep dated changes only. A stale phone must never replace a manual override.
+      await tx.execute(sql`insert into app.user_thresholds (user_id, source, valid_from, hr_zone_boundaries)
+        select app.current_user_id(), 'apple_health', ${validFrom}::date, ${zoneBoundariesSql}
+        where not exists (select 1 from app.user_thresholds where user_id = app.current_user_id()
+          and source = 'user' and valid_from <= ${validFrom}::date and hr_zone_boundaries is not null)
+        and (select hr_zone_boundaries from app.user_thresholds where user_id = app.current_user_id()
+          and source = 'apple_health' and valid_from <= ${validFrom}::date order by valid_from desc limit 1)
+          is distinct from ${zoneBoundariesSql}
+        on conflict (user_id, source, valid_from) do update set hr_zone_boundaries = excluded.hr_zone_boundaries`);
+      return thresholdsView(tx, validFrom);
+    }
     await tx.execute(
       sql`insert into app.user_thresholds (user_id, source, valid_from, hr_max, hr_rest, lthr, threshold_speed_mps,
                                            css_mps, hr_zone_boundaries)

@@ -474,6 +474,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrZoneBoundaries`.
             public var hrZoneBoundaries: [Swift.Double]?
+            /// Sync only Apple Health zone boundaries, preserving manual overrides
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/appleHealth`.
+            public var appleHealth: Swift.Bool?
             /// Creates a new `ThresholdOverrideUpdate`.
             ///
             /// - Parameters:
@@ -483,13 +487,15 @@ extension Components {
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
             ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///   - appleHealth: Sync only Apple Health zone boundaries, preserving manual overrides
             public init(
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
                 lthr: Swift.Double? = nil,
                 thresholdSpeedMps: Swift.Double? = nil,
                 cssMps: Swift.Double? = nil,
-                hrZoneBoundaries: [Swift.Double]? = nil
+                hrZoneBoundaries: [Swift.Double]? = nil,
+                appleHealth: Swift.Bool? = nil
             ) {
                 self.hrMax = hrMax
                 self.hrRest = hrRest
@@ -497,6 +503,7 @@ extension Components {
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
                 self.hrZoneBoundaries = hrZoneBoundaries
+                self.appleHealth = appleHealth
             }
             public enum CodingKeys: String, CodingKey {
                 case hrMax
@@ -505,6 +512,7 @@ extension Components {
                 case thresholdSpeedMps
                 case cssMps
                 case hrZoneBoundaries
+                case appleHealth
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -532,13 +540,18 @@ extension Components {
                     [Swift.Double].self,
                     forKey: .hrZoneBoundaries
                 )
+                self.appleHealth = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .appleHealth
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "hrMax",
                     "hrRest",
                     "lthr",
                     "thresholdSpeedMps",
                     "cssMps",
-                    "hrZoneBoundaries"
+                    "hrZoneBoundaries",
+                    "appleHealth"
                 ])
             }
         }

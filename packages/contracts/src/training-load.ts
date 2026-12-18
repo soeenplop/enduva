@@ -55,9 +55,20 @@ export type ThresholdKey = z.output<typeof ThresholdKey>;
  * overrides and the estimates.
  */
 export const ThresholdOverrideUpdate = z
-  .strictObject(thresholdValues)
+  .strictObject({
+    ...thresholdValues,
+    appleHealth: z
+      .boolean()
+      .meta({ description: 'Sync only Apple Health zone boundaries, preserving manual overrides' }),
+  })
   .partial()
-  .refine((values) => Object.values(values).some((value) => value != null), 'Set at least one value')
+  .refine(
+    ({ appleHealth, hrZoneBoundaries, ...scalars }) =>
+      appleHealth
+        ? hrZoneBoundaries != null && Object.values(scalars).every((value) => value == null)
+        : hrZoneBoundaries != null || Object.values(scalars).some((value) => value != null),
+    'Set at least one value or sync only Apple Health zones',
+  )
   .meta({ id: 'ThresholdOverrideUpdate' });
 export type ThresholdOverrideUpdate = z.output<typeof ThresholdOverrideUpdate>;
 

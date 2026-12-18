@@ -252,6 +252,7 @@ public typealias HealthKitReadCheckpoint = @Sendable () async throws -> Void
 
 /// Protocol abstraction over `HKHealthStore` so HealthKit import logic is fully unit-testable.
 public protocol HealthKitStoreProtocol: Sendable {
+    func preferredHeartRateZones() async -> [Double]?
     var isAvailable: Bool { get }
     func authorizationState() async -> HealthKitAuthorizationState
     func requestAuthorization() async throws

@@ -42,6 +42,8 @@ extension HealthKitImporter {
 
         do {
             try await ensureActiveAndConsented()
+            await refreshZones()
+            try await ensureActiveAndConsented()
             var session = CatchUpSession(state: try stateStore.load())
             try await reconcileTrackedStates(&session)
             try await retryPendingWorkouts(&session)

@@ -327,6 +327,11 @@ describe('response schemas', () => {
   });
 
   it('validates custom heart-rate zone boundaries and accepts open load strings in responses', () => {
+    const apple = { appleHealth: true, hrZoneBoundaries: [125, 145, 162, 178] };
+    expect(ThresholdOverrideUpdate.safeParse(apple).success).toBe(true);
+    expect(ThresholdOverrideUpdate.safeParse({ ...apple, hrMax: 190 }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ appleHealth: true }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ appleHealth: false }).success).toBe(false);
     expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162, 178] }).success).toBe(true);
     expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 145, 178] }).success).toBe(false);
     expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162] }).success).toBe(false);
