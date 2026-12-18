@@ -23,15 +23,17 @@ import { workouts } from './strength.js';
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
-export const thresholdSources = ['auto', 'user'] as const;
+export const thresholdSources = ['auto', 'user', 'apple_health'] as const;
 export const loadMethods = ['trimp', 'hrtss', 'rtss', 'stss', 'srpe_if'] as const;
 /** The scale of a user's loads (`profiles.load_model`, #699): Banister's TRIMP^exp or the TSS family. */
 export const loadModels = ['trimp', 'tss'] as const;
 
 /**
- * A user's thresholds from `valid_from` on (ADR-0006 → Threshold auto-estimation). `user` rows are the user's
- * overrides, `auto` rows the worker's estimates. A null value is not set: on a given day each value comes from the
- * latest `user` row that sets it, else the latest `auto` row, and user values always win.
+ * A user's thresholds from `valid_from` on (ADR-0006 → Threshold auto-estimation). `user` rows are the user's manual
+ * overrides, `apple_health` rows hold heart-rate zone boundaries synced from Apple Health (iOS 27+, #702), and `auto`
+ * rows hold the worker's estimates. A null value is not set: on a given day each threshold comes from the latest `user`
+ * row that sets it, else the latest `auto` row, while heart-rate zone boundaries follow `user` > `apple_health` >
+ * threshold-derived estimates.
  */
 export const userThresholds = app.table(
   'user_thresholds',
@@ -49,7 +51,7 @@ export const userThresholds = app.table(
     thresholdSpeedMps: doublePrecision('threshold_speed_mps'),
     /** Critical swim speed. */
     cssMps: doublePrecision('css_mps'),
-    /** Four ascending heart-rate boundaries in bpm splitting Z1–Z5 (`source = 'user'` overrides only). */
+    /** Four ascending heart-rate boundaries in bpm splitting Z1–Z5 (`source = 'user'` overrides or `source = 'apple_health'` synced zones). */
     hrZoneBoundaries: doublePrecision('hr_zone_boundaries').array(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),

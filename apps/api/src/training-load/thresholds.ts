@@ -25,7 +25,7 @@ const KEYS = Object.keys(THRESHOLD_COLUMNS) as ThresholdKey[];
 
 /** A `user_thresholds` row; null values are not set. */
 export type ThresholdRow = Readonly<Partial<Record<ThresholdKey, number | null>>> & {
-  readonly source: 'auto' | 'user';
+  readonly source: 'auto' | 'user' | 'apple_health';
   /** `YYYY-MM-DD` */
   readonly validFrom: string;
   readonly hrZoneBoundaries?: readonly number[] | null;
@@ -46,7 +46,7 @@ export function ageOn(birthDate: string, date: string): number {
  * The thresholds on `date`: each value from the latest `user` row valid then that sets it, else the latest such
  * `auto` row, else the age-based estimate (HRmax by Tanaka, LTHR as a share of the reference HRmax). Every value not
  * set by the user is listed in `estimated`. Custom heart-rate zone boundaries come from the latest `user` row that sets
- * them.
+ * them, then the latest Apple Health reading. Neither source changes the scalar estimates.
  */
 export function resolveThresholds(
   rows: readonly ThresholdRow[],
@@ -59,11 +59,12 @@ export function resolveThresholds(
     const valid = rows.filter((r) => r.source === source && r.validFrom <= date);
     for (const row of valid.sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1))) {
       for (const key of KEYS) if (row[key] != null) out[key] = row[key];
-      if (source === 'user' && row.hrZoneBoundaries != null) hrZoneBoundaries = row.hrZoneBoundaries;
+      if (source !== 'auto' && row.hrZoneBoundaries != null) hrZoneBoundaries = row.hrZoneBoundaries;
     }
     return { values: out, hrZoneBoundaries };
   };
-  const { values: own, hrZoneBoundaries } = latest('user');
+  const { values: own, hrZoneBoundaries: manual } = latest('user');
+  const hrZoneBoundaries = manual ?? latest('apple_health').hrZoneBoundaries;
   const { values: auto } = latest('auto');
   const byAge = estimateThresholds(birthDate == null ? {} : { ageYears: ageOn(birthDate, date) }, own);
   const out: { -readonly [K in keyof ResolvedThresholds]: ResolvedThresholds[K] } = {};

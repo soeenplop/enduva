@@ -1,4 +1,5 @@
 import EnduvaKit
+import HealthKit
 import SwiftUI
 
 /// The signed-in app: the design's four tabs. Training lists the activities, Nutrition is the diary and the profile
@@ -109,6 +110,7 @@ struct MainView: View {
             guard let nutrition = healthSync.nutrition else { return }
             Task { await nutrition.show(nutrition.diary.today) }
         }
+        .task { await observeHealthPreferences() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background { Task { await healthSync.nutrition?.publishWidget() } }
             guard newPhase == .active else { return }
@@ -289,6 +291,17 @@ struct MainView: View {
 }
 
 extension MainView {
+    private func observeHealthPreferences() async {
+        if #available(iOS 27, *) {
+            for await _ in NotificationCenter.default.notifications(
+                named: HKHealthStore.HKUserPreferencesDidChangeMessage.name)
+            {
+                guard scenePhase == .active else { continue }
+                await healthSync.catchUpIfEligible(auth: auth, consents: consents)
+            }
+        }
+    }
+
     /// The Today tab (#674) on the current session: the training load, the plan week and today's nutrition, read like
     /// the other tabs; a stale result is dropped.
     fileprivate func homeTab(open: @escaping (Tab) -> Void) -> some View {

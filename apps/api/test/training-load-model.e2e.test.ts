@@ -258,6 +258,39 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
     expect(await pendingFrom(user)).toBe('-infinity');
   });
 
+  it('keeps Apple imports separate from dated overrides and ignores stale phones', async () => {
+    const user = await newUser();
+    const date = daysAgo(1);
+    const path = `/v1/me/thresholds/${date}`;
+    const put = (body: object) => http(app).put(path).set('authorization', bearer(user)).send(body);
+    const apple = { appleHealth: true, hrZoneBoundaries: [105, 125, 145, 165] };
+    expect((await put({ ...apple, hrMax: 185 })).status).toBe(400);
+    expect((await put({ appleHealth: true })).status).toBe(400);
+    expect((await put(apple)).body).toMatchObject({
+      values: { hrZoneBoundaries: apple.hrZoneBoundaries },
+      overrides: [],
+    });
+    const nextDay = await http(app)
+      .put(`/v1/me/thresholds/${daysAgo(0)}`)
+      .set('authorization', bearer(user))
+      .send(apple);
+    expect(nextDay.status).toBe(200);
+    const imports = await admin.execute(sql`select valid_from::text as day from app.user_thresholds
+        where user_id = ${user.userId} and source = 'apple_health'`);
+    expect(imports.rows).toEqual([{ day: date }]);
+    expect((await put({ ...apple, hrZoneBoundaries: [109, 127, 149, 170] })).body.values.hrZoneBoundaries).toEqual([
+      109, 127, 149, 170,
+    ]);
+    expect((await put(apple)).status).toBe(200);
+    const manual = { hrMax: 190, hrZoneBoundaries: [110, 130, 150, 170] };
+    expect((await put(manual)).status).toBe(200);
+    expect((await put({ ...apple, hrZoneBoundaries: [120, 140, 160, 180] })).body.values).toMatchObject(manual);
+    expect((await put({ hrMax: 190 })).body.values).toMatchObject({
+      hrMax: 190,
+      hrZoneBoundaries: apple.hrZoneBoundaries,
+    });
+  });
+
   it('exposes custom heart-rate zone boundaries and per-activity load transparency on GET /v1/activities/:id', async () => {
     const user = await newUser();
     expect((await patchMe(user, { sex: 'male' })).status).toBe(200);

@@ -360,7 +360,9 @@ private struct ThresholdsActiveCard: View {
                 Text(verbatim: "\(effective.map(String.init).joined(separator: "/")) bpm")
                     .fontWeight(.semibold).monospacedDigit()
                 StatusBadge(
-                    text: custom != nil ? "trainingLoad.source.user" : "thresholds.source.derived",
+                    text: custom == nil
+                        ? "thresholds.source.derived"
+                        : (snapshot.hasManualZones ? "thresholds.source.manual" : "thresholds.source.apple"),
                     color: custom != nil ? Palette.primary : Palette.muted)
             } else {
                 Text("profile.unset").foregroundStyle(Palette.muted)

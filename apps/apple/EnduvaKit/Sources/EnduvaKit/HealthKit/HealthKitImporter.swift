@@ -80,6 +80,7 @@ public actor HealthKitImporter {
     /// `.offline` rather than reporting a withdrawal.
     let refreshHealthDataConsent: (@Sendable () async throws -> Bool)?
     let isSessionActive: @Sendable () async -> Bool
+    let zoneSource: APIThresholdsSource?
     let options: HealthKitImportOptions
     let now: @Sendable () -> Date
     var runningCatchUp: Task<HealthKitCatchUpReport, Never>?
@@ -93,6 +94,7 @@ public actor HealthKitImporter {
         hasHealthDataConsent: @escaping @Sendable () async -> Bool,
         refreshHealthDataConsent: (@Sendable () async throws -> Bool)? = nil,
         isSessionActive: @escaping @Sendable () async -> Bool = { true },
+        zoneSource: APIThresholdsSource? = nil,
         options: HealthKitImportOptions = HealthKitImportOptions(),
         now: @escaping @Sendable () -> Date = Date.init
     ) {
@@ -103,6 +105,7 @@ public actor HealthKitImporter {
         self.hasHealthDataConsent = hasHealthDataConsent
         self.refreshHealthDataConsent = refreshHealthDataConsent
         self.isSessionActive = isSessionActive
+        self.zoneSource = zoneSource
         self.options = options
         self.now = now
     }

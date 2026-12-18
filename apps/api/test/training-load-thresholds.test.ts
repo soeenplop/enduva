@@ -19,6 +19,19 @@ const rows: ThresholdRow[] = [
 ];
 
 describe('resolveThresholds', () => {
+  it('prioritizes manual zones over dated Apple readings without changing scalar thresholds', () => {
+    const apple = [105, 125, 145, 165],
+      manual = [110, 130, 150, 170];
+    const history: ThresholdRow[] = [
+      ...rows,
+      { source: 'apple_health', validFrom: '2026-03-01', hrZoneBoundaries: apple, hrMax: 222 },
+      { source: 'user', validFrom: '2026-04-01', hrZoneBoundaries: manual },
+      { source: 'apple_health', validFrom: '2026-05-01', hrZoneBoundaries: apple },
+    ];
+    expect(resolveThresholds(history, '2026-02-01').hrZoneBoundaries).toBeUndefined();
+    expect(resolveThresholds(history, '2026-03-01')).toMatchObject({ hrZoneBoundaries: apple, hrMax: 190 });
+    expect(resolveThresholds(history, '2026-06-01').hrZoneBoundaries).toEqual(manual);
+  });
   it('takes each value from the latest user row valid on the day, then the latest estimate', () => {
     expect(resolveThresholds(rows, '2026-03-15')).toEqual({
       hrMax: 190,

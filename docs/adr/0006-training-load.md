@@ -219,6 +219,12 @@ unchanged series days.
 
 ### Threshold auto-estimation, overrides and heart-rate zone boundaries (`user_thresholds`)
 
+On iOS 27+, a consented HealthKit catch-up reads the preferred five heart-rate zones. The four lower limits
+of zones 2–5 are synced on changes as dated `apple_health` rows via the threshold PUT with `appleHealth: true`.
+Manual zone boundaries take precedence and suspend uploads. Removing all applicable manual boundaries restores
+the last imported zones, or the derived split if none were imported. Empty or failed reads preserve the last
+import. Zone boundaries affect time in zones only and never trigger a load rebuild on import.
+
 User overrides (`source = 'user'`, dated by `valid_from` via `GET /v1/me/thresholds`, `PUT /v1/me/thresholds/:validFrom`
 and `DELETE /v1/me/thresholds/:validFrom`, editable on web and iOS) always win from their `valid_from` day on; values
 not set by the user fall back to `source = 'auto'` estimates and age-based formulas, and are listed in `estimated`:

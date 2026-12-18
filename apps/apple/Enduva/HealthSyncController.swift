@@ -273,7 +273,7 @@ final class HealthSyncController {
             stateStore: stateStore,
             hasHealthDataConsent: hasConsent,
             refreshHealthDataConsent: refreshConsent,
-            isSessionActive: isActive
+            isSessionActive: isActive, zoneSource: APIThresholdsSource(client: client)
         )
     }
 

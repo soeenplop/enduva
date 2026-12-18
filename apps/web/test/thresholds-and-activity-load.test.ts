@@ -84,7 +84,8 @@ describe('threshold pace/speed formatting and form parsing', () => {
 });
 
 describe('ThresholdsContent, ActivityLoadCard and HeartRateZonesCard', () => {
-  it('renders user-set vs estimated threshold badges and override history', () => {
+  it.each(['Estimated', 'Apple Health', 'Manual'])('renders %s zones and override history', (source) => {
+    const bounds = [115, 135, 150, 165];
     const html = renderToStaticMarkup(
       createElement(ThresholdsContent, {
         thresholds: {
@@ -95,7 +96,7 @@ describe('ThresholdsContent, ActivityLoadCard and HeartRateZonesCard', () => {
             lthr: 171,
             thresholdSpeedMps: 4,
             cssMps: null,
-            hrZoneBoundaries: null,
+            hrZoneBoundaries: source === 'Estimated' ? null : bounds,
           },
           estimated: ['lthr', 'thresholdSpeedMps'],
           overrides: [
@@ -106,7 +107,7 @@ describe('ThresholdsContent, ActivityLoadCard and HeartRateZonesCard', () => {
               lthr: null,
               thresholdSpeedMps: null,
               cssMps: null,
-              hrZoneBoundaries: null,
+              hrZoneBoundaries: source === 'Manual' ? bounds : null,
             },
           ],
         },
@@ -122,7 +123,7 @@ describe('ThresholdsContent, ActivityLoadCard and HeartRateZonesCard', () => {
     expect(html).toContain('192 bpm');
     expect(html).toContain('User-set');
     expect(html).toContain('Estimated');
-    expect(html).toContain('Derived');
+    expect(html).toContain(source);
     expect(html).toContain('2026-12-01');
   });
 

@@ -54,6 +54,10 @@ public struct ThresholdsSnapshot: Equatable, Sendable {
         self.overrides = overrides
     }
 
+    public var hasManualZones: Bool {
+        overrides.contains { $0.validFrom <= date && $0.hrZoneBoundaries != nil }
+    }
+
     /// Derived 5-zone bpm boundaries (`[0.6, 0.7, 0.8, 0.9]` of Karvonen HRR or `% HRmax`) when custom ones aren't set.
     public var derivedZoneBoundaries: [Int]? {
         ThresholdsFormat.derivedZoneBoundaries(hrMax: hrMax, hrRest: hrRest)

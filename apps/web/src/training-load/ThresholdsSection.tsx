@@ -63,7 +63,7 @@ export function ThresholdsContent({
 }>) {
   const { values, estimated, overrides, date } = thresholds;
   const activeZones = values.hrZoneBoundaries ?? derivedZoneBoundaries(values.hrMax, values.hrRest);
-  const zonesAreCustom = values.hrZoneBoundaries !== null;
+  const manualZones = overrides.some((row) => row.validFrom <= date && row.hrZoneBoundaries != null);
 
   const currentItems: readonly { key: ThresholdKey; label: string; value: number | null }[] = [
     { key: 'hrMax', label: m.thresholds_field_hr_max(), value: values.hrMax },
@@ -111,8 +111,12 @@ export function ThresholdsContent({
               ) : (
                 <>
                   <span>{`${activeZones.join(' / ')} bpm`}</span>
-                  <span className={badgeClass(zonesAreCustom)}>
-                    {zonesAreCustom ? m.thresholds_badge_user() : m.thresholds_badge_derived()}
+                  <span className={badgeClass(manualZones)}>
+                    {manualZones
+                      ? m.thresholds_badge_manual()
+                      : values.hrZoneBoundaries
+                        ? m.thresholds_badge_apple()
+                        : m.thresholds_badge_derived()}
                   </span>
                 </>
               )}

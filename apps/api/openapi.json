@@ -20925,6 +20925,10 @@
               "minimum": 30,
               "maximum": 250
             }
+          },
+          "appleHealth": {
+            "type": "boolean",
+            "description": "Sync only Apple Health zone boundaries, preserving manual overrides"
           }
         },
         "additionalProperties": false

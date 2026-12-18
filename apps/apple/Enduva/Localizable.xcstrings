@@ -14285,13 +14285,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trage alle vier aufsteigenden bpm-Grenzen ein (Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5) oder lasse alle vier leer, um die Zonen automatisch abzuleiten."
+            "value" : "Trage vier aufsteigende Grenzen in bpm ein. Entferne alle manuellen Zonengrenzen, um wieder Apple Health oder die Schätzung zu verwenden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter all four ascending bpm boundaries (Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5), or leave all four empty to derive zones automatically."
+            "value" : "Enter four increasing boundaries in bpm. Remove all manual zone boundaries to use Apple Health or the estimate again."
           }
         }
       }
@@ -14313,19 +14313,53 @@
         }
       }
     },
-    "thresholds.source.derived" : {
-      "comment" : "Thresholds settings: badge when heart-rate zones are derived from HRmax/HRrest.",
+    "thresholds.source.apple" : {
+      "comment" : "Thresholds settings: badge for the apple heart-rate zone source.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abgeleitet"
+            "value" : "Apple Health"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Derived"
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "thresholds.source.manual" : {
+      "comment" : "Thresholds settings: badge for the manual heart-rate zone source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
+    "thresholds.source.derived" : {
+      "comment" : "Thresholds settings: badge for the derived heart-rate zone source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated"
           }
         }
       }
