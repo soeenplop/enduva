@@ -205,3 +205,29 @@ describe('form bands scale with the model', () => {
     expect(appliedLoadThresholds('srpe_if', { hrMax: 190, lthr: 170 })).toEqual([]);
   });
 });
+
+test('TRIMP retains measured intensities and estimates only uncovered active time', () => {
+  const time = [0, 10, 20, 30, 1030, 1040, 1050];
+  const stream = { time, heartRate: [190, 190, 190, 190, 120, 120, 120] };
+  const session = { sport: 'run', stream, avgHeartRate: 162, durationS: 1050 } as const;
+  const options = { model: 'trimp', sex: 'male' } as const;
+  const measured = sessionLoad(session, thresholds, options)!;
+  const mixed = sessionLoad({ ...session, movingTimeS: 950 }, thresholds, options)!;
+  const missing = trimpExp({ avgHeartRate: 162, durationS: 900 }, thresholds, 'male')!;
+  expect(mixed.load).toBeCloseTo(measured.load + missing.load, 9);
+  expect(mixed).toMatchObject({ method: 'trimp', isEstimate: true });
+  expect(measured.isEstimate).toBe(false);
+  expect(sessionLoad({ ...session, movingTimeS: 50 }, thresholds, options)).toEqual(measured);
+  expect(sessionLoad({ ...session, movingTimeS: 80 }, thresholds, options)).toEqual(measured);
+});
+
+test('a long dropout among hundreds of short samples no longer loses a quarter of the run', () => {
+  const time = Array.from({ length: 761 }, (_, i) => i * 5).filter((t) => t <= 300 || t >= 1300);
+  const stream = { time, heartRate: time.map(() => 162) };
+  const input = { stream, durationS: 3800, movingTimeS: 3750 };
+  const full = trimpExp({ avgHeartRate: 162, durationS: 3750 }, thresholds);
+  const partial = trimpExp({ ...input, avgHeartRate: 162 }, thresholds);
+  expect(partial?.load).toBeCloseTo(full!.load, 8);
+  expect(partial?.isEstimate).toBe(true);
+  expect(trimpExp(input, thresholds)?.load).toBeCloseTo((full!.load * 2800) / 3750, 8);
+});

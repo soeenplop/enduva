@@ -11,7 +11,7 @@ import {
   SyncPushResponse,
   type WorkoutData,
 } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerScanTx } from '@enduva/db';
 import { trimpPerMinute, TRIMP_COEFFICIENTS, TRIMP_COEFFICIENTS_UNKNOWN } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
@@ -220,6 +220,11 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
       sql`update app.workout_load set load_value = 100, load_model = null where workout_id = ${workoutId}`,
     );
     await admin.execute(sql`insert into app.training_load_rebuild (user_id) values (${user.userId})`);
+    // A worker still running the previous release cannot drain the new rebuild queue.
+    const oldScan = await withWorkerScanTx(worker, (tx) =>
+      tx.execute(sql`select user_id from app.training_load_rebuild where user_id = ${user.userId}`),
+    );
+    expect(oldScan.rows).toHaveLength(0);
     const pendingBeforeRebuild = await http(app)
       .get(`/v1/training-load?from=${date}&to=${date}`)
       .set('authorization', bearer(user));
@@ -350,7 +355,12 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
         { key: 'hrRest', value: 60, isEstimate: true },
       ],
     });
-    expect(detail.body.trainingLoad.value).toBeGreaterThan(0);
+    // Keep 30 recorded seconds, then estimate the missing 570 active seconds at the summary HR.
+    const rate = (bpm: number) => trimpPerMinute((bpm - 60) / 130, TRIMP_COEFFICIENTS.male);
+    const expected = ((rate(130) + rate(150) + rate(170)) * 10 + rate(160) * 570) / 60;
+    expect(detail.body.trainingLoad.value).toBeCloseTo(expected, 6);
+    await recompute(user);
+    expect(await seriesLoad(user, date)).toBeCloseTo(expected, 6);
 
     // Switching to TSS immediately reflects hrTSS on GET /v1/activities/:id even before the background worker runs.
     expect((await patchMe(user, { loadModel: 'tss' })).status).toBe(200);

@@ -137,7 +137,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     await override(user, '2026-01-01', 150, 50);
     // From the 21st on, a higher LTHR: the run on the 20th still uses 150.
     await override(user, '2026-11-21', 170, 50);
-    const id = await pushActivity(user, activityData({ startedAt: '2026-11-20T07:30:00.000Z', rpe: null }));
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: '2026-11-20T07:30:00.000Z', durationS: 1800, movingTimeS: 1800, rpe: null }),
+    );
     expect(await loadOf(id)).toMatchObject({ method: 'hrtss', estimate: true, stream: false });
 
     const stream = gzipSync(JSON.stringify(runStream(1800)));
@@ -646,7 +649,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const user = await newUser();
     const date = daysAgo(3);
     await override(user, '2026-01-01', 150, 50);
-    const id = await pushActivity(user, activityData({ startedAt: noonOf(date), rpe: null }));
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: noonOf(date), movingTimeS: 3450, avgHeartRate: 148, rpe: null }),
+    );
     await uploadStream(user, id, hrStream(145));
     await recompute(user);
     const revA = (await revisionOf(id))!;
@@ -687,8 +693,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     // Worker 2 ran after Worker 1 committed, so both activity_load and daily_training_load reflect LTHR 180.
     const finalLoad = (await loadOf(id))!.load!;
     expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBeCloseTo(finalLoad);
-    // Verify the final load matches LTHR 180 (IF = (145 - 50) / (180 - 50) = 95/130, 0.5 h -> ~26.7).
-    expect(finalLoad).toBeCloseTo(50 * (95 / 130) ** 2, 0);
+    // Both parts use the final LTHR 180: 1,800 samples span 1,799 s, the remaining active time uses 148 bpm.
+    const measured = 1799 * (95 / 130) ** 2;
+    const estimated = (3450 - 1799) * (98 / 130) ** 2;
+    expect(finalLoad).toBeCloseTo((100 * (measured + estimated)) / 3600, 6);
     expect(await recompute(user)).toBe(false);
   });
 
