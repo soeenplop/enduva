@@ -39,9 +39,9 @@ import Observation
         }
     }
 
-    /// The Monday of the week on screen.
+    /// The first day of the week on screen.
     public private(set) var monday: String
-    /// The Monday of today's week.
+    /// The first day of today's week.
     public let currentMonday: String
     public private(set) var state = State.loading
     /// The session being changed; its actions are disabled meanwhile.
@@ -53,10 +53,12 @@ import Observation
     /// A load is in flight; its answer may predate an edit.
     @ObservationIgnored private var isLoading = false
 
+    private let weekStart: Int
     /// Opens on the week of `day`, else on this week.
-    public init(today: String, day: String? = nil, requests: Requests) {
-        currentMonday = PlanDays.monday(of: today)
-        monday = PlanDays.monday(of: day ?? today)
+    public init(today: String, day: String? = nil, weekStart: Int = 1, requests: Requests) {
+        self.weekStart = weekStart
+        currentMonday = PlanDays.start(of: today, weekStart: weekStart)
+        monday = PlanDays.start(of: day ?? today, weekStart: weekStart)
         self.requests = requests
     }
 
@@ -104,7 +106,7 @@ import Observation
 
     /// Shows the week of `day` with what is stored now, e.g. a plan just created.
     public func show(day: String) async {
-        let week = PlanDays.monday(of: day)
+        let week = PlanDays.start(of: day, weekStart: weekStart)
         if week != monday {
             monday = week
             state = .loading

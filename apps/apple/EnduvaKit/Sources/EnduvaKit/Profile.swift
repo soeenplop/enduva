@@ -55,15 +55,30 @@ extension AuthModel {
     }
 
     /// Updates the profile if it is still at `etag`.
-    public func updateProfile(_ update: ProfileUpdate, etag: String) async -> ProfileSave {
-        guard let response = try? await client().updateMe(headers: .init(If_hyphen_Match: etag), body: .json(update))
+    public func updateProfile(_ update: ProfileUpdate, etag: String, consents: ConsentsModel? = nil) async
+        -> ProfileSave
+    {
+        let session = sessionId
+        let client = sessionClient(
+            forSession: session,
+            admit: { [weak self] _ in
+                try await MainActor.run {
+                    guard self?.isSessionActive(session) == true else { throw CancellationError() }
+                    if update.heightCm != nil, let consents, !consents.isGranted(.health_data) {
+                        throw CancellationError()
+                    }
+                }
+            })
+        guard
+            let response = try? await client.updateMe(
+                headers: .init(If_hyphen_Match: etag), body: .json(update))
         else { return .unavailable }
         switch response {
         case .ok: return .saved
         case .preconditionFailed: return .conflict
         case .forbidden: return .consentRequired
         case .unauthorized:
-            sessionRejected()
+            sessionRejected(session)
             return .signedOut
         default: return .unavailable
         }
