@@ -259,10 +259,25 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     expect(await load.getByRole('listitem').count()).toBeGreaterThanOrEqual(13);
 
     const lineChart = load.getByRole('img', { name: /^Fitness, fatigue and form/ });
+    const dayPicker = load.getByRole('slider', { name: 'Select day' });
+    const recorded = Number(await dayPicker.inputValue());
+    const announcement = () => dayPicker.getAttribute('aria-valuetext');
+    const todayLabel = await announcement();
+    expect(todayLabel).not.toContain('Forecast');
+    await dayPicker.press('ArrowRight');
+    await expect.poll(announcement).toContain('Forecast');
+    await dayPicker.press('ArrowLeft');
+    await expect.poll(announcement).toBe(todayLabel);
     await lineChart.press('End');
+    await expect.poll(() => dayPicker.inputValue()).toBe(String(recorded + 14));
     await load.locator('[data-chart-tooltip]').waitFor();
     await lineChart.press('Escape');
     await load.locator('[data-chart-tooltip]').waitFor({ state: 'hidden' });
+
+    await load.getByText('Forecast', { exact: true }).waitFor();
+    await dayPicker.press('Home');
+    await expect.poll(() => dayPicker.inputValue()).toBe('0');
+    expect(await load.getByText('Forecast', { exact: true }).count()).toBe(0);
 
     // A shorter range: fewer weeks.
     await load.getByRole('button', { name: '6 weeks' }).click();

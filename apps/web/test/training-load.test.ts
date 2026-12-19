@@ -2,7 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LoadPanel } from '../src/training-load/LoadPanel';
-import { type LoadDay, loadLines, type LoadView, rangeOf, weeklyLoad } from '../src/training-load/model';
+import {
+  type LoadDay,
+  formAxis,
+  restForecast,
+  loadLines,
+  type LoadView,
+  rangeOf,
+  weeklyLoad,
+} from '../src/training-load/model';
 
 const day = (date: string, load: number, ctl = 0, atl = 0, tsb = 0): LoadDay => ({ date, load, ctl, atl, tsb });
 
@@ -105,4 +113,31 @@ describe('LoadPanel (fixture data)', () => {
     expect(html).toContain('No training load yet.');
     expect(html).not.toContain('role="img"');
   });
+});
+
+it('forecasts 14 unloaded days without changing history and skips pending or stale data', () => {
+  const today = '2026-12-31';
+  const v = view({ days: [day(today, 90, 43, 80, 3)] });
+  const future = restForecast(v, today);
+  expect(future).toHaveLength(14);
+  expect(future[0]).toEqual(day('2027-01-01', 0, 41, 60, -37));
+  expect(future[1]?.tsb).toBe(-19);
+  expect(future.at(-1)?.date).toBe('2027-01-14');
+  expect(v.days).toEqual([day(today, 90, 43, 80, 3)]);
+  expect(restForecast({ ...v, pending: true }, today)).toEqual([]);
+  expect(restForecast(v, '2027-01-01')).toEqual([]);
+});
+
+it('keeps the recorded day selected and weekly totals unchanged across the forecast', () => {
+  const html = render(view({ days: [day('2026-12-03', 90, 43, 80, 3)] }));
+  expect(html).toContain('14 days without further training');
+  expect(html).toContain('Week of Nov 30: 90');
+  expect(html).toMatch(/datetime="2026-12-03"/i);
+  expect(html).toContain('Dec 17');
+  expect(html).not.toContain('Week of Dec 7');
+});
+
+it('spaces distinct whole labels across the form bands on low-load days', () => {
+  const axis = formAxis([day('2026-12-03', 1, 1, 1, 0)], 5, -10);
+  expect(axis).toEqual({ min: -15, max: 10, ticks: [-15, -10, -5, 0, 5, 10] });
 });
