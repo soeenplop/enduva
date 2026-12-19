@@ -80,6 +80,7 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
+        .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
         .task {
             await healthSync.bindWorkoutSchedule(auth: auth)
             await load()
@@ -321,7 +322,8 @@ extension MainView {
                 training: { open(.training) }, nutrition: { open(.nutrition) },
                 planCalendar: { planCalendar(day: nil) }),
             consents: consents, activities: healthSync.activities, workouts: healthSync.strength?.history ?? [],
-            lastSync: healthSync.lastCatchUpAt, nutritionReady: healthSync.nutrition != nil
+            lastSync: healthSync.lastCatchUpAt,
+            nutritionReady: healthSync.nutrition != nil
         )
         .id(session)
     }

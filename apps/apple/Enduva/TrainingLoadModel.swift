@@ -1,9 +1,7 @@
 import EnduvaKit
-import Observation
+import SwiftUI
 
-/// The Training tab's training load, shared by the card and its detail. Loads the year once and again after each
-/// activity sync; while the server is recomputing (`pending`) it reloads every few seconds, keeping the last series on
-/// screen. The work runs in the visible screen's `.task`, so it stops when the screen goes away.
+/// Today, Training and its detail refresh on activation and after sync. Only the visible screen polls.
 @MainActor @Observable final class TrainingLoadModel {
     enum State: Equatable {
         case loading
@@ -16,44 +14,94 @@ import Observation
     typealias Fetch = @MainActor () async throws -> TrainingLoadSnapshot
 
     private(set) var state = State.loading
-    /// The activity sync the series was last loaded for (`HealthSyncController.activitySyncs`).
-    @ObservationIgnored private var loadedSync: Int?
+    @ObservationIgnored private var request = 0
+    @ObservationIgnored private var loadedAt: Date?
 
-    /// The card's work while it is visible: loads when nothing is here yet or activities were synced since the last
-    /// load, then polls while the server is recomputing.
-    func run(activitySyncs: Int, _ fetch: @escaping Fetch) async {
-        await loadIfStale(activitySyncs: activitySyncs, fetch)
-        await pollWhilePending(fetch)
+    @ObservationIgnored private var retryNeeded = false
+
+    var pending: Bool {
+        if case .loaded(let snapshot) = state { snapshot.pending } else { false }
     }
 
-    /// Loads when nothing is here yet, the last load failed or activities were synced since it.
-    func loadIfStale(activitySyncs: Int, _ fetch: @escaping Fetch) async {
-        guard state == .loading || state == .failed || state == .consentRequired || loadedSync != activitySyncs
+    var homeState: HomeLoad<TrainingLoadSnapshot> {
+        switch state {
+        case .loading: .loading
+        case .loaded(let snapshot): .loaded(snapshot)
+        case .failed: .failed
+        case .consentRequired: .consentRequired
+        }
+    }
+
+    /// A new visible task always checks the server, including after a cancelled sync refresh.
+    func run(_ fetch: @escaping Fetch, wait: () async throws -> Void = { try await Task.sleep(for: .seconds(5)) }) async
+    {
+        await load(fetch)
+
+        while !Task.isCancelled {
+            do { try await wait() } catch { return }
+            await refreshIfNeeded(fetch)
+        }
+    }
+
+    func refreshIfNeeded(_ fetch: Fetch) async {
+        guard case .loaded = state, retryNeeded || pending || TodayOverview.needsReload(loadedAt: loadedAt, now: .now)
         else { return }
-        loadedSync = activitySyncs
         await load(fetch)
     }
 
-    /// Reloads every few seconds while the series is `pending`, until the calling task is cancelled.
-    func pollWhilePending(_ fetch: @escaping Fetch) async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled, case .loaded(let snapshot) = state, snapshot.pending else { continue }
-            await load(fetch)
-        }
-    }
-
-    /// Loads the series; a cancelled load (the view left, or the session ended) keeps what is shown.
-    func load(_ fetch: @escaping Fetch) async {
+    /// An older response must never replace a newer snapshot or a consent refusal.
+    func load(_ fetch: Fetch) async {
+        guard !Task.isCancelled else { return }
+        request += 1
+        let current = request
         if state == .failed { state = .loading }
         do {
             let snapshot = try await fetch()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, current == request else { return }
             state = .loaded(snapshot)
-        } catch let error as TrainingLoadUnavailable where error.consentRequired {
-            if !Task.isCancelled { state = .consentRequired }
+            loadedAt = .now
+            retryNeeded = false
         } catch {
-            if !(Task.isCancelled || error is CancellationError) { state = .failed }
+            guard !Task.isCancelled, current == request, !(error is CancellationError) else { return }
+            if (error as? TrainingLoadUnavailable)?.consentRequired == true {
+                retryNeeded = false
+                state = .consentRequired
+            } else if case .loaded = state {
+                // A failed post-sync fetch can precede the first pending response. Retry on the next visible tick.
+                retryNeeded = true
+            } else {
+                state = .failed
+            }
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// Navigation destinations also receive syncs that complete while their parent list is hidden.
+    @Entry var trainingLoadSyncs = 0
+}
+
+private struct LoadRefreshKey: Equatable {
+    let active: Bool
+    let syncs: Int
+}
+
+private struct TrainingLoadRefresh: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    let model: TrainingLoadModel
+    @Environment(\.trainingLoadSyncs) private var syncs
+    let fetch: TrainingLoadModel.Fetch?
+
+    func body(content: Content) -> some View {
+        let key = LoadRefreshKey(active: phase == .active && fetch != nil, syncs: syncs)
+        content.task(id: key) {
+            if key.active, let fetch { await model.run(fetch) }
+        }
+    }
+}
+
+extension View {
+    func refreshingTrainingLoad(_ model: TrainingLoadModel, fetch: TrainingLoadModel.Fetch?) -> some View {
+        modifier(TrainingLoadRefresh(model: model, fetch: fetch))
     }
 }

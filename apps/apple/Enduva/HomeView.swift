@@ -33,9 +33,7 @@ struct HomeView: View {
     /// Whether the diary is set up; on a cold launch it comes after the tab first appears, so nutrition loads then.
     var nutritionReady = false
 
-    @State private var training = HomeLoad<TrainingLoadSnapshot>.loading
-    /// When the training load last loaded; it covers a year, so appearing again reads it only once it is stale.
-    @State private var trainingLoadedAt: Date?
+    @State private var training = TrainingLoadModel()
     @State private var plan = HomeLoad<PlanWeek>.loading
     @State private var nutrition = HomeLoad<HomeNutrition>.loading
 
@@ -49,7 +47,8 @@ struct HomeView: View {
                 header
                 let monday = PlanDays.monday(of: today)
                 HomeFormCard(
-                    training: health ? training : .consentRequired, plan: plan.value, monday: monday, today: today,
+                    training: health ? training.homeState : .consentRequired, plan: plan.value, monday: monday,
+                    today: today,
                     calendar: calendar, consents: consents, open: links?.training)
                 HomeSessionCard(kind: .endurance, plan: plan, today: today, planCalendar: links?.planCalendar)
                 HomeSessionCard(kind: .strength, plan: plan, today: today, planCalendar: links?.planCalendar)
@@ -60,7 +59,8 @@ struct HomeView: View {
                     open: links?.training)
             }
             .refreshable { await load(force: true) }
-            .onAppear { Task { await load(force: false) } }
+            .task { await load(force: false) }
+            .refreshingTrainingLoad(training, fetch: health ? sources?.trainingLoad : nil)
             .onChange(of: nutritionReady) { _, ready in
                 if ready { Task { await loadNutrition() } }
             }
@@ -86,22 +86,15 @@ struct HomeView: View {
         }
     }
 
-    /// Reads the training load, this week's plan and today's nutrition at once; a failed read keeps what is shown.
-    /// Without the health-data consent only the plan is read. The training load only when `force`d (pull to refresh)
-    /// or stale.
+    /// The visible training task handles automatic refreshes independently of the other cards.
     private func load(force: Bool) async {
         guard let sources else { return }
         let monday = PlanDays.monday(of: today)
         let health = health
-        let readTraining = health && (force || TodayOverview.needsReload(loadedAt: trainingLoadedAt, now: .now))
-        async let trainingResult = readTraining ? HomeLoad.of { try await sources.trainingLoad() } : nil
         async let planResult = HomeLoad.of { try await sources.planWeek(monday) }
         async let nutritionResult = health ? sources.nutrition() : nil
-        let (newTraining, newPlan, newNutrition) = await (trainingResult, planResult, nutritionResult)
-        if let newTraining {
-            training = training.replaced(by: newTraining)
-            trainingLoadedAt = newTraining.value == nil ? trainingLoadedAt : .now
-        }
+        if force && health { await training.load(sources.trainingLoad) }
+        let (newPlan, newNutrition) = await (planResult, nutritionResult)
         if let newPlan { plan = plan.replaced(by: newPlan) }
         // Nil while the diary isn't set up yet (e.g. the account is still loading): it stays loading.
         if let newNutrition { nutrition = .loaded(newNutrition) }
