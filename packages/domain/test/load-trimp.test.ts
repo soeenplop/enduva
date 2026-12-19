@@ -168,19 +168,14 @@ describe('form bands scale with the model', () => {
     expect(adaptationDecision({ ...base, load: fatigued }).reasons).toEqual(['high_fatigue']);
   });
 
-  test('HealthFit’s numbers are consistent with 1/τ and previous-day TSB', () => {
-    // CTL 54 and ATL 87 the day before; a 181 session; TSB the morning after is yesterday's CTL − ATL.
-    const [day] = dailyLoadSeries(
-      [{ date: '2026-12-15', load: 181, method: 'trimp', sport: 'run', isEstimate: false }],
-      {
-        from: '2026-12-15',
-        to: '2026-12-15',
-        seed: { ctl: 54, atl: 87 },
-      },
-    );
-    expect(day!.tsb).toBe(54 - 87);
-    expect(day!.ctl).toBeCloseTo(54 + (181 - 54) / 42, 10);
-    expect(day!.atl).toBeCloseTo(87 + (181 - 87) / 7, 10);
+  test('four rest days decay fitness and fatigue independently, with previous-day TSB', () => {
+    const days = dailyLoadSeries([], { from: '2026-01-02', to: '2026-01-05', seed: { ctl: 61, atl: 119 } });
+    expect(days.map(({ ctl, atl, tsb }) => [ctl, atl, tsb].map(Math.round))).toEqual([
+      [58, 89, -58],
+      [55, 67, -31],
+      [53, 50, -11],
+      [50, 38, 3],
+    ]);
   });
 
   test('appliedLoadThresholds reports exact thresholds and default resting HR estimates per method', () => {

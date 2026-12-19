@@ -355,7 +355,9 @@ export function backfillUserWorkoutLoads(
 
 /** The rebuild queue is hidden from workers predating its scoring rules during a rolling deploy. */
 async function declareLoadRules(tx: Transaction): Promise<void> {
-  await tx.execute(sql`select set_config('enduva.load_rules_version', ${String(LOAD_RULES_VERSION)}, true)`);
+  await tx.execute(
+    sql`select set_config('enduva.load_rules_version', ${String(LOAD_RULES_VERSION)}, true), set_config('enduva.load_series_version', '2', true)`,
+  );
 }
 
 /**

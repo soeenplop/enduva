@@ -18,31 +18,30 @@ const at = (date: string, load: number): DatedLoad => ({
   isEstimate: false,
 });
 
-test('EWMA factors for 42 and 7 days are 1/τ (TrainingPeaks, HealthFit)', () => {
-  expect(decayFactor(42)).toBe(1 / 42);
-  expect(decayFactor(7)).toBe(1 / 7);
+test('EWMA factors for 42 and 7 days are 2/(N+1)', () => {
+  expect(decayFactor(42)).toBe(2 / 43);
+  expect(decayFactor(7)).toBe(2 / 8);
 });
 
 test('one session of 100: CTL and ATL rise by their factors, TSB drops from the next day', () => {
   const series = dailyLoadSeries([at('2026-11-02', 100)], { to: '2026-11-03' });
   expect(series.map((d) => d.date)).toEqual(['2026-11-02', '2026-11-03']);
   expect(series[0]).toMatchObject({ load: 100, tsb: 0 });
-  expect(series[0]!.ctl).toBeCloseTo(100 / 42, 10);
-  expect(series[0]!.atl).toBeCloseTo(100 / 7, 10);
+  expect(series[0]!.ctl).toBeCloseTo(200 / 43, 10);
+  expect(series[0]!.atl).toBeCloseTo(200 / 8, 10);
   expect(series[1]!.load).toBe(0);
-  expect(series[1]!.tsb).toBeCloseTo(100 / 42 - 100 / 7, 10);
+  expect(series[1]!.tsb).toBeCloseTo(200 / 43 - 200 / 8, 10);
 });
 
-test('a constant daily load reaches 1 − (1 − 1/τ)^n of itself after n days', () => {
+test('a constant daily load reaches 1 − (1 − 2/(N+1))^n of itself after n days', () => {
   const sessions = Array.from({ length: 42 }, (_, i) =>
     at(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), 100),
   );
   const series = dailyLoadSeries(sessions, { to: '2026-02-11' });
   expect(series).toHaveLength(42);
-  // About 1 − 1/e (63 %) after one time constant, as with Banister's exponential factor.
-  expect(series[41]!.ctl).toBeCloseTo(100 * (1 - (41 / 42) ** 42), 6);
-  expect(series[6]!.atl).toBeCloseTo(100 * (1 - (6 / 7) ** 7), 6);
-  expect(series[41]!.ctl).toBeCloseTo(63.7, 1);
+  expect(series[41]!.ctl).toBeCloseTo(100 * (1 - (41 / 43) ** 42), 6);
+  expect(series[6]!.atl).toBeCloseTo(100 * (1 - (6 / 8) ** 7), 6);
+  expect(series[41]!.ctl).toBeCloseTo(86.5, 1);
 });
 
 test('sums sessions per day, fills empty days, crosses month and leap-day boundaries', () => {

@@ -188,13 +188,13 @@ basis on every activity detail screen (#699).
 
 ### CTL, ATL, TSB and model-scaled bands
 
-Per day (local date of the session start), `load` is the sum of all session loads. Since #699, smoothing uses the
-TrainingPeaks / Coggan / HealthFit convention **`λ = 1 / τ`** (replacing `1 − e^(−1/τ)`, which lagged ATL by ~7 % and
-CTL by ~1 %):
+Per day (local date of the session start), `load` is the sum of all session loads. The span-based moving averages
+use `λ = 2 / (N + 1)` (#714). This matches the observed rest-day decay in HealthFit. It replaces the former
+`1/N` weights on both scales. Rebuild historical series from the start without rounding intermediate days.
 
 ```
-CTL_d = CTL_{d−1} + (load_d − CTL_{d−1}) / 42        (fitness, τ = 42 days)
-ATL_d = ATL_{d−1} + (load_d − ATL_{d−1}) / 7         (fatigue, τ = 7 days)
+CTL_d = CTL_{d−1} + (load_d − CTL_{d−1}) × 2/43      (fitness, 42-day span)
+ATL_d = ATL_{d−1} + (load_d − ATL_{d−1}) × 2/8       (fatigue, 7-day span)
 TSB_d = CTL_{d−1} − ATL_{d−1}                        (morning form going into day d)
 ```
 
@@ -246,7 +246,7 @@ not set by the user fall back to `source = 'auto'` estimates and age-based formu
 
 ## Consequences
 
-- Default fitness, fatigue and form numbers match the `TRIMP^exp` scale and `1/τ` smoothing users see in HealthFit,
+- Default fitness, fatigue and form numbers match the `TRIMP^exp` scale and span-based smoothing observed in HealthFit,
   while athletes who prefer TrainingPeaks-style TSS can switch at any time with full historical recomputation.
 - Runs on hills and trails are scored by heart rate when available instead of pace-only `rtss`.
 - Thresholds, custom 5-zone heart-rate boundaries and the load model have full settings parity across web and iOS
