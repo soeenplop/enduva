@@ -54,6 +54,24 @@ describe('overall input', () => {
     expect(overallAnalysisPrompt.render(input, 'de').system).toContain('keine medizinischen Ratschläge');
   });
 
+  it.each(['en', 'de'] as const)('uses only same-sport aggregates as estimates in %s', (locale) => {
+    const recent = { sessions: 4, movingHours: 3, distanceKm: 30, load: 300, metresPerBeat: null };
+    const input = overallInput({
+      ...blocks,
+      sports: {
+        sports: [{ sport: 'run', recent, previous: recent }],
+        intensity: { easy: 100, moderate: 0, hard: 0, unknown: 0 },
+      },
+    });
+    const { system, prompt } = overallAnalysisPrompt.render(input, locale);
+    expect(prompt).toContain(JSON.stringify(recent));
+    expect(system).toContain('recent.sessions >= 2');
+    expect(system).toContain('60 * recent.movingHours / recent.sessions');
+    expect(system).toContain(locale === 'en' ? 'estimated average' : 'geschätzten Durchschnitt');
+    expect(system).toContain(locale === 'en' ? 'Without a valid average' : 'Ohne gültigen Durchschnitt');
+    expect(system).not.toContain(locale === 'en' ? 'recent sessions, plus' : 'anhand vergleichbarer Einheiten');
+  });
+
   it('summarises the window and blocks without data', () => {
     expect(inputSummary({ day: '2026-12-09', at: '2026-12-09T07:00:00Z' }, overallInput(blocks, 2))).toEqual({
       from: '2026-10-15',
