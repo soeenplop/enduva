@@ -3,21 +3,26 @@ import Foundation
 import HealthKit
 
 extension HealthKitStoreProtocol {
-    public func restingRates(since: Date?, before: Date) async -> [String: Double] { [:] }
+    public func restingRates(since: Date?, before: Date, checkpoint: HealthKitReadCheckpoint) async throws -> [String:
+        Double]
+    { [:] }
 }
 
 extension LiveHealthKitStore {
-    public func restingRates(since: Date?, before: Date) async -> [String: Double] {
+    public func restingRates(since: Date?, before: Date, checkpoint: HealthKitReadCheckpoint) async throws -> [String:
+        Double]
+    {
         let types: Set<HKObjectType> = [HKQuantityType(.restingHeartRate)]
-        do {
-            if try await store.statusForAuthorizationRequest(toShare: [], read: types) == .shouldRequest {
-                try await store.requestAuthorization(toShare: [], read: types)
-            }
-        } catch { return [:] }
+        guard let status = try? await store.statusForAuthorizationRequest(toShare: [], read: types) else { return [:] }
+        if status == .shouldRequest {
+            try await checkpoint()
+            do { try await store.requestAuthorization(toShare: [], read: types) } catch { return [:] }
+        }
         let predicate = HKQuery.predicateForSamples(withStart: since, end: before, options: .strictStartDate)
         let query = HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: HKQuantityType(.restingHeartRate), predicate: predicate)],
             sortDescriptors: [])
+        try await checkpoint()
         guard let samples = try? await query.result(for: store) else { return [:] }
         let unit = HKUnit.count().unitDivided(by: .minute())
         var values: [String: [Double]] = [:]
@@ -42,7 +47,9 @@ extension HealthKitImporter {
         guard let zoneSource, previous != start else { return previous }
         let since = previous.flatMap { calendar.date(byAdding: .day, value: -30, to: $0) }
         let today = TrainingLoadShaping.apiDay(start, calendar: calendar)
-        let rates = await healthStore.restingRates(since: since, before: start)
+        let rates = try await healthStore.restingRates(since: since, before: start) {
+            try await self.ensureActiveAndConsented()
+        }
         let days = rates.keys.filter { $0 < today }.sorted()
         guard !days.isEmpty else { return previous }
         for index in stride(from: 0, to: days.count, by: 366) {

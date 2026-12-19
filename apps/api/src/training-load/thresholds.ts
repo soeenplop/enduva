@@ -160,6 +160,7 @@ export async function thresholdsOn(tx: Transaction, date: string): Promise<Resol
           await tx.execute<{ peak: number | null }>(
             sql`select max(l.peak_hr_5s) as peak from app.activity_load l join app.activities a on a.id = l.activity_id
         where l.user_id = app.current_user_id() and a.deleted_at is null
+          and l.local_date = app.local_date(a.started_at, a.time_zone)
           and l.local_date >= ${date}::date - 365 and l.local_date < ${date}::date`,
           )
         ).rows[0]?.peak

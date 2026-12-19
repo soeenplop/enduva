@@ -332,6 +332,17 @@ extension HealthKitImporterTests {
         }
     }
 
+    @Test func withdrawalDuringRestingAuthorizationPreventsReadingSamples() async throws {
+        let api = APIStub.server()
+        let fixture = try makeFixture(zoneSource: APIThresholdsSource(client: api.config.api.client { "access" }))
+        let flag = fixture.consentFlag
+        await fixture.store.setRestingAuthorization { flag.set(false) }
+        let report = await fixture.importer.catchUp()
+        #expect(report.status == .consentRequired)
+        #expect(await fixture.store.restingReads == 0)
+        #expect(api.request == nil)
+    }
+
     @Test func retriesFailedRestingSyncAndSkipsIncompleteDays() async throws {
         let api = APIStub.server()
         let state = InMemoryHealthKitImportStateStore()

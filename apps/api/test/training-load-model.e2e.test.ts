@@ -285,6 +285,50 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
     expect((await put(batch)).body.values.hrRest).toBe(54);
   });
 
+  it('excludes a moved peak from intervening activities and its new day in one rebuild', async () => {
+    const user = await newUser();
+    await patchMe(user, { hrMaxFormula: 'observed', birthDate: '1990-01-01' });
+    const run = (day: string) =>
+      activityData({ startedAt: at(day, '08:00'), durationS: 600, movingTimeS: 600, avgHeartRate: 160, rpe: null });
+    const original = run(daysAgo(10));
+    const id = await push(user, 'activity', original);
+    const upload = await http(app)
+      .put(`/v1/activities/${id}/streams`)
+      .set('authorization', bearer(user))
+      .set('content-type', 'application/gzip')
+      .send(
+        gzipSync(JSON.stringify({ format: STREAM_FORMAT, time: [0, 10, 20, 30], heartRate: [200, 200, 200, 200] })),
+      );
+    expect(upload.status).toBe(200);
+    const middle = await push(user, 'activity', run(daysAgo(5)));
+    await recompute(user);
+    const before = await activityLoad(middle);
+    expect(before?.version).toContain('["hrMax",200,true]');
+    const moved = await http(app)
+      .post('/v1/sync/push')
+      .set('authorization', bearer(user))
+      .send({
+        mutations: [
+          {
+            mutationId: randomUUID(),
+            entity: 'activity',
+            entityId: id,
+            op: 'upsert',
+            baseVersion: 1,
+            payload: { ...original, startedAt: at(daysAgo(1), '08:00') },
+          },
+        ],
+      });
+    expect(SyncPushResponse.parse(moved.body).results[0]!.status).toBe('applied');
+    await recompute(user);
+    const first = [await activityLoad(middle), await activityLoad(id)];
+    for (const result of first) expect(result?.version).not.toContain('["hrMax",200,true]');
+    await admin.execute(sql`update app.activity_load set thresholds_version='[]' where user_id=${user.userId}`);
+    await admin.execute(sql`insert into app.training_load_rebuild (user_id) values (${user.userId})`);
+    await rebuildUserLoads(worker, storage, user.userId);
+    expect([await activityLoad(middle), await activityLoad(id)]).toEqual(first);
+  });
+
   it('keeps Apple imports separate from dated overrides and ignores stale phones', async () => {
     const user = await newUser();
     const date = daysAgo(1);
