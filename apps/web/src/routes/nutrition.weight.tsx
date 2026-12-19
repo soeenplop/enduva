@@ -1,3 +1,4 @@
+import { editWeight, kilograms, kgPerPound, type WeightDraft } from '../nutrition/weight-draft';
 import { usePreferences } from '../profile/queries';
 import type { BodyMetric, BodyMetricTrend } from '@enduva/api-client';
 import { BODY_METRIC_RANGES } from '@enduva/contracts';
@@ -36,7 +37,6 @@ export const Route = createFileRoute('/nutrition/weight')({
   component: WeightPage,
 });
 
-const kgPerPound = 0.45359237;
 const formatter = (imperial: boolean) => (value: number) =>
   imperial
     ? m.weight_lb({
@@ -63,7 +63,7 @@ function WeightPage() {
           <p className="text-muted">{m.foods_loading()}</p>
         ) : (
           <>
-            <LogWeight userId={userId} today={today} />
+            <LogWeight key={userId} userId={userId} today={today} />
             <section aria-labelledby="weight-trend-title" className={`${card} flex flex-col gap-4`}>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <h2 id="weight-trend-title" className="text-lead font-bold">
@@ -104,12 +104,13 @@ function LogWeight({ userId, today }: Readonly<{ userId: string; today: string }
   const write = useWrite(['body', userId], '/nutrition/weight');
   const hydrated = useHydrated();
   const [date, setDate] = useState(today);
-  const imperial = usePreferences(userId)?.units === 'imperial';
-  const [kg, setKg] = useState('');
+  const preferredImperial = usePreferences(userId)?.units === 'imperial';
+  const [draft, setDraft] = useState<WeightDraft | null>(null);
+  const imperial = draft?.imperial ?? preferredImperial;
   const [state, setState] = useState<Status | 'saved'>('idle');
   const [min, max] = BODY_METRIC_RANGES.weight;
   async function submit() {
-    const value = Number(kg.replace(',', '.')) * (imperial ? kgPerPound : 1);
+    const value = kilograms(draft);
     if (!Number.isFinite(value) || value < min || value > max || date > today)
       return setState({ error: m.weight_invalid({ min, max }) });
     setState('pending');
@@ -130,7 +131,7 @@ function LogWeight({ userId, today }: Readonly<{ userId: string; today: string }
       }),
     );
     if (!result.ok) return setState({ error: writeErrorText(result.error) });
-    setKg('');
+    setDraft(null);
     setState('saved');
   }
   return (
@@ -154,9 +155,9 @@ function LogWeight({ userId, today }: Readonly<{ userId: string; today: string }
             max={imperial ? Math.floor((max / kgPerPound) * 10) / 10 : max}
             step="0.1"
             required
-            value={kg}
+            value={draft?.text ?? ''}
             className={`${controlClass} w-32`}
-            onChange={(e) => setKg(e.target.value)}
+            onChange={(e) => setDraft(editWeight(draft, e.target.value, preferredImperial))}
           />
         </label>
         <label className="flex flex-col gap-1 text-small font-semibold">
