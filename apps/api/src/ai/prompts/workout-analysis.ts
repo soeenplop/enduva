@@ -3,6 +3,7 @@
 // (docs/privacy/ai-data-flows.md): aggregates and library exercise names only, no title, notes, custom exercise names,
 // times of day, food names or account data. Its blocks come from the shared context builders (src/ai/context) and fit
 // a hard size cap (`fitToBudget`).
+import { LOAD_GUIDANCE } from './load-guidance.js';
 import * as z from 'zod';
 
 import type { BodyContext } from '../context/body.js';
@@ -109,11 +110,11 @@ ${BODY_LEGEND}`;
 
 export const workoutAnalysisPrompt = definePrompt({
   id: 'workout-analysis',
-  version: 3,
+  version: 4,
   feature: 'workout_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: WorkoutAnalysisInput, locale) => ({
-    system: SYSTEM[locale],
+    system: SYSTEM[locale] + '\n' + LOAD_GUIDANCE[locale],
     prompt: `${LEGEND}\n${JSON.stringify(input)}`,
   }),
 });

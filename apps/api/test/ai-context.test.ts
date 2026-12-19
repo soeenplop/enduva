@@ -331,6 +331,15 @@ describe('history blocks', () => {
 });
 
 describe('training load block', () => {
+  it('distinguishes starting form from the following day and skips stale history', async () => {
+    const context = (days_before: number) =>
+      trainingLoadContext(
+        fakeTx([{ days_before, ctl: 45, atl: 70, tsb: 1 }], [], [], [], [{ load_model: 'trimp', sex: null }]),
+        { day: '2026-10-14', at: '2026-10-14T12:00:00Z' },
+      );
+    expect(await context(0)).toMatchObject({ startingForm: 'balanced', nextDayForm: 'fatigued' });
+    expect(await context(7)).toBeUndefined();
+  });
   it('gives the load trend, VO2max and thresholds', async () => {
     const tx = fakeTx(
       [
@@ -354,6 +363,8 @@ describe('training load block', () => {
     );
     expect(await trainingLoadContext(tx, { day: '2026-12-09', at: '2026-12-09T07:00:00Z' })).toEqual({
       scale: 'TSS',
+      startingForm: 'fatigued',
+      nextDayForm: 'fatigued',
       load: [
         { daysBefore: 0, ctl: 42.3, atl: 55.6, tsb: -13.2 },
         { daysBefore: 7, ctl: 40, atl: 38, tsb: 2 },
