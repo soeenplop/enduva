@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "settings.advanced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced settings"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterte Einstellungen"
+          }
+        }
+      }
+    },
+    "settings.formula" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum heart rate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Herzfrequenz"
+          }
+        }
+      }
+    },
+    "settings.observed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest 5-second average over the previous year"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchster 5-Sekunden-Mittelwert im Vorjahr (365 Tage)"
+          }
+        }
+      }
+    },
+    "settings.age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter"
+          }
+        }
+      }
+    },
+    "settings.formulaHint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimates use your age on the training day. Without a recorded peak, Nes et al. applies. Resting heart rate uses the previous 30 days from Apple Health when available. Manual thresholds take priority."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Schätzung zählt dein Alter am Trainingstag. Fehlt ein gemessener Spitzenwert, gilt Nes et al. Für den Ruhepuls nutzt Enduva die letzten 30 Tage aus Apple Health, sofern verfügbar. Manuell gesetzte Schwellen haben Vorrang."
+          }
+        }
+      }
+    },
     "settings.zones" : {
       "comment" : "Account settings on iPhone.",
       "localizations" : {

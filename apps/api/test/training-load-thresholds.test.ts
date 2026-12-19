@@ -18,6 +18,17 @@ const rows: ThresholdRow[] = [
   { source: 'auto', validFrom: '2026-09-01', thresholdSpeedMps: 3.8 },
 ];
 
+it('uses an observed peak only on request, with manual priority and a Nes fallback', () => {
+  const date = '2026-03-01';
+  const birth = '1990-03-02';
+  expect(resolveThresholds([], date, birth, 'observed', 197).hrMax).toBe(197);
+  expect(resolveThresholds([], date, birth, 'observed').hrMax).toBeCloseTo(211 - 0.64 * 35);
+  expect(resolveThresholds([], date, birth, 'nes', 197).hrMax).toBeCloseTo(211 - 0.64 * 35);
+  expect(resolveThresholds([{ source: 'user', validFrom: date, hrMax: 191 }], date, birth, 'observed', 197).hrMax).toBe(
+    191,
+  );
+});
+
 describe('resolveThresholds', () => {
   it('prioritizes manual zones over dated Apple readings without changing scalar thresholds', () => {
     const apple = [105, 125, 145, 165],
@@ -49,7 +60,7 @@ describe('resolveThresholds', () => {
   });
 
   it('falls back to the age-based estimate, below the user’s values', () => {
-    const fallback = resolveThresholds([], '2026-05-01', '1990-05-02');
+    const fallback = resolveThresholds([], '2026-05-01', '1990-05-02', 'tanaka');
     expect(fallback.hrMax).toBeCloseTo(tanakaHrMax(35));
     expect(fallback.lthr).toBeCloseTo(0.89 * tanakaHrMax(35));
     expect(fallback.estimated).toEqual(['hrMax', 'lthr']);

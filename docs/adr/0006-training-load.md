@@ -227,6 +227,12 @@ unchanged series days.
 
 On iOS 27+, a consented HealthKit catch-up reads the preferred five heart-rate zones. The four lower limits
 of zones 2–5 are synced on changes as dated `apple_health` rows via the threshold PUT with `appleHealth: true`.
+The advanced profile settings offer Nes, Tanaka, Robergs, Haskell, Londeree, Miller, Wohlfart and observed peaks.
+Formula changes queue a chronological rebuild using completed years on each activity date. Manual thresholds win.
+With consent and optional HealthKit access, iOS sends daily resting averages in batches of at most 366 days,
+then revisits the last 30 days for delayed samples. An empty read preserves history. The same dated Apple row
+can hold both a resting average and zone boundaries. Only changed readings enqueue a rebuild.
+
 Manual zone boundaries take precedence and suspend uploads. Removing all applicable manual boundaries restores
 the last imported zones, or the derived split if none were imported. Empty or failed reads preserve the last
 import. Zone boundaries affect time in zones only and never trigger a load rebuild on import.
@@ -237,8 +243,8 @@ not set by the user fall back to `source = 'auto'` estimates and age-based formu
 
 | Setting | Auto-estimate (`source = auto`) | Fallback |
 | --- | --- | --- |
-| `hrMax` | Highest 5-s rolling mean HR of sessions (100–230 bpm) | Tanaka: `208 − 0.7 × age` |
-| `hrRest` | Median of HealthKit resting-HR samples (last 30 days) | Default 60 bpm (inside `trimp` / `hrtss`, marked estimate) |
+| `hrMax` | Selected age formula (default Nes et al., `211 − 0.64 × age`), or opt-in highest 5-s rolling mean HR (100–230 bpm) over the preceding 365 days | Nes when no peak exists and age is available |
+| `hrRest` | Mean of available Apple Health daily means over the previous 30 completed days | Default 60 bpm (inside `trimp` / `hrtss`, marked estimate) |
 | `lthr` | 95 % of best 20-min mean HR of a run/ride reaching ≥ 80 % of reference HRmax | `0.89 ×` reference HRmax; none without a reference |
 | `thresholdSpeedMps` | Best 20/30/60-min mean graded run speed scaled to 60 min with Riegel's 1.06 | None |
 | `cssMps` | `(d₂ − d₁) / (t₂ − t₁)` from 200 m and 400 m swims (Wakayoshi) | None |

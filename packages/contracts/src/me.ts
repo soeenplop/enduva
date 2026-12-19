@@ -103,6 +103,7 @@ export const Me = z
         'Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language',
     }),
     timeZone: z.string().meta({ description: "IANA time zone, as ICU's canonical ID" }),
+    hrMaxFormula: z.string().optional(),
     loadModel: loadModelResponse,
     role: z.enum(['user', 'admin']),
     onboardingCompletedAt: z.iso.datetime().nullable(),
@@ -144,6 +145,9 @@ export const MeUpdate = z
     locale,
     timeZone,
     /** Switching recomputes the user's stored loads and series from the start. */
+    hrMaxFormula: z
+      .enum(['nes', 'tanaka', 'robergs', 'haskell', 'londeree', 'miller', 'wohlfart', 'observed'])
+      .meta({ id: 'HrMaxFormula' }),
     loadModel: LoadModel,
     /** Explicit clears for clients whose optional properties encode nil as omission. */
     clearFields: z

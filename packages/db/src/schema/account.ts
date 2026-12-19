@@ -69,6 +69,11 @@ export const profiles = app.table(
       .default('user'),
     onboardingCompletedAt: timestamptz('onboarding_completed_at'),
     /** The scale of the user's training load (#699): Banister's TRIMP^exp (default) or the TSS family (ADR-0006). */
+    hrMaxFormula: text('hr_max_formula', {
+      enum: ['nes', 'tanaka', 'robergs', 'haskell', 'londeree', 'miller', 'wohlfart', 'observed'],
+    })
+      .notNull()
+      .default('nes'),
     loadModel: text('load_model', { enum: ['trimp', 'tss'] })
       .notNull()
       .default('trimp'),
@@ -86,6 +91,10 @@ export const profiles = app.table(
     check('profiles_height_cm_check', sql`${t.heightCm} between 50 and 300`),
     check('profiles_locale_check', sql`${t.locale} in ('de', 'en')`),
     check('profiles_role_check', sql`${t.role} in ('user', 'admin')`),
+    check(
+      'profiles_hr_max_formula_check',
+      sql`${t.hrMaxFormula} in ('nes', 'tanaka', 'robergs', 'haskell', 'londeree', 'miller', 'wohlfart', 'observed')`,
+    ),
     check('profiles_load_model_check', sql`${t.loadModel} in ('trimp', 'tss')`),
     check(
       'profiles_goals_check',

@@ -56,6 +56,39 @@ export function tanakaHrMax(ageYears: number): number {
   return 208 - 0.7 * ageYears;
 }
 
+export const hrMaxFormulas = [
+  'nes',
+  'tanaka',
+  'robergs',
+  'haskell',
+  'londeree',
+  'miller',
+  'wohlfart',
+  'observed',
+] as const;
+export type HrMaxFormula = (typeof hrMaxFormulas)[number];
+
+/** Use completed years at the session date. Measured mode falls back to Nes until a peak is available. */
+export function predictedHrMax(age: number, formula: HrMaxFormula = 'nes'): number {
+  switch (formula) {
+    case 'tanaka':
+      return tanakaHrMax(age);
+    case 'robergs':
+      return 205.8 - 0.685 * age;
+    case 'haskell':
+      return 220 - age;
+    case 'londeree':
+      return 206.3 - 0.711 * age;
+    case 'miller':
+      return 217 - 0.85 * age;
+    case 'wohlfart':
+      return 203.7 / (1 + Math.exp(0.033 * (age - 104.3)));
+    case 'observed':
+    case 'nes':
+      return 211 - 0.64 * age;
+  }
+}
+
 /** HRmax: the highest 5-second mean heart rate of the streams, ignoring implausible samples. */
 export function observedHrMax(streams: readonly ActivityStream[]): number | null {
   const plausible = (bpm: number | null) =>
@@ -63,12 +96,10 @@ export function observedHrMax(streams: readonly ActivityStream[]): number | null
   return maxOf(streams.map((s) => (s.heartRate ? bestMean(s.time, s.heartRate.map(plausible), 5) : null)));
 }
 
-/** Resting HR: the median of HealthKit resting-HR samples (the caller passes the last 30 days). */
+/** Resting HR: the mean of available HealthKit daily means (the caller passes the last 30 days). */
 export function restingHrFromSamples(samples: readonly number[]): number | null {
   if (samples.length === 0) return null;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return samples.reduce((sum, bpm) => sum + bpm, 0) / samples.length;
 }
 
 /**
@@ -122,6 +153,7 @@ export function cssFromTestSwims(d1M: number, t1S: number, d2M: number, t2S: num
 
 export interface ThresholdHistory {
   readonly ageYears?: number;
+  readonly formula?: HrMaxFormula;
   /** HealthKit resting-HR samples of the last 30 days. */
   readonly restingHrSamples?: readonly number[];
   /** Recent sessions with streams, e.g. the last 90 days. */
@@ -143,8 +175,8 @@ export function estimateThresholds(history: ThresholdHistory, user: Thresholds =
     estimated.push(key);
     return value;
   };
-  const observed = observedHrMax(sessions.map((s) => s.stream));
-  const predicted = history.ageYears === undefined ? null : tanakaHrMax(history.ageYears);
+  const observed = history.formula === 'observed' ? observedHrMax(sessions.map((s) => s.stream)) : null;
+  const predicted = history.ageYears === undefined ? null : predictedHrMax(history.ageYears, history.formula);
   const hrMax = pick('hrMax', () => observed ?? predicted);
   const reference = user.hrMax ?? (predicted === null ? undefined : Math.max(observed ?? 0, predicted));
   const result: Record<ThresholdKey, number | undefined> = {

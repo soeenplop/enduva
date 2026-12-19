@@ -20725,6 +20725,9 @@
             "type": "string",
             "maxLength": 64
           },
+          "hrMaxFormula": {
+            "$ref": "#/components/schemas/HrMaxFormula"
+          },
           "loadModel": {
             "$ref": "#/components/schemas/LoadModel"
           },
@@ -20824,6 +20827,19 @@
           "retailers"
         ],
         "additionalProperties": false
+      },
+      "HrMaxFormula": {
+        "type": "string",
+        "enum": [
+          "nes",
+          "tanaka",
+          "robergs",
+          "haskell",
+          "londeree",
+          "miller",
+          "wohlfart",
+          "observed"
+        ]
       },
       "LoadModel": {
         "type": "string",
@@ -20990,12 +21006,39 @@
               "maximum": 250
             }
           },
+          "restingDays": {
+            "minItems": 1,
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestingHeartRateDay"
+            }
+          },
           "appleHealth": {
             "type": "boolean",
-            "description": "Sync only Apple Health zone boundaries, preserving manual overrides"
+            "description": "Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides"
           }
         },
         "additionalProperties": false
+      },
+      "RestingHeartRateDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 150
+          }
+        },
+        "required": [
+          "date",
+          "bpm"
+        ]
       },
       "BodyMetricKind": {
         "type": "string",
@@ -23778,6 +23821,9 @@
           "timeZone": {
             "type": "string",
             "description": "IANA time zone, as ICU's canonical ID"
+          },
+          "hrMaxFormula": {
+            "type": "string"
           },
           "loadModel": {
             "type": "string",

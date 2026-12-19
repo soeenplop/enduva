@@ -1,68 +1,6 @@
 import EnduvaKit
 import SwiftUI
 
-/// Profile card to switch between Banister's `TRIMP^exp` (default) and `TSS` (`PATCH /v1/me`).
-struct LoadModelSettingsCard: View {
-    let auth: AuthModel
-    let profileID: String
-    let etag: String
-    let reload: () async -> Void
-
-    @State private var selection: TrainingLoadScale
-    @State private var saving = false
-    @State private var failed = false
-    @State private var saved = false
-    @State private var retryETag: String?
-
-    init(auth: AuthModel, profile: Profile, etag: String, reload: @escaping () async -> Void) {
-        self.auth = auth
-        profileID = profile.id
-        self.etag = etag
-        self.reload = reload
-        _selection = State(initialValue: TrainingLoadScale(apiValue: profile.loadModel))
-    }
-
-    var body: some View {
-        FjordCard(spacing: 12) {
-            CardTitle(text: "profile.loadModel.title")
-            Picker("profile.loadModel", selection: $selection) {
-                Text("profile.loadModel.trimp").tag(TrainingLoadScale.trimp)
-                Text("profile.loadModel.tss").tag(TrainingLoadScale.tss)
-            }
-            .pickerStyle(.menu)
-            Text("profile.loadModel.hint").font(.footnote).foregroundStyle(Palette.muted)
-            if saved {
-                Text("profile.loadModel.saved").font(.footnote).foregroundStyle(Palette.primary)
-            }
-            if failed {
-                (retryETag == nil ? Text("foodPref.error") : Text("foodPref.conflict"))
-                    .font(.footnote).foregroundStyle(Palette.danger)
-            }
-            Button("profile.loadModel.save") {
-                saving = true
-                saved = false
-                Task {
-                    let patch = ProfileUpdate(loadModel: selection == .tss ? .tss : .trimp)
-                    let outcome = await auth.updateProfile(patch, etag: retryETag ?? etag)
-                    failed = outcome != .saved
-                    saved = outcome == .saved
-                    if outcome == .conflict, case .loaded(let current, let latest) = await auth.loadProfile(),
-                        current.id == profileID
-                    {
-                        retryETag = latest
-                    }
-                    if outcome == .saved { await reload() }
-                    saving = false
-                }
-            }
-            .buttonStyle(.fjordSecondary)
-        }
-        .font(.subheadline)
-        .disabled(saving)
-        .accessibilityIdentifier("profile.loadModel.card")
-    }
-}
-
 /// Profile card opening the training thresholds and heart-rate zones settings screen.
 struct ThresholdsLinkCard: View {
     let auth: AuthModel

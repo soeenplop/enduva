@@ -58,3 +58,8 @@ it('sends preferences only when edited, without reporting iPhone state', () => {
   expect(profileChanges(data, me, false)).toEqual({ preferences });
   expect(profileChanges(data, { ...me, preferences }, false)).toEqual({});
 });
+
+it('only sends an explicit change from the default heart rate formula', () => {
+  expect(profileChanges(form({ hrMaxFormula: 'nes' }), me, false)).toEqual({});
+  expect(profileChanges(form({ hrMaxFormula: 'tanaka' }), me, false)).toEqual({ hrMaxFormula: 'tanaka' });
+});

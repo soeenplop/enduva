@@ -94,13 +94,27 @@ export class TrainingLoadController {
             sql`, `,
           )}]::double precision[]`;
     if (parsed.data.appleHealth) {
+      const days = parsed.data.restingDays;
+      if (days) {
+        if (days.some((day) => day.date >= validFrom) || new Set(days.map((day) => day.date)).size !== days.length)
+          throw new ProblemException('bad_request');
+        const { rows } = await tx.execute<{
+          day: string;
+        }>(sql`insert into app.user_thresholds as t (user_id,source,valid_from,hr_rest)
+          select app.current_user_id(), 'apple_health', d.date,d.bpm from jsonb_to_recordset(${JSON.stringify(days)}::jsonb) d(date date,bpm double precision)
+          on conflict (user_id,source,valid_from) do update set hr_rest=excluded.hr_rest
+          where t.hr_rest is distinct from excluded.hr_rest returning valid_from::text as day`);
+        const earliest = rows.map((row) => row.day).sort()[0];
+        if (earliest) await requestRecompute(tx, earliest);
+        return thresholdsView(tx, validFrom);
+      }
       // Keep dated changes only. A stale phone must never replace a manual override.
       await tx.execute(sql`insert into app.user_thresholds (user_id, source, valid_from, hr_zone_boundaries)
         select app.current_user_id(), 'apple_health', ${validFrom}::date, ${zoneBoundariesSql}
         where not exists (select 1 from app.user_thresholds where user_id = app.current_user_id()
           and source = 'user' and valid_from <= ${validFrom}::date and hr_zone_boundaries is not null)
         and (select hr_zone_boundaries from app.user_thresholds where user_id = app.current_user_id()
-          and source = 'apple_health' and valid_from <= ${validFrom}::date order by valid_from desc limit 1)
+          and source = 'apple_health' and valid_from <= ${validFrom}::date and hr_zone_boundaries is not null order by valid_from desc limit 1)
           is distinct from ${zoneBoundariesSql}
         on conflict (user_id, source, valid_from) do update set hr_zone_boundaries = excluded.hr_zone_boundaries`);
       return thresholdsView(tx, validFrom);

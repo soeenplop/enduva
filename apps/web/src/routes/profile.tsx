@@ -1,3 +1,4 @@
+import { predictedHrMax } from '@enduva/domain';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -139,7 +140,13 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
     const latest = 'profile' in saved ? saved.profile : undefined;
     if (latest !== undefined) queryClient.setQueryData(profileQuery.queryKey, latest);
     if (saved.ok && patch.foodSearch) queryClient.removeQueries({ queryKey: ['foods', profile.me.id] });
-    if (saved.ok && (patch.loadModel !== undefined || patch.sex !== undefined || patch.birthDate !== undefined)) {
+    if (
+      saved.ok &&
+      (patch.hrMaxFormula !== undefined ||
+        patch.loadModel !== undefined ||
+        patch.sex !== undefined ||
+        patch.birthDate !== undefined)
+    ) {
       void queryClient.invalidateQueries({ queryKey: ['training-load', profile.me.id] });
       void queryClient.invalidateQueries({ queryKey: ['thresholds-settings', profile.me.id] });
     }
@@ -223,140 +230,166 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
               </div>
               <GoalsField defaultGoals={me.goals} />
               <Field
-                label={m.profile_load_model()}
-                hint={m.profile_load_model_hint()}
+                label={m.profile_locale()}
                 control={(id) => (
-                  <select
-                    id={id}
-                    name="loadModel"
-                    defaultValue={me.loadModel === 'tss' ? 'tss' : 'trimp'}
-                    className={selectControl}
-                  >
-                    <option value="trimp">{m.profile_load_model_trimp()}</option>
-                    <option value="tss">{m.profile_load_model_tss()}</option>
+                  <select id={id} name="locale" defaultValue={me.locale} className={selectControl}>
+                    <option value="de">{m.language_name({}, { locale: 'de' })}</option>
+                    <option value="en">{m.language_name({}, { locale: 'en' })}</option>
                   </select>
                 )}
               />
-              <fieldset className="grid gap-3">
-                <legend className="font-semibold">{m.food_pref_title()}</legend>
+              <details className="space-y-4">
+                <summary className="cursor-pointer font-semibold">{m.profile_advanced()}</summary>
                 <Field
-                  label={m.food_pref_country()}
-                  control={(id) => (
-                    <select
-                      id={id}
-                      name="foodCountry"
-                      className={selectControl}
-                      defaultValue={me.foodSearch?.country ?? 'DACH'}
-                    >
-                      <option value="DACH">{m.food_pref_all()}</option>
-                      <option value="DE">{m.food_pref_de()}</option>
-                      <option value="AT">{m.food_pref_at()}</option>
-                      <option value="CH">{m.food_pref_ch()}</option>
-                    </select>
-                  )}
-                />
-                <Field
-                  label={m.food_pref_stores()}
-                  control={(id) => (
-                    <input
-                      id={id}
-                      name="retailers"
-                      className={selectControl}
-                      placeholder="ALDI, REWE"
-                      aria-describedby="food-pref-help"
-                      defaultValue={me.foodSearch?.retailers.join(', ') ?? ''}
-                    />
-                  )}
-                />
-                <p id="food-pref-help" className="text-sm text-muted">
-                  {m.food_pref_hint()}
-                </p>
-              </fieldset>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
-                <Field
-                  label={m.settings_week()}
+                  label={m.profile_formula()}
+                  hint={m.profile_formulahint()}
                   control={(id) => (
                     <select
                       id={id}
                       className={selectControl}
-                      name="weekStart"
-                      defaultValue={me.preferences?.weekStart ?? 1}
+                      name="hrMaxFormula"
+                      defaultValue={me.hrMaxFormula ?? 'nes'}
                     >
-                      {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                        <option key={day} value={day}>
-                          {new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' }).format(
-                            Date.UTC(2024, 0, day),
-                          )}
+                      {formulaChoices.map(([key, name, equation]) => (
+                        <option key={key} value={key}>
+                          {name} · {equation.replace('A', m.profile_age())}
+                          {hydrated && me.birthDate ? preview(key, me.birthDate, me.timeZone) : ''}
                         </option>
                       ))}
+                      <option value="observed">{m.profile_observed()}</option>
                     </select>
                   )}
                 />
                 <Field
-                  label={m.settings_units()}
+                  label={m.profile_load_model()}
+                  hint={m.profile_load_model_hint()}
                   control={(id) => (
                     <select
                       id={id}
+                      name="loadModel"
+                      defaultValue={me.loadModel === 'tss' ? 'tss' : 'trimp'}
                       className={selectControl}
-                      name="units"
-                      defaultValue={me.preferences?.units ?? 'metric'}
                     >
-                      <option value="metric">{m.settings_metric()}</option>
-                      <option value="imperial">{m.settings_imperial()}</option>
+                      <option value="trimp">{m.profile_load_model_trimp()}</option>
+                      <option value="tss">{m.profile_load_model_tss()}</option>
                     </select>
                   )}
                 />
-                <Field
-                  label={m.settings_water()}
-                  name="waterMl"
-                  type="number"
-                  min={0}
-                  max={10000}
-                  defaultValue={me.preferences?.waterMl ?? 0}
-                />
-                <div>
-                  <p>
-                    Apple Watch ·{' '}
-                    {watch.data == null
-                      ? m.settings_unknown()
-                      : watch.data
-                        ? m.settings_linked()
-                        : m.settings_inactive()}
+                <fieldset className="grid gap-3">
+                  <legend className="font-semibold">{m.food_pref_title()}</legend>
+                  <Field
+                    label={m.food_pref_country()}
+                    control={(id) => (
+                      <select
+                        id={id}
+                        name="foodCountry"
+                        className={selectControl}
+                        defaultValue={me.foodSearch?.country ?? 'DACH'}
+                      >
+                        <option value="DACH">{m.food_pref_all()}</option>
+                        <option value="DE">{m.food_pref_de()}</option>
+                        <option value="AT">{m.food_pref_at()}</option>
+                        <option value="CH">{m.food_pref_ch()}</option>
+                      </select>
+                    )}
+                  />
+                  <Field
+                    label={m.food_pref_stores()}
+                    control={(id) => (
+                      <input
+                        id={id}
+                        name="retailers"
+                        className={selectControl}
+                        placeholder="ALDI, REWE"
+                        aria-describedby="food-pref-help"
+                        defaultValue={me.foodSearch?.retailers.join(', ') ?? ''}
+                      />
+                    )}
+                  />
+                  <p id="food-pref-help" className="text-sm text-muted">
+                    {m.food_pref_hint()}
                   </p>
-                  <strong>{m.settings_device()}</strong>
-                  {me.appleStatus ? (
-                    <>
-                      <p>
-                        Apple Health · {me.appleStatus.healthRequested ? m.settings_requested() : m.settings_inactive()}
-                      </p>
-                      <p>WorkoutKit · {me.appleStatus.workoutEnabled ? m.settings_enabled() : m.settings_inactive()}</p>
-                    </>
-                  ) : (
-                    <p>{m.settings_unknown()}</p>
-                  )}
+                </fieldset>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+                  <Field
+                    label={m.settings_week()}
+                    control={(id) => (
+                      <select
+                        id={id}
+                        className={selectControl}
+                        name="weekStart"
+                        defaultValue={me.preferences?.weekStart ?? 1}
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                          <option key={day} value={day}>
+                            {new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' }).format(
+                              Date.UTC(2024, 0, day),
+                            )}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  />
+                  <Field
+                    label={m.settings_units()}
+                    control={(id) => (
+                      <select
+                        id={id}
+                        className={selectControl}
+                        name="units"
+                        defaultValue={me.preferences?.units ?? 'metric'}
+                      >
+                        <option value="metric">{m.settings_metric()}</option>
+                        <option value="imperial">{m.settings_imperial()}</option>
+                      </select>
+                    )}
+                  />
+                  <Field
+                    label={m.settings_water()}
+                    name="waterMl"
+                    type="number"
+                    min={0}
+                    max={10000}
+                    defaultValue={me.preferences?.waterMl ?? 0}
+                  />
+                  <div>
+                    <p>
+                      Apple Watch ·{' '}
+                      {watch.data == null
+                        ? m.settings_unknown()
+                        : watch.data
+                          ? m.settings_linked()
+                          : m.settings_inactive()}
+                    </p>
+                    <strong>{m.settings_device()}</strong>
+                    {me.appleStatus ? (
+                      <>
+                        <p>
+                          Apple Health ·{' '}
+                          {me.appleStatus.healthRequested ? m.settings_requested() : m.settings_inactive()}
+                        </p>
+                        <p>
+                          WorkoutKit · {me.appleStatus.workoutEnabled ? m.settings_enabled() : m.settings_inactive()}
+                        </p>
+                      </>
+                    ) : (
+                      <p>{m.settings_unknown()}</p>
+                    )}
+                  </div>
+                  <Field
+                    label={m.profile_time_zone()}
+                    control={(id) => (
+                      <select id={id} name="timeZone" defaultValue={me.timeZone} className={selectControl} required>
+                        {timeZones(me.timeZone, hydrated).map((zone) => (
+                          <option key={zone} value={zone}>
+                            {zone.replaceAll('_', ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  />
                 </div>
-                <Field
-                  label={m.profile_locale()}
-                  control={(id) => (
-                    <select id={id} name="locale" defaultValue={me.locale} className={selectControl}>
-                      <option value="de">{m.language_name({}, { locale: 'de' })}</option>
-                      <option value="en">{m.language_name({}, { locale: 'en' })}</option>
-                    </select>
-                  )}
-                />
-                <Field
-                  label={m.profile_time_zone()}
-                  control={(id) => (
-                    <select id={id} name="timeZone" defaultValue={me.timeZone} className={selectControl} required>
-                      {timeZones(me.timeZone, hydrated).map((zone) => (
-                        <option key={zone} value={zone}>
-                          {zone.replaceAll('_', ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                />
-              </div>
+              </details>
               {status === 'saved' && (
                 <p role="status" className="text-success">
                   {m.profile_saved()}
@@ -387,9 +420,14 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
             <ConsentCards consents={consents} purposes={['health_data', 'ai_nutrition', 'ai_coach']} userId={me.id} />
           </div>
         </section>
-        <ThresholdsSection key={`thresholds-${me.id}-${healthData}`} userId={me.id} healthData={healthData} />
+        <details className="space-y-4">
+          <summary className="cursor-pointer font-semibold">
+            {m.profile_advanced()} · {m.profile_load_model()} &amp; Hevy
+          </summary>
+          <HevySection key={`hevy-${me.id}`} userId={me.id} />
+          <ThresholdsSection key={`thresholds-${me.id}-${healthData}`} userId={me.id} healthData={healthData} />
+        </details>
         <PrivacyZonesSection key={`zones-${me.id}`} userId={me.id} />
-        <HevySection key={`hevy-${me.id}`} userId={me.id} />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
           <DataExportSection key={`export-${me.id}`} userId={me.id} />
           {/* Keyed by account: a refetch that brings another account (another tab signed in) closes an open confirmation,
@@ -702,4 +740,19 @@ function AppleReauth() {
       <p className="text-muted">{m.profile_delete_apple_manual()}</p>
     </div>
   );
+}
+
+const formulaChoices = [
+  ['nes', 'Nes et al.', '211 − 0.64 × A'],
+  ['tanaka', 'Tanaka, Monahan & Seals', '208 − 0.7 × A'],
+  ['robergs', 'Robergs & Landwehr', '205.8 − 0.685 × A'],
+  ['haskell', 'Haskell & Fox', '220 − A'],
+  ['londeree', 'Londeree & Moeschberger', '206.3 − 0.711 × A'],
+  ['miller', 'Miller et al.', '217 − 0.85 × A'],
+  ['wohlfart', 'Wohlfart & Farazdaghi', '203.7 / (1 + exp(0.033 × (A − 104.3)))'],
+] as const;
+function preview(key: (typeof formulaChoices)[number][0], birthday: string, timeZone: string) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
+  const age = Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) - Number(today.slice(5) < birthday.slice(5));
+  return ` · ${Math.round(predictedHrMax(age, key))} bpm`;
 }

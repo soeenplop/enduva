@@ -55,7 +55,8 @@ public final class LiveHealthKitStore: HealthKitStoreProtocol, @unchecked Sendab
     public func requestAuthorization() async throws {
         guard isAvailable else { return }
         try await store.requestAuthorization(
-            toShare: Self.shareTypes, read: Self.readTypes.union([HKQuantityType(.basalEnergyBurned)]))
+            toShare: Self.shareTypes,
+            read: Self.readTypes.union([HKQuantityType(.basalEnergyBurned), HKQuantityType(.restingHeartRate)]))
     }
 
     public func anchoredWorkouts(anchor: Data?, limit: Int) async throws -> HealthKitAnchoredWorkoutsPage {

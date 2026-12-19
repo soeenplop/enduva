@@ -44,6 +44,7 @@ const meColumns = {
   locale: profiles.locale,
   localeChosen: sql<boolean>`${profiles.localeSetAt} is not null`,
   timeZone: profiles.timeZone,
+  hrMaxFormula: profiles.hrMaxFormula,
   loadModel: profiles.loadModel,
   role: profiles.role,
   onboardingCompletedAt: profiles.onboardingCompletedAt,
@@ -178,7 +179,12 @@ export class MeController {
     // The load model, the sex (TRIMP^exp's coefficients) and the birth date (age-based HRmax/LTHR estimates) change
     // how sessions are scored (#699): the recompute job refreshes the loads whose inputs changed and rewrites the
     // series from the start. Unchanged loads stay.
-    if (fields.loadModel !== undefined || fields.sex !== undefined || fields.birthDate !== undefined) {
+    if (
+      fields.hrMaxFormula !== undefined ||
+      fields.loadModel !== undefined ||
+      fields.sex !== undefined ||
+      fields.birthDate !== undefined
+    ) {
       await requestRecompute(tx, '-infinity');
     }
     return this.get(tx, response);

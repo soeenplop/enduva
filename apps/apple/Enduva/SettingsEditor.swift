@@ -86,10 +86,12 @@ struct NutritionSettings: View {
                     }
                     LabeledContent("settings.delta", value: Self.delta(goal).formatted())
                 }
-                activity
-                Section("settings.macros") {
-                    TextField("settings.protein", text: $protein).keyboardType(.decimalPad)
-                    TextField("settings.fat", text: $fat).keyboardType(.decimalPad)
+                DisclosureGroup("settings.advanced") {
+                    activity
+                    Section("settings.macros") {
+                        TextField("settings.protein", text: $protein).keyboardType(.decimalPad)
+                        TextField("settings.fat", text: $fat).keyboardType(.decimalPad)
+                    }
                 }
                 Button("foodPref.save") {
                     request.run { client in

@@ -114,6 +114,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     public var pendingRouteWorkoutIds: Set<UUID>
     /// Workouts whose unconfirmed create was rejected (e.g. `consent_required`) and should be retried on next catch-up.
     public var pendingRetryWorkoutIds: Set<UUID>
+    public var restingSync: Date?
     public var lastCatchUpAt: Date?
     /// Version of the workout types the import maps. Raising it rescans every HealthKit workout once for the types
     /// added since (`HealthKitImporter.backfillAddedWorkoutTypes`): 1 brought in other sports (padel, tennis, HIIT …,
@@ -168,6 +169,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
             try container.decodeIfPresent(Set<UUID>.self, forKey: .pendingRouteWorkoutIds) ?? []
         pendingRetryWorkoutIds =
             try container.decodeIfPresent(Set<UUID>.self, forKey: .pendingRetryWorkoutIds) ?? []
+        restingSync = try container.decodeIfPresent(Date.self, forKey: .restingSync)
         lastCatchUpAt = try container.decodeIfPresent(Date.self, forKey: .lastCatchUpAt)
         workoutTypesVersion = try container.decodeIfPresent(Int.self, forKey: .workoutTypesVersion) ?? 0
         backfillAnchorData = try container.decodeIfPresent(Data.self, forKey: .backfillAnchorData)
