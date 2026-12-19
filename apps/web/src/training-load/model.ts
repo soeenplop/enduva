@@ -110,3 +110,14 @@ export function restForecast(view: LoadView, today: Day): LoadDay[] {
     return { date: addDays(today, index + 1), load: 0, ctl, atl, tsb };
   });
 }
+
+/** Space integer labels across the complete plot, including each outer form band. */
+export function formAxis(days: readonly LoadDay[], fresh: number, fatigued: number) {
+  const values = days.flatMap((day) => [day.ctl, day.atl, day.tsb]);
+  const low = Math.min(fatigued - 5, ...values);
+  const high = Math.max(fresh + 5, ...values);
+  const step = Math.ceil(nice((high - low) / 5));
+  const min = Math.floor(low / step) * step;
+  const max = Math.ceil(high / step) * step;
+  return { min, max, ticks: Array.from({ length: 1 + (max - min) / step }, (_, i) => min + i * step) };
+}

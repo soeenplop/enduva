@@ -238,7 +238,9 @@ private struct LoadChartCard: View {
         guard
             let day = selected
         else { return Text("chart.empty") }
-        let formattedDate = day.date.formatted(date: .abbreviated, time: .omitted)
+        let date = day.date.formatted(date: .abbreviated, time: .omitted)
+        let formattedDate =
+            day.date > (days.last?.date ?? day.date) ? String(localized: "load.forecast") + " · " + date : date
         let ctl = Int(day.ctl.rounded())
         let atl = Int(day.atl.rounded())
         let tsb = Int(day.tsb.rounded())

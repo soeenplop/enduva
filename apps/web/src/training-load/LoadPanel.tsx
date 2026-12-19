@@ -5,9 +5,7 @@ import type { ThresholdKey } from '@enduva/api-client';
 import { type Day, dayDate } from '../activities/time';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { type Box, restForecast, loadLines, type LoadView, type Metric, metrics, weeklyLoad } from './model';
-
-const LINES: Box = { width: 640, height: 180, left: 40, right: 12, top: 10, bottom: 24 };
+import { formAxis, restForecast, type LoadView, type Metric, metrics, weeklyLoad } from './model';
 
 /** Data colors (design system): fitness in the endurance color, fatigue in the accent, form as the third series. */
 const COLOR: Record<Metric, string> = {
@@ -92,7 +90,11 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
             min={0}
             max={days.length - 1}
             aria-label={m.load_day()}
-            aria-valuetext={date.format(dayDate(selected.date))}
+            aria-valuetext={[
+              ...(selected.date > to ? [m.load_forecast()] : []),
+              date.format(dayDate(selected.date)),
+              ...metrics.map((metric) => metricName[metric]() + ' ' + number.format(selected[metric])),
+            ].join(', ')}
             value={days.indexOf(selected)}
             onChange={(event) => select(dayDate(days[event.currentTarget.valueAsNumber]!.date).getTime())}
           />
@@ -146,10 +148,10 @@ function LoadChart({
   colors,
 }: ChartProps & { select: (x: number) => void; colors: Record<'fresh' | 'balanced' | 'fatigued', string> }) {
   const end = view.days.at(-1)!.date;
-  const lines = loadLines(view.days, from, end, LINES);
+
   const last = view.days.findLast((d) => d.date <= to)!;
   const { fresh, fatigued } = view.formBands ?? formBands(view.model === 'tss' ? 'tss' : 'trimp');
-  const ticks = lines.yTicks.map((t) => t.value);
+  const { min, max, ticks } = formAxis(view.days, fresh, fatigued);
   const x = (day: Day) => dayDate(day).getTime();
   return (
     <InteractiveLineChart
@@ -174,11 +176,11 @@ function LoadChart({
       }}
       {...(end > to ? { forecastFrom: x(to) } : {})}
       bands={[
-        { low: Math.min(...ticks, fatigued - 5), high: fatigued, color: colors.fatigued },
+        { low: min, high: fatigued, color: colors.fatigued },
         { low: fatigued, high: fresh, color: colors.balanced },
-        { low: fresh, high: Math.max(...ticks, fresh + 5), color: colors.fresh },
+        { low: fresh, high: max, color: colors.fresh },
       ]}
-      yDomain={[Math.min(...ticks, fatigued - 5), Math.max(...ticks, fresh + 5)]}
+      yDomain={[min, max]}
       yTicks={ticks}
       xTicks={[
         { value: x(from), label: date.format(x(from)), anchor: 'start' },

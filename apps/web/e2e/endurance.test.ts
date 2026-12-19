@@ -261,6 +261,13 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     const lineChart = load.getByRole('img', { name: /^Fitness, fatigue and form/ });
     const dayPicker = load.getByRole('slider', { name: 'Select day' });
     const recorded = Number(await dayPicker.inputValue());
+    const announcement = () => dayPicker.getAttribute('aria-valuetext');
+    const todayLabel = await announcement();
+    expect(todayLabel).not.toContain('Forecast');
+    await dayPicker.press('ArrowRight');
+    await expect.poll(announcement).toContain('Forecast');
+    await dayPicker.press('ArrowLeft');
+    await expect.poll(announcement).toBe(todayLabel);
     await lineChart.press('End');
     await expect.poll(() => dayPicker.inputValue()).toBe(String(recorded + 14));
     await load.locator('[data-chart-tooltip]').waitFor();

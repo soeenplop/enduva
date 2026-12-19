@@ -2,7 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LoadPanel } from '../src/training-load/LoadPanel';
-import { type LoadDay, restForecast, loadLines, type LoadView, rangeOf, weeklyLoad } from '../src/training-load/model';
+import {
+  type LoadDay,
+  formAxis,
+  restForecast,
+  loadLines,
+  type LoadView,
+  rangeOf,
+  weeklyLoad,
+} from '../src/training-load/model';
 
 const day = (date: string, load: number, ctl = 0, atl = 0, tsb = 0): LoadDay => ({ date, load, ctl, atl, tsb });
 
@@ -127,4 +135,9 @@ it('keeps the recorded day selected and weekly totals unchanged across the forec
   expect(html).toMatch(/datetime="2026-12-03"/i);
   expect(html).toContain('Dec 17');
   expect(html).not.toContain('Week of Dec 7');
+});
+
+it('spaces distinct whole labels across the form bands on low-load days', () => {
+  const axis = formAxis([day('2026-12-03', 1, 1, 1, 0)], 5, -10);
+  expect(axis).toEqual({ min: -15, max: 10, ticks: [-15, -10, -5, 0, 5, 10] });
 });
