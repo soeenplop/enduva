@@ -92,7 +92,8 @@ extension APIClientTests {
 
     /// Health-data work stops as soon as a withdrawal starts: a pending write or an unknown state never allows use.
     @Test func aPendingWithdrawalOrUnknownStateNeverAllowsUse() async throws {
-        let consents = ConsentsModel(auth: model)
+        let auth = model
+        let consents = ConsentsModel(auth: auth)
         #expect(!consents.allowsUse(.health_data))
         server.answers = [
             "GET": (200, #"{"consents":[\#(Self.consent("health_data", granted: true))]}"#),
@@ -105,6 +106,9 @@ extension APIClientTests {
         try await Task.sleep(for: .milliseconds(100))
         // The cached grant is still there, but the withdrawal in flight already stops use.
         #expect(consents.isGranted(.health_data) && !consents.allowsUse(.health_data))
+        let save = await auth.updateProfile(.init(heightCm: 180), etag: "stale", consents: consents)
+        #expect(save == .unavailable)
+        #expect(server.request?.method == "PUT")
         await withdrawal.value
         #expect(!consents.allowsUse(.health_data))
     }

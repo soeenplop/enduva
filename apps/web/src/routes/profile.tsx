@@ -9,6 +9,7 @@ import { getLocale, setLocale } from '../paraglide/runtime.js';
 import {
   type AccountDeletionResult,
   deleteAccount,
+  watchLinked,
   getAppleDeletionStatus,
   type Profile,
   startAppleReauth,
@@ -100,6 +101,7 @@ function SignedOut() {
 }
 
 function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDeleted: () => void }>) {
+  const watch = useQuery({ queryKey: ['watch', profile.me.id], queryFn: () => watchLinked({ data: profile.me.id }) });
   const queryClient = useQueryClient();
   const { data: viewer } = useQuery(viewerQuery);
   // A refetch brought another account's profile (another tab signed in): the header follows it.
@@ -271,6 +273,68 @@ function ProfileForm({ profile, onDeleted }: Readonly<{ profile: Profile; onDele
                 </p>
               </fieldset>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+                <Field
+                  label={m.settings_week()}
+                  control={(id) => (
+                    <select
+                      id={id}
+                      className={selectControl}
+                      name="weekStart"
+                      defaultValue={me.preferences?.weekStart ?? 1}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                        <option key={day} value={day}>
+                          {new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' }).format(
+                            Date.UTC(2024, 0, day),
+                          )}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                />
+                <Field
+                  label={m.settings_units()}
+                  control={(id) => (
+                    <select
+                      id={id}
+                      className={selectControl}
+                      name="units"
+                      defaultValue={me.preferences?.units ?? 'metric'}
+                    >
+                      <option value="metric">{m.settings_metric()}</option>
+                      <option value="imperial">{m.settings_imperial()}</option>
+                    </select>
+                  )}
+                />
+                <Field
+                  label={m.settings_water()}
+                  name="waterMl"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  defaultValue={me.preferences?.waterMl ?? 0}
+                />
+                <div>
+                  <p>
+                    Apple Watch ·{' '}
+                    {watch.data == null
+                      ? m.settings_unknown()
+                      : watch.data
+                        ? m.settings_linked()
+                        : m.settings_inactive()}
+                  </p>
+                  <strong>{m.settings_device()}</strong>
+                  {me.appleStatus ? (
+                    <>
+                      <p>
+                        Apple Health · {me.appleStatus.healthRequested ? m.settings_requested() : m.settings_inactive()}
+                      </p>
+                      <p>WorkoutKit · {me.appleStatus.workoutEnabled ? m.settings_enabled() : m.settings_inactive()}</p>
+                    </>
+                  ) : (
+                    <p>{m.settings_unknown()}</p>
+                  )}
+                </div>
                 <Field
                   label={m.profile_locale()}
                   control={(id) => (

@@ -153,7 +153,13 @@ public enum PlanDays {
         return self.day(moved)
     }
 
-    /// The Monday of `day`'s ISO week.
+    /// Calendar pagination follows the account preference. The API uses the same ISO weekday for weekly summaries.
+    public static func start(of day: String, weekStart: Int) -> String {
+        guard let date = date(day) else { return day }
+        let isoDay = (calendar.component(.weekday, from: date) + 5) % 7 + 1
+        return add(-((isoDay - weekStart + 7) % 7), to: day)
+    }
+
     public static func monday(of day: String) -> String {
         guard let date = date(day) else { return day }
         let weekday = calendar.component(.weekday, from: date)  // 1 = Sunday

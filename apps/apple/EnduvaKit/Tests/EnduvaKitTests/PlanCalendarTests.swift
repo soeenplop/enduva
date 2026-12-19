@@ -15,6 +15,8 @@ import Testing
     }
 
     @Test func findsTheIsoWeek() {
+        #expect(PlanDays.start(of: "2026-12-06", weekStart: 7) == "2026-12-06")
+        #expect(PlanDays.start(of: "2026-12-07", weekStart: 7) == "2026-12-06")
         #expect(PlanDays.monday(of: "2026-12-07") == "2026-12-07")
         #expect(PlanDays.monday(of: "2026-12-13") == "2026-12-07")
         #expect(PlanDays.monday(of: "2027-01-01") == "2026-12-28")

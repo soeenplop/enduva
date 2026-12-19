@@ -214,6 +214,8 @@ struct CustomFoodForm: View {
 
 /// Logs today's weight (a manual body metric). A sheet.
 struct WeightSheet: View {
+    var imperial = false
+    private var kilograms: Double? { kg.map { imperial ? $0 * 0.45359237 : $0 } }
     let model: NutritionModel
 
     @Environment(\.dismiss) private var dismiss
@@ -223,9 +225,11 @@ struct WeightSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    NumberField(title: "nutrition.weight", value: $kg, unit: "kg", identifier: "nutrition.weight.field")
+                    NumberField(
+                        title: "nutrition.weight", value: $kg, unit: imperial ? "lb" : "kg",
+                        identifier: "nutrition.weight.field")
                 } footer: {
-                    if let kg, !DiaryLimits.isWeight(kg) {
+                    if let kg = kilograms, !DiaryLimits.isWeight(kg) {
                         Text("nutrition.limits.weight").foregroundStyle(Palette.danger)
                     } else {
                         Text("nutrition.weight.footer")
@@ -241,10 +245,10 @@ struct WeightSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("nutrition.save") {
                         Task {
-                            if let kg, await model.logWeight(kg: kg) { dismiss() }
+                            if let kg = kilograms, await model.logWeight(kg: kg) { dismiss() }
                         }
                     }
-                    .disabled(!DiaryLimits.isWeight(kg ?? 0)).accessibilityIdentifier("nutrition.weight.save")
+                    .disabled(!DiaryLimits.isWeight(kilograms ?? 0)).accessibilityIdentifier("nutrition.weight.save")
                 }
             }
         }

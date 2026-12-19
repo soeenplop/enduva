@@ -12,7 +12,7 @@ import { m } from '../paraglide/messages.js';
 import { defaultChoices, withFocus } from '../plan/draft';
 import { discardTrainingPlan, generateTrainingPlan, keepTrainingPlan, loadPlanDraft } from '../plan/generate.functions';
 import { DraftResume, type DraftState, PlanPreview } from '../plan/PlanDraft';
-import { localToday, mondayOf } from '../plan/week';
+import { localToday } from '../plan/week';
 import type { GenerateError } from '../strength/generate.functions';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
@@ -203,7 +203,7 @@ export function CreatePlan({ userId, today }: Readonly<{ userId: string; today: 
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ['plan', userId] });
-    await navigate({ to: '/plan', search: { week: mondayOf(draft.startDate) } });
+    await navigate({ to: '/plan', search: { week: draft.startDate } });
   }
 
   /** Deletes the draft; `true` once it is gone. */

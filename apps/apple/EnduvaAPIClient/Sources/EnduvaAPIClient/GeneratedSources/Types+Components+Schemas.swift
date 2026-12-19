@@ -101,6 +101,10 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
             public var goals: [Components.Schemas.ProfileGoal]?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/preferences`.
+            public var preferences: Components.Schemas.Preferences?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/appleStatus`.
+            public var appleStatus: Components.Schemas.AppleDeviceStatus?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/foodSearch`.
             public var foodSearch: Components.Schemas.FoodSearchPreferences?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
@@ -116,6 +120,17 @@ extension Components {
             public var timeZone: Swift.String?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/loadModel`.
             public var loadModel: Components.Schemas.LoadModel?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFieldsPayload`.
+            @frozen public enum clearFieldsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case displayName = "displayName"
+                case birthDate = "birthDate"
+                case sex = "sex"
+                case heightCm = "heightCm"
+            }
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFields`.
+            public typealias clearFieldsPayload = [Components.Schemas.MeUpdate.clearFieldsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFields`.
+            public var clearFields: Components.Schemas.MeUpdate.clearFieldsPayload?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/onboardingCompleted`.
             public var onboardingCompleted: Swift.Bool?
             /// Creates a new `MeUpdate`.
@@ -126,10 +141,13 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - preferences:
+            ///   - appleStatus:
             ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
             ///   - loadModel:
+            ///   - clearFields:
             ///   - onboardingCompleted:
             public init(
                 displayName: Swift.String? = nil,
@@ -137,10 +155,13 @@ extension Components {
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal]? = nil,
+                preferences: Components.Schemas.Preferences? = nil,
+                appleStatus: Components.Schemas.AppleDeviceStatus? = nil,
                 foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
                 loadModel: Components.Schemas.LoadModel? = nil,
+                clearFields: Components.Schemas.MeUpdate.clearFieldsPayload? = nil,
                 onboardingCompleted: Swift.Bool? = nil
             ) {
                 self.displayName = displayName
@@ -148,10 +169,13 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.preferences = preferences
+                self.appleStatus = appleStatus
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
                 self.loadModel = loadModel
+                self.clearFields = clearFields
                 self.onboardingCompleted = onboardingCompleted
             }
             public enum CodingKeys: String, CodingKey {
@@ -160,10 +184,13 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case preferences
+                case appleStatus
                 case foodSearch
                 case locale
                 case timeZone
                 case loadModel
+                case clearFields
                 case onboardingCompleted
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -188,6 +215,14 @@ extension Components {
                     [Components.Schemas.ProfileGoal].self,
                     forKey: .goals
                 )
+                self.preferences = try container.decodeIfPresent(
+                    Components.Schemas.Preferences.self,
+                    forKey: .preferences
+                )
+                self.appleStatus = try container.decodeIfPresent(
+                    Components.Schemas.AppleDeviceStatus.self,
+                    forKey: .appleStatus
+                )
                 self.foodSearch = try container.decodeIfPresent(
                     Components.Schemas.FoodSearchPreferences.self,
                     forKey: .foodSearch
@@ -204,6 +239,10 @@ extension Components {
                     Components.Schemas.LoadModel.self,
                     forKey: .loadModel
                 )
+                self.clearFields = try container.decodeIfPresent(
+                    Components.Schemas.MeUpdate.clearFieldsPayload.self,
+                    forKey: .clearFields
+                )
                 self.onboardingCompleted = try container.decodeIfPresent(
                     Swift.Bool.self,
                     forKey: .onboardingCompleted
@@ -214,10 +253,13 @@ extension Components {
                     "sex",
                     "heightCm",
                     "goals",
+                    "preferences",
+                    "appleStatus",
                     "foodSearch",
                     "locale",
                     "timeZone",
                     "loadModel",
+                    "clearFields",
                     "onboardingCompleted"
                 ])
             }
@@ -228,6 +270,98 @@ extension Components {
             case strength = "strength"
             case weight_loss = "weight_loss"
             case general_fitness = "general_fitness"
+        }
+        /// - Remark: Generated from `#/components/schemas/Preferences`.
+        public struct Preferences: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Preferences/weekStart`.
+            public var weekStart: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Preferences/units`.
+            @frozen public enum unitsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case metric = "metric"
+                case imperial = "imperial"
+            }
+            /// - Remark: Generated from `#/components/schemas/Preferences/units`.
+            public var units: Components.Schemas.Preferences.unitsPayload
+            /// - Remark: Generated from `#/components/schemas/Preferences/waterMl`.
+            public var waterMl: Swift.Int
+            /// Creates a new `Preferences`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - units:
+            ///   - waterMl:
+            public init(
+                weekStart: Swift.Int,
+                units: Components.Schemas.Preferences.unitsPayload,
+                waterMl: Swift.Int
+            ) {
+                self.weekStart = weekStart
+                self.units = units
+                self.waterMl = waterMl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case units
+                case waterMl
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.weekStart = try container.decode(
+                    Swift.Int.self,
+                    forKey: .weekStart
+                )
+                self.units = try container.decode(
+                    Components.Schemas.Preferences.unitsPayload.self,
+                    forKey: .units
+                )
+                self.waterMl = try container.decode(
+                    Swift.Int.self,
+                    forKey: .waterMl
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "weekStart",
+                    "units",
+                    "waterMl"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus`.
+        public struct AppleDeviceStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus/healthRequested`.
+            public var healthRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus/workoutEnabled`.
+            public var workoutEnabled: Swift.Bool
+            /// Creates a new `AppleDeviceStatus`.
+            ///
+            /// - Parameters:
+            ///   - healthRequested:
+            ///   - workoutEnabled:
+            public init(
+                healthRequested: Swift.Bool,
+                workoutEnabled: Swift.Bool
+            ) {
+                self.healthRequested = healthRequested
+                self.workoutEnabled = workoutEnabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case healthRequested
+                case workoutEnabled
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.healthRequested = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .healthRequested
+                )
+                self.workoutEnabled = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .workoutEnabled
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "healthRequested",
+                    "workoutEnabled"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences`.
         public struct FoodSearchPreferences: Codable, Hashable, Sendable {
@@ -5193,6 +5327,10 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/Me/goals`.
             public var goals: [Components.Schemas.ProfileGoal]
+            /// - Remark: Generated from `#/components/schemas/Me/preferences`.
+            public var preferences: Components.Schemas.PreferencesOutput?
+            /// - Remark: Generated from `#/components/schemas/Me/appleStatus`.
+            public var appleStatus: Components.Schemas.AppleDeviceStatusOutput?
             /// - Remark: Generated from `#/components/schemas/Me/foodSearch`.
             public var foodSearch: Components.Schemas.FoodSearchPreferencesOutput?
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
@@ -5234,6 +5372,8 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - preferences:
+            ///   - appleStatus:
             ///   - foodSearch:
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
@@ -5249,6 +5389,8 @@ extension Components {
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal],
+                preferences: Components.Schemas.PreferencesOutput? = nil,
+                appleStatus: Components.Schemas.AppleDeviceStatusOutput? = nil,
                 foodSearch: Components.Schemas.FoodSearchPreferencesOutput? = nil,
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
@@ -5264,6 +5406,8 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.preferences = preferences
+                self.appleStatus = appleStatus
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.localeChosen = localeChosen
@@ -5280,6 +5424,8 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case preferences
+                case appleStatus
                 case foodSearch
                 case locale
                 case localeChosen
@@ -15069,6 +15215,63 @@ extension Components {
                 case action
                 case targetUserId
                 case details
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PreferencesOutput`.
+        public struct PreferencesOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/weekStart`.
+            public var weekStart: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/units`.
+            @frozen public enum unitsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case metric = "metric"
+                case imperial = "imperial"
+            }
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/units`.
+            public var units: Components.Schemas.PreferencesOutput.unitsPayload
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/waterMl`.
+            public var waterMl: Swift.Int
+            /// Creates a new `PreferencesOutput`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - units:
+            ///   - waterMl:
+            public init(
+                weekStart: Swift.Int,
+                units: Components.Schemas.PreferencesOutput.unitsPayload,
+                waterMl: Swift.Int
+            ) {
+                self.weekStart = weekStart
+                self.units = units
+                self.waterMl = waterMl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case units
+                case waterMl
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput`.
+        public struct AppleDeviceStatusOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput/healthRequested`.
+            public var healthRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput/workoutEnabled`.
+            public var workoutEnabled: Swift.Bool
+            /// Creates a new `AppleDeviceStatusOutput`.
+            ///
+            /// - Parameters:
+            ///   - healthRequested:
+            ///   - workoutEnabled:
+            public init(
+                healthRequested: Swift.Bool,
+                workoutEnabled: Swift.Bool
+            ) {
+                self.healthRequested = healthRequested
+                self.workoutEnabled = workoutEnabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case healthRequested
+                case workoutEnabled
             }
         }
         /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput`.

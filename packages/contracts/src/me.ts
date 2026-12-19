@@ -59,6 +59,16 @@ const displayName = z.string().trim().min(1).max(100);
 const birthDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const sex = z.enum(['female', 'male']);
 const heightCm = z.number().min(50).max(300);
+const preferences = z
+  .strictObject({
+    weekStart: z.int().min(1).max(7),
+    units: z.enum(['metric', 'imperial']),
+    waterMl: z.int().min(0).max(10000),
+  })
+  .meta({ id: 'Preferences' });
+const appleStatus = z
+  .strictObject({ healthRequested: z.boolean(), workoutEnabled: z.boolean() })
+  .meta({ id: 'AppleDeviceStatus' });
 const foodSearch = z
   .strictObject({
     country: z.string().regex(/^(DACH|DE|AT|CH)$/),
@@ -84,6 +94,8 @@ export const Me = z
     sex: sex.nullable(),
     heightCm: heightCm.nullable(),
     goals,
+    preferences: preferences.optional(),
+    appleStatus: appleStatus.optional(),
     foodSearch: foodSearch.optional(),
     locale,
     localeChosen: z.boolean().meta({
@@ -126,11 +138,18 @@ export const MeUpdate = z
     /** Health data: needs an active `health_data` consent unless it is cleared with `null`. */
     heightCm: heightCm.nullable(),
     goals: goals.refine((list) => new Set(list).size === list.length).meta({ uniqueItems: true }),
+    preferences: preferences.optional(),
+    appleStatus: appleStatus.optional(),
     foodSearch: foodSearch.optional(),
     locale,
     timeZone,
     /** Switching recomputes the user's stored loads and series from the start. */
     loadModel: LoadModel,
+    /** Explicit clears for clients whose optional properties encode nil as omission. */
+    clearFields: z
+      .array(z.enum(['displayName', 'birthDate', 'sex', 'heightCm']))
+      .min(1)
+      .max(4),
     /** Marks onboarding as done; the server stamps the time once and never clears it. */
     onboardingCompleted: z.literal(true),
   })

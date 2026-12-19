@@ -13,7 +13,8 @@ import { AdaptationNote } from '../plan/AdaptationNote';
 import { updatePlanSession } from '../plan/plan.functions';
 import { planWeekQuery } from '../plan/queries';
 import { sessionIcon, sessionName, targetLine } from '../plan/session';
-import { addDays, dayLabel, isDay, localToday, mondayOf, neighbourWeek, weekDays } from '../plan/week';
+import { usePreferences } from '../profile/queries';
+import { addDays, dayLabel, isDay, localToday, calendarStart, neighbourWeek, weekDays } from '../plan/week';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
 export interface PlanSearch {
@@ -25,7 +26,7 @@ export interface PlanSearch {
 export const Route = createFileRoute('/plan')({
   validateSearch: (search: Record<string, unknown>): PlanSearch => {
     const week = search['week'];
-    return isDay(week) ? { week: mondayOf(week) } : {};
+    return isDay(week) ? { week } : {};
   },
   beforeLoad: ({ context, location }) => {
     if (context.viewer === null) throw redirect({ to: '/sign-in', search: { redirect: location.href } });
@@ -42,7 +43,9 @@ function PlanPage() {
   const { userId } = Route.useRouteContext();
   const search = Route.useSearch();
   const today = useToday();
-  const monday = search.week ?? (today === null ? null : mondayOf(today));
+  const weekStart = usePreferences(userId)?.weekStart ?? 1;
+  const day = search.week ?? today;
+  const monday = day === null ? null : calendarStart(day, weekStart);
   return (
     <>
       <PageHeader
@@ -81,7 +84,7 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
         <h2 className="text-lead font-bold" aria-live="polite">
           {range}
         </h2>
-        {today !== null && mondayOf(today) !== monday && (
+        {today !== null && !weekDays(monday).includes(today) && (
           <Link to="/plan" search={{}} className={`${secondaryButton} ml-auto min-h-11`}>
             {m.plan_week_current()}
           </Link>

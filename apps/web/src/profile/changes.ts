@@ -33,6 +33,20 @@ export function profileChanges(form: FormData, me: Profile['me'], healthData: bo
     if (country !== (me.foodSearch?.country ?? 'DACH') || retailers.join() !== (me.foodSearch?.retailers ?? []).join())
       changed.foodSearch = { country, retailers };
   }
+  if (form.has('weekStart')) {
+    const preferences: NonNullable<MeUpdate['preferences']> = {
+      weekStart: Number(text('weekStart')),
+      units: text('units') === 'imperial' ? 'imperial' : 'metric',
+      waterMl: Number(text('waterMl')),
+    };
+    const previous = me.preferences;
+    if (
+      preferences.weekStart !== (previous?.weekStart ?? 1) ||
+      preferences.units !== (previous?.units ?? 'metric') ||
+      preferences.waterMl !== (previous?.waterMl ?? 0)
+    )
+      changed.preferences = preferences;
+  }
   const goals = formGoals(form);
   return goals.join() === me.goals.join() ? changed : { ...changed, goals };
 }

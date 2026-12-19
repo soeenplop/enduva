@@ -246,6 +246,10 @@ keeps that role for its session. Locally `postgresql://enduva_worker_login:enduv
   `412 precondition_failed`. HTTP allows `*` and lists, but this endpoint deliberately takes only the single form.
   An invalid body is a bare `400 bad_request` that echoes no input. Both use `Cache-Control: no-store`. Setting body
   data (`heightCm`) needs an active `health_data` consent (`403 consent_required`); clearing it doesn't.
+  `preferences` replaces the account's ISO weekday (1–7), weight units and water target (0–10,000 ml, zero disables it).
+  `appleStatus` is absent until an iPhone reports its HealthKit request and WorkoutKit toggle. These fields live in
+  `user_settings` and advance the profile version in the same transaction. Encoders that omit nil values can send
+  `clearFields` for display name, birth date, sex and height. Sending a value and clearing it together is invalid.
 - **Admin area** (5.3, [`src/admin`](src/admin), [ADR-0012](../../docs/adr/0012-admin-area-and-ai-kill-switch.md)):
   `/v1/admin/…` lists users (no health data, no email; search by ID prefix or exact email via Auth), sets a user's
   daily AI quota and manual entitlement, switches feature flags (`ai_kill_switch`: every AI call refused at the egress

@@ -108,6 +108,10 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await page.getByRole('button', { name: 'Save goal' }).click();
     await page.getByText('Goal saved.').waitFor();
     expect(await app.call(user, 'GET', '/nutrition/goal')).toMatchObject({ ...stored, activityLevel: 'active' });
+    await page.getByRole('button', { name: 'Delete nutrition goal' }).click();
+    await page.getByRole('heading', { name: 'Set your goal' }).waitFor();
+    expect(await page.getByText('Goal saved.').count()).toBe(0);
+    expect(await page.getByLabel(/^Goal/).inputValue()).toBe('maintain');
     expect(errors).toEqual([]);
     await close();
   });

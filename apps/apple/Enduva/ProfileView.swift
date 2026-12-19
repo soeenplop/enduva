@@ -2,10 +2,11 @@ import EnduvaKit
 import SwiftUI
 
 /// Profile and settings after the web settings screen ("Web · Konto · Einstellungen, Export & Löschung"), as cards:
-/// the profile, food search preferences, devices, consents, data export (on the web),
+/// the profile, food search preferences, devices, consents, data export,
 /// help (on the website) and about (legal pages, data sources and licences), sign-out and account deletion. `MainView` loads the profile and handles onboarding.
 struct ProfileView: View {
     @Environment(\.watchLink) private var watchLink
+    @State private var watchLinked: Bool?
     let auth: AuthModel
     let email: String
     let result: ProfileResult?
@@ -31,6 +32,32 @@ struct ProfileView: View {
                 }
                 .font(.subheadline)
                 if case .loaded(let profile, let etag) = result {
+                    FjordCard(spacing: 12) {
+                        NavigationLink("settings.edit") {
+                            AccountSettings(
+                                auth: auth, profile: profile, etag: etag, consents: consents, reload: reload
+                            ).id(etag)
+                        }
+                        if consents.isGranted(.health_data) {
+                            NavigationLink("settings.nutrition") {
+                                NutritionSettings(request: .init(auth: auth, health: consents)) {
+                                    await healthSync.nutrition?.loadTargets()
+                                }
+                            }
+                            NavigationLink("settings.periods") {
+                                PeriodSettings(request: .init(auth: auth, health: consents)) {
+                                    await healthSync.nutrition?.loadTargets()
+                                }
+                            }
+                        } else {
+                            Text("settings.consent").font(.footnote)
+                        }
+                        NavigationLink("settings.zones") { ZoneSettings(request: .init(auth: auth)) }
+                        NavigationLink("settings.hevy") {
+                            HevySettings(request: .init(auth: auth, health: consents), consents: consents)
+                        }
+                        NavigationLink("settings.export.title") { ExportSettings(request: .init(auth: auth)) }
+                    }.id(auth.sessionId)
                     LoadModelSettingsCard(auth: auth, profile: profile, etag: etag, reload: reload)
                         .id("\(etag)-\(profile.loadModel)")
                     ThresholdsLinkCard(auth: auth, consents: consents)
@@ -40,14 +67,6 @@ struct ProfileView: View {
                 devices
                 WorkoutScheduleCard(model: healthSync.workoutSchedule) { healthSync.plannedSessions(auth: auth) }
                 ConsentSettingsCard(model: consents)
-                FjordCard(spacing: 8) {
-                    CardTitle(text: "settings.export.title")
-                    Text("settings.export.text").font(.footnote).foregroundStyle(Palette.muted)
-                    Link(destination: auth.config.webOrigin.appending(path: "profile")) {
-                        Label("settings.export.open", systemImage: "arrow.up.right.square")
-                    }
-                    .buttonStyle(.fjordSecondary)
-                }
                 FjordCard(spacing: 12) {
                     CardTitle(text: "settings.about.title")
                     Link(destination: AboutLinks.site(.help, language: Bundle.main.preferredLocalizations.first)) {
@@ -80,6 +99,7 @@ struct ProfileView: View {
                 await consents.load()
                 await healthSync.nutrition?.loadWeight()
             }
+            .task(id: auth.sessionId) { await loadWatch() }
             .task { await healthSync.nutrition?.loadWeight() }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -102,7 +122,15 @@ struct ProfileView: View {
         return name
     }
 
-    /// Apple Health import is live (1.3a); the Apple Watch app is still coming.
+    private func loadWatch() async {
+        let session = auth.sessionId
+        watchLinked = nil
+        guard let devices = try? await auth.sessionClient(forSession: session).listDevices().ok.body.json,
+            auth.isSessionActive(session)
+        else { return }
+        watchLinked = devices.items.contains { $0.kind == .watch }
+    }
+
     private var devices: some View {
         let healthConnected = consents.isGranted(.health_data) && healthSync.authorizationState == .requested
         return FjordCard(spacing: 12) {
@@ -119,7 +147,13 @@ struct ProfileView: View {
             }
             Button("settings.devices.manage", action: openTraining).buttonStyle(.fjordSecondary)
             LabeledContent {
-                StatusBadge(text: "home.comingSoon", color: Palette.muted)
+                if let watchLinked {
+                    StatusBadge(
+                        text: watchLinked ? "settings.connected" : "settings.notConnected",
+                        color: watchLinked ? Palette.primary : Palette.muted)
+                } else {
+                    Text("profile.unset")
+                }
             } label: {
                 Text(verbatim: "Apple Watch")
             }
@@ -169,7 +203,11 @@ struct ProfileView: View {
     private var weight: some View {
         if let metric = healthSync.nutrition?.latestWeight {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: BodyFormat.weight(kg: metric.value))
+                if case .loaded(let profile, _) = result, profile.preferences?.units == .imperial {
+                    Text(verbatim: BodyFormat.weight(kg: metric.value, imperial: true))
+                } else {
+                    Text(verbatim: BodyFormat.weight(kg: metric.value))
+                }
                 Text(
                     "profile.weight.measured \(BodyFormat.measuredOn(metric)) \(String(localized: BodyFormat.source(metric.source)))"
                 )

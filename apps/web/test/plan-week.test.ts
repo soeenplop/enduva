@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayLabel, isDay, localToday, mondayOf, neighbourWeek, weekDays } from '../src/plan/week';
+import {
+  calendarStart,
+  addDays,
+  dayLabel,
+  isDay,
+  localToday,
+  mondayOf,
+  neighbourWeek,
+  weekDays,
+} from '../src/plan/week';
 
 describe('plan calendar weeks', () => {
+  it('keeps Sundays in the chosen calendar week', () => {
+    expect(calendarStart('2026-12-06', 7)).toBe('2026-12-06');
+    expect(calendarStart('2026-12-06', 1)).toBe('2026-11-30');
+  });
   it('accepts only real calendar days', () => {
     expect(isDay('2026-12-07')).toBe(true);
     expect(isDay('2024-02-29')).toBe(true);

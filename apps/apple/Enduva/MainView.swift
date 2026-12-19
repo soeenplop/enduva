@@ -51,6 +51,8 @@ struct MainView: View {
                 NavigationStack {
                     if let nutrition = healthSync.nutrition {
                         NutritionView(
+                            waterTarget: profile?.preferences?.waterMl ?? 0,
+                            imperial: profile?.preferences?.units == .imperial,
                             model: nutrition, recognition: healthSync.recognition,
                             consentScreen: { AnyView(ConsentsView(model: consents)) },
                             coach: {
@@ -81,6 +83,10 @@ struct MainView: View {
             }
         }
         .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
+        .environment(
+            \.locale, profile?.localeChosen == true ? Locale(identifier: profile?.locale.rawValue ?? "en") : .current
+        )
+        .task(id: deviceReport) { await reportDevice() }
         .task {
             await healthSync.bindWorkoutSchedule(auth: auth)
             await load()
@@ -218,6 +224,7 @@ struct MainView: View {
             PlanCalendarView(
                 model: PlanCalendarModel(
                     today: PlanDays.localDay(.now, calendar: .current), day: day,
+                    weekStart: profile?.preferences?.weekStart ?? 1,
                     requests: planRequests(forSession: session)),
                 generation: {
                     PlanGenerationModel(
@@ -360,4 +367,34 @@ extension MainView {
         Task { await healthSync.syncWorkoutSchedule(auth: auth) }
         return value
     }
+
+    // Device permissions remain local. The web profile shows only the latest report.
+    private var settledHealthConsent: Bool? {
+        if consents.allowsUse(.health_data) { return true }
+        if consents.isWithdrawn(.health_data) { return false }
+        return nil
+    }
+
+    private var deviceReport: String {
+        "\(auth.sessionId)-\(healthSync.workoutSchedule.account == auth.accountId)-\(profile?.version ?? 0)-\(healthSync.authorizationState == .requested)-\(healthSync.workoutSchedule.isEnabled)-\(String(describing: settledHealthConsent))"
+    }
+
+    private func reportDevice() async {
+        guard case .loaded(let profile, let tag) = result, profile.onboardingCompletedAt != nil,
+            let account = auth.accountId, UUID(uuidString: profile.id) == account,
+            healthSync.workoutSchedule.account == account, let granted = settledHealthConsent
+        else { return }
+        let session = auth.sessionId
+        let requested = granted && healthSync.authorizationState == .requested
+        let enabled = healthSync.workoutSchedule.isEnabled
+        guard profile.appleStatus?.healthRequested != requested || profile.appleStatus?.workoutEnabled != enabled else {
+            return
+        }
+        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+        guard auth.isSessionActive(session), settledHealthConsent == granted else { return }
+        let outcome = await auth.updateProfile(
+            .init(appleStatus: .init(healthRequested: requested, workoutEnabled: enabled)), etag: tag)
+        if auth.isSessionActive(session), outcome == .saved || outcome == .conflict { await reloadProfile() }
+    }
+
 }

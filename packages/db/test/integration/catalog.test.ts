@@ -728,7 +728,7 @@ describe('table grants', () => {
       'enduva_api UPDATE app.routines(deleted_at, exercises, folder_id, name, notes, sort_order)',
       'enduva_api UPDATE app.training_load_recompute(from_date, requested_at)',
       'enduva_api UPDATE app.training_plans(end_date, focus, goal, name, start_date, status)',
-      'enduva_api UPDATE app.user_settings(health_sync, notification_prefs, theme, week_start)',
+      'enduva_api UPDATE app.user_settings(apple_status, health_sync, notification_prefs, theme, units, water_ml, week_start)',
       'enduva_api UPDATE app.user_thresholds(css_mps, hr_max, hr_rest, hr_zone_boundaries, lthr, threshold_speed_mps)',
       'enduva_api UPDATE app.vo2max_estimates(activity_version, computed_at, method, value)',
       'enduva_api UPDATE app.vo2max_readings(deleted_at, external_id, measured_at, source, time_zone, value)',

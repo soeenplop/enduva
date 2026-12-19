@@ -2,17 +2,16 @@ import EnduvaKit
 import Foundation
 import SwiftUI
 
-/// Body height and weight as the screens show them: in the unit they were given (cm, kg), never converted to the
-/// locale's preferred unit or rounded to metres.
+/// Body measurements use the account's weight unit and centimetres for height.
 enum BodyFormat {
     /// A height in centimetres, e.g. "182 cm".
     static func height(cm: Double, locale: Locale = .autoupdatingCurrent) -> String {
         Measurement(value: cm, unit: UnitLength.centimeters).formatted(style(locale))
     }
 
-    /// A weight in kilograms with up to one decimal, e.g. "72.5 kg".
-    static func weight(kg: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        Measurement(value: kg, unit: UnitMass.kilograms).formatted(style(locale))
+    static func weight(kg: Double, imperial: Bool = false, locale: Locale = .autoupdatingCurrent) -> String {
+        let mass = Measurement(value: kg, unit: UnitMass.kilograms)
+        return (imperial ? mass.converted(to: .pounds) : mass).formatted(style(locale))
     }
 
     /// The day a weight was measured, in its own time zone, e.g. "Dec 8, 2026".
