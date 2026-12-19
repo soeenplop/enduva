@@ -1,7 +1,7 @@
-import { heldValues, RECORDING_GAP_S } from '../activity/stream.js';
 import type { Sex } from '../nutrition/energy.js';
 import {
   DEFAULT_RESTING_HR,
+  heldHeartRate,
   LOAD_PER_HOUR_AT_THRESHOLD,
   type HeartRateInput,
   MAX_INTENSITY_FACTOR,
@@ -68,9 +68,8 @@ export function hrrAtThreshold(thresholds: Thresholds): number {
 }
 
 /**
- * TRIMP^exp: `Σ Δt_min × HRr × a·e^(b·HRr)` with `HRr = (HR − rest) / (HRmax − rest)` clamped to [0, 1]. Each HR
- * sample is held until the next one, and recording gaps count nothing (as in hrTSS). Only without any heart-rate
- * sample in the stream is the average HR over `durationS` used, as an estimate. Needs HRmax; without a resting HR it
+ * TRIMP^exp: `Σ Δt_min × HRr × a·e^(b·HRr)` with `HRr = (HR − rest) / (HRmax − rest)` clamped to [0, 1],
+ * over the heart rate of `heldHeartRate` (as in hrTSS). Needs HRmax; without a resting HR it
  * uses 60 bpm and is an estimate. The intensity factor is the RMS heart-rate reserve relative to the reserve at
  * threshold, so it reads like hrTSS's IF (1.0 is threshold) and feeds the intensity distribution.
  */
@@ -80,29 +79,19 @@ export function trimpExp(input: HeartRateInput, thresholds: Thresholds, sex?: Se
   if (hrMax === undefined || hrMax <= rest) return null;
   const coefficients = trimpCoefficients(sex);
   const hrr = (bpm: number) => Math.min(1, Math.max(0, (bpm - rest) / (hrMax - rest)));
-  let isEstimate = thresholds.hrRest === undefined || usesEstimate(thresholds, ['hrMax', 'hrRest']);
+  const heartRate = heldHeartRate(input);
+  if (heartRate === null) return null;
+  const isEstimate =
+    heartRate.isAverage || thresholds.hrRest === undefined || usesEstimate(thresholds, ['hrMax', 'hrRest']);
 
-  const { stream } = input;
-  const recorded = stream?.heartRate;
   let durationS = 0;
   let trimpS = 0;
   let squaresS = 0;
-  if (stream && recorded?.some((bpm) => bpm !== null)) {
-    for (const span of heldValues(stream.time, recorded, RECORDING_GAP_S)) {
-      const dt = span.endS - span.startS;
-      const x = hrr(span.value);
-      durationS += dt;
-      trimpS += dt * trimpPerMinute(x, coefficients);
-      squaresS += dt * x * x;
-    }
-  } else if (input.avgHeartRate !== undefined && input.durationS !== undefined && input.durationS > 0) {
-    const x = hrr(input.avgHeartRate);
-    durationS = input.durationS;
-    trimpS = durationS * trimpPerMinute(x, coefficients);
-    squaresS = durationS * x * x;
-    isEstimate = true;
-  } else {
-    return null;
+  for (const { bpm, seconds } of heartRate.held) {
+    const x = hrr(bpm);
+    durationS += seconds;
+    trimpS += seconds * trimpPerMinute(x, coefficients);
+    squaresS += seconds * x * x;
   }
   const rms = durationS > 0 ? Math.sqrt(squaresS / durationS) : 0;
   const intensityFactor = Math.min(MAX_INTENSITY_FACTOR, rms / hrrAtThreshold(thresholds));

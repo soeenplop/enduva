@@ -61,6 +61,17 @@ describe('TRIMP^exp', () => {
     expect(trimpExp({}, thresholds, 'male')).toBeNull();
   });
 
+  test('a condensed HealthKit stream (samples minutes apart) scores from the average HR, not 0', () => {
+    // The owner's half marathon of 2026-04-19 (#707): 2:26:38 at 157 bpm, 298 in HealthFit.
+    const time = Array.from({ length: 30 }, (_, i) => i * 300);
+    const stream = { time, heartRate: time.map(() => 157) };
+    const input = { stream, avgHeartRate: 157, durationS: 8798 };
+    const run = trimpExp(input, { hrMax: 192, hrRest: 48 }, 'male')!;
+    expect(run.load).toBeGreaterThan(280);
+    expect(run.load).toBeLessThan(320);
+    expect(run.isEstimate).toBe(true);
+  });
+
   test('an estimated HRmax or the default resting HR make it an estimate', () => {
     const stream = steadyHeartRate(600, 150);
     expect(trimpExp({ stream }, { hrMax: 190 }, 'male')?.isEstimate).toBe(true);
