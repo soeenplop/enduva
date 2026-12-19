@@ -59,7 +59,7 @@ struct ActivityListView<HealthImport: View>: View {
             await refresh()
             await trainingLoad.load(loadTrainingLoad)
         }
-        .task(id: activitySyncs) { await trainingLoad.run(activitySyncs: activitySyncs, loadTrainingLoad) }
+        .refreshingTrainingLoad(trainingLoad, fetch: loadTrainingLoad)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
