@@ -63,12 +63,11 @@ function byMethod(
   sex?: Sex | null,
 ): SessionLoad | null {
   const { sport, durationS } = session;
-  const hrDurationS = session.movingTimeS ?? durationS;
   switch (method) {
     case 'trimp':
-      return trimpExp({ ...session, durationS: hrDurationS }, thresholds, sex);
+      return trimpExp(session, thresholds, sex);
     case 'hrtss':
-      return hrTss({ ...session, durationS: hrDurationS }, thresholds);
+      return hrTss(session, thresholds);
     case 'rtss':
       return sport === 'strength' || sport === 'other' ? null : rTss({ ...session, sport }, thresholds);
     case 'stss':

@@ -82,7 +82,7 @@ export function trimpExp(input: HeartRateInput, thresholds: Thresholds, sex?: Se
   const heartRate = heldHeartRate(input);
   if (heartRate === null) return null;
   const isEstimate =
-    heartRate.isAverage || thresholds.hrRest === undefined || usesEstimate(thresholds, ['hrMax', 'hrRest']);
+    heartRate.usesAverage || thresholds.hrRest === undefined || usesEstimate(thresholds, ['hrMax', 'hrRest']);
 
   let durationS = 0;
   let trimpS = 0;

@@ -8,7 +8,7 @@ import { hasActiveConsent } from '../consent/consent.js';
 import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
 import type { Storage } from '../storage/storage.js';
 import { refreshActivityLoad, requestRecompute } from './activity-load.js';
-import { loadSettings, thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { LOAD_RULES_VERSION, loadSettings, thresholdsOn, thresholdsVersion } from './thresholds.js';
 import { refreshWorkoutLoad } from './workout-load.js';
 
 // The recompute job (tasks 1.12b and 2.12, ADR-0006): drains `app.training_load_recompute`, which every load-changing
@@ -353,6 +353,11 @@ export function backfillUserWorkoutLoads(
   });
 }
 
+/** The rebuild queue is hidden from workers predating its scoring rules during a rolling deploy. */
+async function declareLoadRules(tx: Transaction): Promise<void> {
+  await tx.execute(sql`select set_config('enduva.load_rules_version', ${String(LOAD_RULES_VERSION)}, true)`);
+}
+
 /**
  * Works the rebuild marker of `userId` (#699, …_trimp_load_model migration) in its own transaction, then removes it:
  * the load rules changed, so every activity and workout load is stale (`thresholds_version` and `workout_load.load_model`
@@ -369,6 +374,7 @@ export function rebuildUserLoads(
 ): Promise<boolean> {
   return withWorkerTx(db, userId, async (tx) => {
     await lockSyncFeed(tx);
+    await declareLoadRules(tx);
     const { rows: markers } = await tx.execute(
       sql`select 1 from app.training_load_rebuild where user_id = app.current_user_id()`,
     );
@@ -394,9 +400,10 @@ export async function recomputePendingLoads(
   options?: RecomputeOptions,
 ): Promise<number> {
   let done = 0;
-  const { rows: rebuild } = await withWorkerScanTx(db, (tx) =>
-    tx.execute<{ user_id: string }>(sql`select user_id from app.training_load_rebuild limit ${USERS_PER_RUN}`),
-  );
+  const { rows: rebuild } = await withWorkerScanTx(db, async (tx) => {
+    await declareLoadRules(tx);
+    return tx.execute<{ user_id: string }>(sql`select user_id from app.training_load_rebuild limit ${USERS_PER_RUN}`);
+  });
   for (const { user_id: userId } of rebuild) {
     try {
       if (await rebuildUserLoads(db, storage, userId, options)) done++;

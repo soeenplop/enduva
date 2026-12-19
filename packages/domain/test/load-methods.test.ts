@@ -109,3 +109,16 @@ test('sRPE: an RPE outside (0, 10] or no duration gives no load', () => {
   expect(srpeLoad(3600, Number.NaN)).toBeNull();
   expect(srpeLoad(0, 5)).toBeNull();
 });
+
+test('hrTSS fills only missing moving time at the mean and preserves measured IF squared', () => {
+  const stream = { time: [0, 20, 40, 400, 420], heartRate: [170, 170, 170, 110, 110] };
+  const input = { stream, avgHeartRate: 110, durationS: 420 };
+  const mixed = hrTss({ ...input, movingTimeS: 180 }, thresholds)!;
+  expect(mixed.isEstimate).toBe(true);
+  expect(mixed.load).toBeCloseTo((100 * (40 + 140 * 0.25)) / 3600, 9);
+  expect(hrTss({ ...input, movingTimeS: 60 }, thresholds)).toEqual(hrTss(input, thresholds));
+  expect(hrTss({ avgHeartRate: 170, durationS: 420, movingTimeS: 20 }, thresholds)?.load).toBeCloseTo(
+    (100 * 20) / 3600,
+    9,
+  );
+});
