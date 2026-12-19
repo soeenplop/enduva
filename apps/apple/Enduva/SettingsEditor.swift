@@ -21,7 +21,7 @@ final class SettingsRequest {
             admit: { [session] operation in
                 try await MainActor.run {
                     guard auth.isSessionActive(session),
-                        health == nil || health?.isGranted(.health_data) == true || operation == "disconnectHevy"
+                        health == nil || health?.allowsUse(.health_data) == true || operation == "disconnectHevy"
                             || operation == "getHevyStatus"
                     else { throw SettingsError.invalid }
                 }

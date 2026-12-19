@@ -107,7 +107,7 @@ struct NutritionView: View {
     @ViewBuilder
     private var weightLabel: some View {
         if let metric = model.latestWeight {
-            let weight = BodyFormat.weight(kg: metric.value)
+            let weight = BodyFormat.weight(kg: metric.value, imperial: imperial)
             Label {
                 Text(verbatim: weight)
             } icon: {

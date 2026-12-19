@@ -64,7 +64,7 @@ extension AuthModel {
             admit: { [weak self] _ in
                 try await MainActor.run {
                     guard self?.isSessionActive(session) == true else { throw CancellationError() }
-                    if update.heightCm != nil, let consents, !consents.isGranted(.health_data) {
+                    if update.heightCm != nil, let consents, !consents.allowsUse(.health_data) {
                         throw CancellationError()
                     }
                 }

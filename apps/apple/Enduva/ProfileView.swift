@@ -204,7 +204,7 @@ struct ProfileView: View {
         if let metric = healthSync.nutrition?.latestWeight {
             VStack(alignment: .trailing, spacing: 2) {
                 if case .loaded(let profile, _) = result, profile.preferences?.units == .imperial {
-                    Text(verbatim: (metric.value / 0.45359237).formatted(.number.precision(.fractionLength(1))) + " lb")
+                    Text(verbatim: BodyFormat.weight(kg: metric.value, imperial: true))
                 } else {
                     Text(verbatim: BodyFormat.weight(kg: metric.value))
                 }

@@ -125,10 +125,14 @@ struct AccountSettings: View {
         }
         if birthday.isEmpty {
             if profile.birthDate != nil { clear.append(.birthDate) }
-        } else {
+        } else if birthday != profile.birthDate {
             patch.birthDate = birthday
         }
-        if sex.isEmpty { if profile.sex != nil { clear.append(.sex) } } else { patch.sex = .init(rawValue: sex) }
+        if sex.isEmpty {
+            if profile.sex != nil { clear.append(.sex) }
+        } else if sex != profile.sex?.rawValue {
+            patch.sex = .init(rawValue: sex)
+        }
         if !clear.isEmpty { patch.clearFields = clear }
         return patch
     }

@@ -4,6 +4,12 @@ import Testing
 @testable import Enduva
 
 @MainActor struct SettingsTests {
+    @Test func weightUsesTheSelectedUnit() {
+        let locale = Locale(identifier: "en_US")
+        #expect(BodyFormat.weight(kg: 80, imperial: false, locale: locale).contains("80 kg"))
+        #expect(BodyFormat.weight(kg: 80, imperial: true, locale: locale).contains("176.4 lb"))
+    }
+
     @Test func profileClearsAreExplicitAndOmittedFieldsStayAbsent() throws {
         let patch = SettingsAPI.MeUpdate(
             preferences: .init(weekStart: 7, units: .imperial, waterMl: 2500), clearFields: [.displayName, .birthDate])

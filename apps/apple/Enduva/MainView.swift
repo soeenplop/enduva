@@ -369,23 +369,29 @@ extension MainView {
 
 // Device permissions remain local. The web profile shows only the latest report.
 extension MainView {
+    private var settledHealthConsent: Bool? {
+        if consents.allowsUse(.health_data) { return true }
+        if consents.isWithdrawn(.health_data) { return false }
+        return nil
+    }
+
     private var deviceReport: String {
-        "\(auth.sessionId)-\(healthSync.workoutSchedule.account == auth.accountId)-\(profile?.version ?? 0)-\(healthSync.authorizationState == .requested)-\(healthSync.workoutSchedule.isEnabled)-\(consents.isGranted(.health_data))"
+        "\(auth.sessionId)-\(healthSync.workoutSchedule.account == auth.accountId)-\(profile?.version ?? 0)-\(healthSync.authorizationState == .requested)-\(healthSync.workoutSchedule.isEnabled)-\(String(describing: settledHealthConsent))"
     }
 
     private func reportDevice() async {
         guard case .loaded(let profile, let tag) = result, profile.onboardingCompletedAt != nil,
             let account = auth.accountId, UUID(uuidString: profile.id) == account,
-            healthSync.workoutSchedule.account == account
+            healthSync.workoutSchedule.account == account, let granted = settledHealthConsent
         else { return }
         let session = auth.sessionId
-        let requested = consents.isGranted(.health_data) && healthSync.authorizationState == .requested
+        let requested = granted && healthSync.authorizationState == .requested
         let enabled = healthSync.workoutSchedule.isEnabled
         guard profile.appleStatus?.healthRequested != requested || profile.appleStatus?.workoutEnabled != enabled else {
             return
         }
         do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-        guard auth.isSessionActive(session) else { return }
+        guard auth.isSessionActive(session), settledHealthConsent == granted else { return }
         let outcome = await auth.updateProfile(
             .init(appleStatus: .init(healthRequested: requested, workoutEnabled: enabled)), etag: tag)
         if auth.isSessionActive(session), outcome == .saved || outcome == .conflict { await reloadProfile() }
