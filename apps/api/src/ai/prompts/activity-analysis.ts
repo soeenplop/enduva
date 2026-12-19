@@ -2,6 +2,7 @@
 // current state, with 2–3 concrete recommendations, in the user's language. Input is data-minimised
 // (docs/privacy/ai-data-flows.md): aggregates only, no title, notes, route, time of day, food names or account data. Its blocks come from the shared
 // context builders (src/ai/context) and fit a hard size cap (`fitToBudget`).
+import { LOAD_GUIDANCE } from './load-guidance.js';
 import * as z from 'zod';
 
 import type { BodyContext } from '../context/body.js';
@@ -117,11 +118,11 @@ ${BODY_LEGEND}
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 6,
+  version: 7,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({
-    system: SYSTEM[locale],
+    system: SYSTEM[locale] + '\n' + LOAD_GUIDANCE[locale],
     prompt: `${LEGEND}\n${JSON.stringify(input)}`,
   }),
 });

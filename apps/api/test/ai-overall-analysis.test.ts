@@ -49,6 +49,8 @@ describe('overall input', () => {
     expect(overallAnalysisPrompt.render(overallInput({ ...blocks }), 'en')).toEqual(en);
     expect(en.prompt.endsWith(JSON.stringify(input.context))).toBe(true);
     expect(en.system).toContain('no medical advice');
+    expect(en.system).toContain('nextDayForm');
+    expect(overallAnalysisPrompt.render(input, 'de').system).toContain('Tagesbeginn');
     expect(overallAnalysisPrompt.render(input, 'de').system).toContain('keine medizinischen Ratschläge');
   });
 

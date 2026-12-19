@@ -272,3 +272,11 @@ not set by the user fall back to `source = 'auto'` estimates and age-based formu
 - Tanaka, Monahan & Seals (2001), *J Am Coll Cardiol* 37:153-156 (age-predicted HRmax).
 - Friel, *The Triathlete's Training Bible* (LTHR field test).
 - Wakayoshi et al. (1992), *Int J Sports Med* 13:367-371 (critical swimming speed).
+
+### Training recommendations
+
+Overall, activity and strength analyses use the reference day and exact 7- and 28-day comparisons.
+While recomputation is pending or the reference day is missing, the trend is omitted. Starting form uses
+the stored TSB. Next-day form uses closing CTL minus ATL. Both are classified before rounding on the
+active scale. Recommendations use comparable recorded sessions and include an easier alternative.
+The chart's zero-load scenario is never treated as training history.

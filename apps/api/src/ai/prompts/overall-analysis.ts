@@ -3,6 +3,7 @@
 // recommendations, in the user's language. Input is data-minimised (docs/privacy/ai-data-flows.md): aggregates only,
 // no titles, notes, locations, food names or free text. Its blocks come from the shared context builders
 // (src/ai/context) and fit a hard size cap (`fitToBudget`).
+import { LOAD_GUIDANCE } from './load-guidance.js';
 import * as z from 'zod';
 
 import type { ActiveEnergyWindow } from '../context/active-energy.js';
@@ -156,11 +157,11 @@ export type OverallAnalysisOutput = z.output<typeof OverallAnalysisOutput>;
 
 export const overallAnalysisPrompt = definePrompt({
   id: 'overall-analysis',
-  version: 4,
+  version: 5,
   feature: 'overall_analysis',
   output: OverallAnalysisOutput,
   render: (input: OverallInput, locale) => ({
-    system: SYSTEM[locale],
+    system: SYSTEM[locale] + '\n' + LOAD_GUIDANCE[locale],
     prompt: `${OVERALL_LEGEND}\n${JSON.stringify(input.context)}`,
   }),
 });
