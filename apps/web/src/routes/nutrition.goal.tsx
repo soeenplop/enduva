@@ -53,7 +53,7 @@ function GoalPage() {
   if (query.isError) body = <LoadError message={m.goal_error()} onRetry={() => void query.refetch()} />;
   else if (query.isPending) body = <p className="text-muted">{m.foods_loading()}</p>;
   else if (query.data === 'consent_required') body = <ConsentRequired text={m.goal_form_consent()} />;
-  else body = <GoalForm key={loaded(query.data)?.updatedAt ?? 'new'} userId={userId} goal={loaded(query.data)} />;
+  else body = <GoalEditor key={userId} userId={userId} goal={loaded(query.data)} />;
   return (
     <>
       <PageHeader id="goal-title" title={m.goal_title()} subtitle={m.goal_subtitle()} />
@@ -67,14 +67,42 @@ function GoalPage() {
   );
 }
 
-function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGoal | undefined }>) {
+type GoalProps = Readonly<{ userId: string; goal: NutritionGoal | undefined }>;
+
+// The server refresh replaces the draft before useWrite returns. Keep feedback outside that keyed form.
+function GoalEditor({ userId, goal }: GoalProps) {
+  const [savedVersion, setSavedVersion] = useState<string>();
+  return (
+    <GoalForm
+      key={goal?.updatedAt ?? 'new'}
+      userId={userId}
+      goal={goal}
+      saved={goal !== undefined && savedVersion === goal.updatedAt}
+      onSaved={setSavedVersion}
+    />
+  );
+}
+
+function GoalForm({
+  userId,
+  goal,
+  saved,
+  onSaved,
+}: GoalProps & {
+  readonly saved: boolean;
+  readonly onSaved: (version: string | undefined) => void;
+}) {
   const write = useWrite(['targets', userId], '/nutrition/goal');
   const hydrated = useHydrated();
   const [form, setForm] = useState<GoalFormValues>(() => goalForm(goal));
-  const set = (change: Partial<GoalFormValues>) => setForm({ ...form, ...change });
-  const [state, setState] = useState<Status | 'saved'>('idle');
+  const set = (change: Partial<GoalFormValues>) => {
+    onSaved(undefined);
+    setForm({ ...form, ...change });
+  };
+  const [state, setState] = useState<Status>('idle');
 
   async function remove() {
+    onSaved(undefined);
     setState('pending');
     const result = await write(removeGoal({ data: { userId } }));
     setState(result.ok ? 'idle' : { error: writeErrorText(result.error) });
@@ -83,9 +111,11 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
   async function submit() {
     const data = goalPayload(goal, form);
     if (data === undefined) return setState({ error: m.goal_invalid() });
+    onSaved(undefined);
     setState('pending');
     const result = await write(saveGoal({ data: { userId, goal: data } }));
-    setState(result.ok ? 'saved' : { error: writeErrorText(result.error) });
+    if (result.ok) onSaved(result.data.updatedAt);
+    setState(result.ok ? 'idle' : { error: writeErrorText(result.error) });
   }
 
   const field = 'flex flex-col gap-1 text-small font-semibold';
@@ -246,7 +276,7 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
           />
         </label>
         <p className="text-small text-muted sm:col-span-2">{m.goal_defaults_hint()}</p>
-        {state === 'saved' && (
+        {saved && (
           <p role="status" className="text-success sm:col-span-2">
             {m.goal_saved()}
           </p>
