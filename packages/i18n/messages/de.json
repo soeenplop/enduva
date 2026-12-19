@@ -1,5 +1,10 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "profile_advanced": "Erweiterte Einstellungen",
+  "profile_formula": "Maximale Herzfrequenz",
+  "profile_observed": "Höchster 5-Sekunden-Mittelwert im Vorjahr (365 Tage)",
+  "profile_age": "Alter",
+  "profile_formulahint": "Für die Schätzung zählt dein Alter am Trainingstag. Fehlt ein gemessener Spitzenwert, gilt Nes et al. Für den Ruhepuls nutzt Enduva die letzten 30 Tage aus Apple Health, sofern verfügbar. Manuell gesetzte Schwellen haben Vorrang.",
   "settings_week": "Wochenbeginn",
   "settings_linked": "Verknüpft",
   "settings_units": "Gewichtseinheiten",

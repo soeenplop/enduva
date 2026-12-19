@@ -95,6 +95,7 @@ export const activityLoad = app.table(
     method: text('method', { enum: loadMethods }),
     intensityFactor: doublePrecision('intensity_factor'),
     isEstimate: boolean('is_estimate').notNull().default(false),
+    peakHr5s: doublePrecision('peak_hr_5s'),
     activityVersion: bigint('activity_version', { mode: 'number' }).notNull(),
     streamRevision: uuid('stream_revision'),
     /** The activity's local start day at the last computation, so a moved or deleted activity marks its old day. */

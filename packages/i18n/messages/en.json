@@ -1,5 +1,10 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "profile_advanced": "Advanced settings",
+  "profile_formula": "Maximum heart rate",
+  "profile_observed": "Highest 5-second average over the previous year",
+  "profile_age": "age",
+  "profile_formulahint": "Estimates use your age on the training day. Without a recorded peak, Nes et al. applies. Resting heart rate uses the previous 30 days from Apple Health when available. Manual thresholds take priority.",
   "settings_week": "Start of week",
   "settings_linked": "Linked",
   "settings_units": "Weight units",

@@ -44,28 +44,34 @@ struct ProfileView: View {
                                     await healthSync.nutrition?.loadTargets()
                                 }
                             }
+                        } else {
+                            Text("settings.consent").font(.footnote)
+                        }
+                        NavigationLink("settings.zones") { ZoneSettings(request: .init(auth: auth)) }
+                        NavigationLink("settings.export.title") { ExportSettings(request: .init(auth: auth)) }
+                    }.id(auth.sessionId)
+                    DisclosureGroup("settings.advanced") {
+                        NavigationLink("settings.hevy") {
+                            HevySettings(request: .init(auth: auth, health: consents), consents: consents)
+                        }
+                        if consents.isGranted(.health_data) {
                             NavigationLink("settings.periods") {
                                 PeriodSettings(request: .init(auth: auth, health: consents)) {
                                     await healthSync.nutrition?.loadTargets()
                                 }
                             }
-                        } else {
-                            Text("settings.consent").font(.footnote)
                         }
-                        NavigationLink("settings.zones") { ZoneSettings(request: .init(auth: auth)) }
-                        NavigationLink("settings.hevy") {
-                            HevySettings(request: .init(auth: auth, health: consents), consents: consents)
+                        LoadModelSettingsCard(auth: auth, profile: profile, etag: etag, reload: reload)
+                            .id("\(etag)-\(profile.loadModel)")
+                        ThresholdsLinkCard(auth: auth, consents: consents)
+                        WorkoutScheduleCard(model: healthSync.workoutSchedule) {
+                            healthSync.plannedSessions(auth: auth)
                         }
-                        NavigationLink("settings.export.title") { ExportSettings(request: .init(auth: auth)) }
-                    }.id(auth.sessionId)
-                    LoadModelSettingsCard(auth: auth, profile: profile, etag: etag, reload: reload)
-                        .id("\(etag)-\(profile.loadModel)")
-                    ThresholdsLinkCard(auth: auth, consents: consents)
-                    FoodSearchSettings(auth: auth, profile: profile, etag: etag, reload: reload)
-                        .id(etag)
+                        FoodSearchSettings(auth: auth, profile: profile, etag: etag, reload: reload)
+                            .id(etag)
+                    }
                 }
                 devices
-                WorkoutScheduleCard(model: healthSync.workoutSchedule) { healthSync.plannedSessions(auth: auth) }
                 ConsentSettingsCard(model: consents)
                 FjordCard(spacing: 12) {
                     CardTitle(text: "settings.about.title")

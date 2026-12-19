@@ -332,6 +332,24 @@ extension HealthKitImporterTests {
         }
     }
 
+    @Test func retriesFailedRestingSyncAndSkipsIncompleteDays() async throws {
+        let api = APIStub.server()
+        let state = InMemoryHealthKitImportStateStore()
+        let source = APIThresholdsSource(client: api.config.api.client { "access" })
+        let fixture = try makeFixture(zoneSource: source, stateStore: state)
+        await fixture.store.setResting(["2026-01-01": 57, "2099-01-01": 75])
+        api.answer = (503, "{}")
+        let first = await fixture.importer.catchUp()
+        #expect(first.status == .completed)
+        #expect(try state.load().restingSync == nil)
+        api.answer = (200, thresholdsResponse(manual: false))
+        _ = await fixture.importer.catchUp()
+        let batch = try #require(api.request?.body["restingDays"] as? [[String: Any]])
+        #expect(batch.count == 1)
+        #expect(batch.first?["bpm"] as? Double == 57)
+        #expect(try state.load().restingSync != nil)
+    }
+
     @Test func preferenceChangeDuringWorkoutImportRechecksZones() async throws {
         let api = APIStub.server()
         api.answer = (200, thresholdsResponse(manual: false))

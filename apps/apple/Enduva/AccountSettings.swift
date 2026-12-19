@@ -47,11 +47,6 @@ struct AccountSettings: View {
                     Text(verbatim: "Deutsch").tag("de")
                     Text(verbatim: "English").tag("en")
                 }
-                Picker("profile.timeZone", selection: $zone) {
-                    ForEach(Set(TimeZone.knownTimeZoneIdentifiers + [zone]).sorted(), id: \.self) {
-                        Text(verbatim: $0).tag($0)
-                    }
-                }
             }
             Section("profile.goals") {
                 ForEach(ProfileGoal.allCases, id: \.self) { goal in
@@ -62,7 +57,12 @@ struct AccountSettings: View {
                     ) { goal.label }
                 }
             }
-            Section {
+            DisclosureGroup("settings.advanced") {
+                Picker("profile.timeZone", selection: $zone) {
+                    ForEach(Set(TimeZone.knownTimeZoneIdentifiers + [zone]).sorted(), id: \.self) {
+                        Text(verbatim: $0).tag($0)
+                    }
+                }
                 Picker("settings.week", selection: $preferences.weekStart) {
                     ForEach(1...7, id: \.self) { day in
                         Text(verbatim: weekdayNames[day % 7]).tag(day)

@@ -165,38 +165,21 @@ function GoalForm({
             <span>{m.settings_delta({ value: kcal(goalKcalDelta(form.goal, Number(form.pace))) })}</span>
           )}
         </label>
-        <Field
-          label={m.goal_source()}
-          hint={m.goal_source_hint()}
-          control={(id) => (
-            <select
-              aria-describedby={`${id}-hint`}
-              id={id}
-              name="activitySource"
-              value={form.activitySource}
-              className={selectControl}
-              onChange={(e) => set({ activitySource: e.target.value as NutritionActivitySource })}
-            >
-              {Object.entries(activitySources).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label()}
-                </option>
-              ))}
-            </select>
-          )}
-        />
-        {form.activitySource === 'estimate' ? (
+        <details className="space-y-4 sm:col-span-2">
+          <summary className="cursor-pointer font-semibold">{m.profile_advanced()}</summary>
           <Field
-            label={m.goal_activity()}
+            label={m.goal_source()}
+            hint={m.goal_source_hint()}
             control={(id) => (
               <select
+                aria-describedby={`${id}-hint`}
                 id={id}
-                name="activityLevel"
-                value={form.activityLevel}
+                name="activitySource"
+                value={form.activitySource}
                 className={selectControl}
-                onChange={(e) => set({ activityLevel: e.target.value as NutritionActivityLevel })}
+                onChange={(e) => set({ activitySource: e.target.value as NutritionActivitySource })}
               >
-                {Object.entries(activityLevels).map(([value, label]) => (
+                {Object.entries(activitySources).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label()}
                   </option>
@@ -204,78 +187,98 @@ function GoalForm({
               </select>
             )}
           />
-        ) : (
-          <>
+          {form.activitySource === 'estimate' ? (
             <Field
-              label={m.goal_share({ percent: form.sharePercent })}
-              hint={m.goal_share_hint()}
-              control={(id) => (
-                <input
-                  id={id}
-                  name="activeEnergyShare"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={10}
-                  aria-describedby={`${id}-hint`}
-                  aria-valuetext={`${form.sharePercent} %`}
-                  value={form.sharePercent}
-                  className="h-11 accent-primary"
-                  onChange={(e) => set({ sharePercent: Number(e.target.value) })}
-                />
-              )}
-            />
-            <Field
-              label={m.goal_window()}
-              hint={m.goal_window_hint()}
+              label={m.goal_activity()}
               control={(id) => (
                 <select
-                  aria-describedby={`${id}-hint`}
                   id={id}
-                  name="activeEnergyWindowDays"
-                  value={form.windowDays}
+                  name="activityLevel"
+                  value={form.activityLevel}
                   className={selectControl}
-                  onChange={(e) => set({ windowDays: Number(e.target.value) })}
+                  onChange={(e) => set({ activityLevel: e.target.value as NutritionActivityLevel })}
                 >
-                  {windowOptions.map((days) => (
-                    <option key={days} value={days}>
-                      {days === 1 ? m.goal_window_today() : m.goal_window_days({ days })}
+                  {Object.entries(activityLevels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label()}
                     </option>
                   ))}
                 </select>
               )}
             />
-          </>
-        )}
-        <label className={field}>
-          {m.goal_protein()}
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0.5}
-            max={4}
-            step="any"
-            placeholder="1.8"
-            value={form.protein}
-            className={controlClass}
-            onChange={(e) => set({ protein: e.target.value })}
-          />
-        </label>
-        <label className={field}>
-          {m.goal_fat()}
-          <input
-            type="number"
-            inputMode="decimal"
-            min={10}
-            max={60}
-            step="any"
-            placeholder="30"
-            value={form.fatPercent}
-            className={controlClass}
-            onChange={(e) => set({ fatPercent: e.target.value })}
-          />
-        </label>
-        <p className="text-small text-muted sm:col-span-2">{m.goal_defaults_hint()}</p>
+          ) : (
+            <>
+              <Field
+                label={m.goal_share({ percent: form.sharePercent })}
+                hint={m.goal_share_hint()}
+                control={(id) => (
+                  <input
+                    id={id}
+                    name="activeEnergyShare"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={10}
+                    aria-describedby={`${id}-hint`}
+                    aria-valuetext={`${form.sharePercent} %`}
+                    value={form.sharePercent}
+                    className="h-11 accent-primary"
+                    onChange={(e) => set({ sharePercent: Number(e.target.value) })}
+                  />
+                )}
+              />
+              <Field
+                label={m.goal_window()}
+                hint={m.goal_window_hint()}
+                control={(id) => (
+                  <select
+                    aria-describedby={`${id}-hint`}
+                    id={id}
+                    name="activeEnergyWindowDays"
+                    value={form.windowDays}
+                    className={selectControl}
+                    onChange={(e) => set({ windowDays: Number(e.target.value) })}
+                  >
+                    {windowOptions.map((days) => (
+                      <option key={days} value={days}>
+                        {days === 1 ? m.goal_window_today() : m.goal_window_days({ days })}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+            </>
+          )}
+          <label className={field}>
+            {m.goal_protein()}
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0.5}
+              max={4}
+              step="any"
+              placeholder="1.8"
+              value={form.protein}
+              className={controlClass}
+              onChange={(e) => set({ protein: e.target.value })}
+            />
+          </label>
+          <label className={field}>
+            {m.goal_fat()}
+            <input
+              type="number"
+              inputMode="decimal"
+              min={10}
+              max={60}
+              step="any"
+              placeholder="30"
+              value={form.fatPercent}
+              className={controlClass}
+              onChange={(e) => set({ fatPercent: e.target.value })}
+            />
+          </label>
+          <p className="text-small text-muted sm:col-span-2">{m.goal_defaults_hint()}</p>
+        </details>
         {saved && (
           <p role="status" className="text-success sm:col-span-2">
             {m.goal_saved()}

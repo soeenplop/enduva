@@ -101,7 +101,7 @@ async function refreshStale(
                l.thresholds_version
         from app.activities a left join app.activity_streams s on s.activity_id = a.id
           left join app.activity_load l on l.activity_id = a.id
-        where a.deleted_at is null and app.local_date(a.started_at, a.time_zone) >= ${from}::date`,
+        where a.deleted_at is null and app.local_date(a.started_at, a.time_zone) >= ${from}::date order by local_date, a.id`,
   );
   const settings = await loadSettings(tx);
   const versions = new Map<string, string>();

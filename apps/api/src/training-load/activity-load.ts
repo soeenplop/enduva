@@ -1,6 +1,6 @@
 import type { ActivitySport } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
-import { type ActivityStream, sessionLoad } from '@enduva/domain';
+import { type ActivityStream, observedHrMax, sessionLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 import { refreshVo2maxEstimate } from '../vo2max/estimate.js';
@@ -122,18 +122,18 @@ export async function refreshActivityLoad(
   const { rowCount } = await tx.execute(
     sql`insert into app.activity_load as l (activity_id, user_id, load_value, method, intensity_factor, is_estimate,
                                             activity_version, stream_revision, local_date, thresholds_version,
-                                            computed_at)
+                                            computed_at, peak_hr_5s)
         select ${activityId}::uuid, app.current_user_id(), ${load?.load ?? null}::double precision,
                ${load?.method ?? null}::text, ${load?.intensityFactor ?? null}::double precision,
                ${load?.isEstimate ?? false}::boolean, ${activity.version}::bigint, ${expectedRevision}::uuid,
-               ${activity.local_date}::date, ${thresholdsVersion(thresholds, settings)}::text, now()
+               ${activity.local_date}::date, ${thresholdsVersion(thresholds, settings)}::text, now(), ${boundStream ? observedHrMax([boundStream.stream]) : null}::double precision
         where (select s.revision from app.activity_streams s where s.activity_id = ${activityId})
               is not distinct from ${expectedRevision}::uuid
         on conflict (activity_id) do update set load_value = excluded.load_value, method = excluded.method,
           intensity_factor = excluded.intensity_factor, is_estimate = excluded.is_estimate,
           activity_version = excluded.activity_version, stream_revision = excluded.stream_revision,
           local_date = excluded.local_date, thresholds_version = excluded.thresholds_version,
-          computed_at = excluded.computed_at
+          computed_at = excluded.computed_at, peak_hr_5s = excluded.peak_hr_5s
         ${request ? sql`` : sql`where l.stream_revision is not distinct from ${activity.loaded_revision}::uuid`}`,
   );
   // Queue after writing `activity_load`. Every caller holds the user's feed lock first (ADR-0006), so this order is safe.

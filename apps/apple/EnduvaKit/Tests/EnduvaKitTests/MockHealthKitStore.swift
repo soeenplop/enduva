@@ -6,6 +6,9 @@ import Foundation
 /// programmable suspension/fault injection for concurrency and failure tests.
 actor MockHealthKitStore: HealthKitStoreProtocol {
     nonisolated let isAvailable: Bool
+    private var resting: [String: Double] = [:]
+    func setResting(_ values: [String: Double]) { resting = values }
+    func restingRates(since: Date?, before: Date) async -> [String: Double] { resting }
     private var preference: [Double]?
     func setZones(_ zones: [Double]) { preference = zones }
     func preferredHeartRateZones() async -> [Double]? { preference }

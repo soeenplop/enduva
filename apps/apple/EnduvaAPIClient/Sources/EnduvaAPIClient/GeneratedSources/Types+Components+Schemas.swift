@@ -118,6 +118,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeUpdate/timeZone`.
             public var timeZone: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/hrMaxFormula`.
+            public var hrMaxFormula: Components.Schemas.HrMaxFormula?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/loadModel`.
             public var loadModel: Components.Schemas.LoadModel?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFieldsPayload`.
@@ -146,6 +148,7 @@ extension Components {
             ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
+            ///   - hrMaxFormula:
             ///   - loadModel:
             ///   - clearFields:
             ///   - onboardingCompleted:
@@ -160,6 +163,7 @@ extension Components {
                 foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
+                hrMaxFormula: Components.Schemas.HrMaxFormula? = nil,
                 loadModel: Components.Schemas.LoadModel? = nil,
                 clearFields: Components.Schemas.MeUpdate.clearFieldsPayload? = nil,
                 onboardingCompleted: Swift.Bool? = nil
@@ -174,6 +178,7 @@ extension Components {
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
+                self.hrMaxFormula = hrMaxFormula
                 self.loadModel = loadModel
                 self.clearFields = clearFields
                 self.onboardingCompleted = onboardingCompleted
@@ -189,6 +194,7 @@ extension Components {
                 case foodSearch
                 case locale
                 case timeZone
+                case hrMaxFormula
                 case loadModel
                 case clearFields
                 case onboardingCompleted
@@ -235,6 +241,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .timeZone
                 )
+                self.hrMaxFormula = try container.decodeIfPresent(
+                    Components.Schemas.HrMaxFormula.self,
+                    forKey: .hrMaxFormula
+                )
                 self.loadModel = try container.decodeIfPresent(
                     Components.Schemas.LoadModel.self,
                     forKey: .loadModel
@@ -258,6 +268,7 @@ extension Components {
                     "foodSearch",
                     "locale",
                     "timeZone",
+                    "hrMaxFormula",
                     "loadModel",
                     "clearFields",
                     "onboardingCompleted"
@@ -400,6 +411,17 @@ extension Components {
                     "retailers"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/HrMaxFormula`.
+        @frozen public enum HrMaxFormula: String, Codable, Hashable, Sendable, CaseIterable {
+            case nes = "nes"
+            case tanaka = "tanaka"
+            case robergs = "robergs"
+            case haskell = "haskell"
+            case londeree = "londeree"
+            case miller = "miller"
+            case wohlfart = "wohlfart"
+            case observed = "observed"
         }
         /// - Remark: Generated from `#/components/schemas/LoadModel`.
         @frozen public enum LoadModel: String, Codable, Hashable, Sendable, CaseIterable {
@@ -608,7 +630,9 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrZoneBoundaries`.
             public var hrZoneBoundaries: [Swift.Double]?
-            /// Sync only Apple Health zone boundaries, preserving manual overrides
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/restingDays`.
+            public var restingDays: [Components.Schemas.RestingHeartRateDay]?
+            /// Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/appleHealth`.
             public var appleHealth: Swift.Bool?
@@ -621,7 +645,8 @@ extension Components {
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
             ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
-            ///   - appleHealth: Sync only Apple Health zone boundaries, preserving manual overrides
+            ///   - restingDays:
+            ///   - appleHealth: Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides
             public init(
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
@@ -629,6 +654,7 @@ extension Components {
                 thresholdSpeedMps: Swift.Double? = nil,
                 cssMps: Swift.Double? = nil,
                 hrZoneBoundaries: [Swift.Double]? = nil,
+                restingDays: [Components.Schemas.RestingHeartRateDay]? = nil,
                 appleHealth: Swift.Bool? = nil
             ) {
                 self.hrMax = hrMax
@@ -637,6 +663,7 @@ extension Components {
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
                 self.hrZoneBoundaries = hrZoneBoundaries
+                self.restingDays = restingDays
                 self.appleHealth = appleHealth
             }
             public enum CodingKeys: String, CodingKey {
@@ -646,6 +673,7 @@ extension Components {
                 case thresholdSpeedMps
                 case cssMps
                 case hrZoneBoundaries
+                case restingDays
                 case appleHealth
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -674,6 +702,10 @@ extension Components {
                     [Swift.Double].self,
                     forKey: .hrZoneBoundaries
                 )
+                self.restingDays = try container.decodeIfPresent(
+                    [Components.Schemas.RestingHeartRateDay].self,
+                    forKey: .restingDays
+                )
                 self.appleHealth = try container.decodeIfPresent(
                     Swift.Bool.self,
                     forKey: .appleHealth
@@ -685,8 +717,32 @@ extension Components {
                     "thresholdSpeedMps",
                     "cssMps",
                     "hrZoneBoundaries",
+                    "restingDays",
                     "appleHealth"
                 ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay`.
+        public struct RestingHeartRateDay: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay/bpm`.
+            public var bpm: Swift.Double
+            /// Creates a new `RestingHeartRateDay`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - bpm:
+            public init(
+                date: Swift.String,
+                bpm: Swift.Double
+            ) {
+                self.date = date
+                self.bpm = bpm
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case bpm
             }
         }
         /// `weight` in kg, `body_fat` in percent, the circumferences in cm
@@ -5348,6 +5404,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Me/timeZone`.
             public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Me/hrMaxFormula`.
+            public var hrMaxFormula: Swift.String?
             /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///
             /// - Remark: Generated from `#/components/schemas/Me/loadModel`.
@@ -5378,6 +5436,7 @@ extension Components {
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
+            ///   - hrMaxFormula:
             ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///   - role:
             ///   - onboardingCompletedAt:
@@ -5395,6 +5454,7 @@ extension Components {
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
+                hrMaxFormula: Swift.String? = nil,
                 loadModel: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
                 onboardingCompletedAt: Foundation.Date? = nil,
@@ -5412,6 +5472,7 @@ extension Components {
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
+                self.hrMaxFormula = hrMaxFormula
                 self.loadModel = loadModel
                 self.role = role
                 self.onboardingCompletedAt = onboardingCompletedAt
@@ -5430,6 +5491,7 @@ extension Components {
                 case locale
                 case localeChosen
                 case timeZone
+                case hrMaxFormula
                 case loadModel
                 case role
                 case onboardingCompletedAt

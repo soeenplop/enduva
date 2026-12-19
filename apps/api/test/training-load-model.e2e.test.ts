@@ -263,6 +263,28 @@ describe.skipIf(auth === undefined)('training load model (e2e, local Supabase)',
     expect(await pendingFrom(user)).toBe('-infinity');
   });
 
+  it('persists formula preferences and averages prior Apple days without replacing manual values', async () => {
+    const user = await newUser();
+    expect((await http(app).get('/v1/me').set('authorization', bearer(user))).body.hrMaxFormula).toBe('nes');
+    expect((await patchMe(user, { hrMaxFormula: 'unknown' })).status).toBe(400);
+    expect((await patchMe(user, { hrMaxFormula: 'miller' })).body.hrMaxFormula).toBe('miller');
+    const put = (body: object) =>
+      http(app)
+        .put(`/v1/me/thresholds/${daysAgo(0)}`)
+        .set('authorization', bearer(user))
+        .send(body);
+    const day = { date: daysAgo(1), bpm: 56 };
+    const batch = {
+      appleHealth: true,
+      restingDays: [day, { date: daysAgo(30), bpm: 62 }, { date: daysAgo(31), bpm: 81 }],
+    };
+    expect((await put({ ...batch, restingDays: [day, day] })).status).toBe(400);
+    expect((await put({ ...batch, hrRest: 60 })).status).toBe(400);
+    expect((await put(batch)).body.values.hrRest).toBe(59);
+    expect((await put({ hrRest: 54 })).status).toBe(200);
+    expect((await put(batch)).body.values.hrRest).toBe(54);
+  });
+
   it('keeps Apple imports separate from dated overrides and ignores stale phones', async () => {
     const user = await newUser();
     const date = daysAgo(1);

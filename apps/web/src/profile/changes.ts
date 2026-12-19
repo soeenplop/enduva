@@ -24,6 +24,8 @@ export function profileChanges(form: FormData, me: Profile['me'], healthData: bo
   const changed: MeUpdate = Object.fromEntries(
     Object.entries(next).filter(([key, value]) => me[key as keyof typeof next] !== value),
   );
+  if (form.has('hrMaxFormula') && text('hrMaxFormula') !== (me.hrMaxFormula ?? 'nes'))
+    changed.hrMaxFormula = text('hrMaxFormula') as NonNullable<MeUpdate['hrMaxFormula']>;
   if (form.has('foodCountry')) {
     const country = text('foodCountry');
     const retailers = text('retailers')

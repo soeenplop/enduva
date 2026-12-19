@@ -57,17 +57,21 @@ export type ThresholdKey = z.output<typeof ThresholdKey>;
 export const ThresholdOverrideUpdate = z
   .strictObject({
     ...thresholdValues,
-    appleHealth: z
-      .boolean()
-      .meta({ description: 'Sync only Apple Health zone boundaries, preserving manual overrides' }),
+    restingDays: z
+      .array(z.object({ date: day, bpm: z.number().min(20).max(150) }).meta({ id: 'RestingHeartRateDay' }))
+      .min(1)
+      .max(366),
+    appleHealth: z.boolean().meta({
+      description: 'Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides',
+    }),
   })
   .partial()
   .refine(
-    ({ appleHealth, hrZoneBoundaries, ...scalars }) =>
+    ({ appleHealth, hrZoneBoundaries, restingDays, ...scalars }) =>
       appleHealth
-        ? hrZoneBoundaries != null && Object.values(scalars).every((value) => value == null)
-        : hrZoneBoundaries != null || Object.values(scalars).some((value) => value != null),
-    'Set at least one value or sync only Apple Health zones',
+        ? Boolean(restingDays) !== Boolean(hrZoneBoundaries) && Object.values(scalars).every((value) => value == null)
+        : !restingDays && (hrZoneBoundaries != null || Object.values(scalars).some((value) => value != null)),
+    'Set at least one value or sync Apple Health readings',
   )
   .meta({ id: 'ThresholdOverrideUpdate' });
 export type ThresholdOverrideUpdate = z.output<typeof ThresholdOverrideUpdate>;

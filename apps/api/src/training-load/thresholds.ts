@@ -1,6 +1,8 @@
 import type { Transaction } from '@enduva/db';
 import {
   estimateThresholds,
+  restingHrFromSamples,
+  type HrMaxFormula,
   type LoadModel,
   type LoadOptions,
   type Sex,
@@ -44,14 +46,16 @@ export function ageOn(birthDate: string, date: string): number {
 
 /**
  * The thresholds on `date`: each value from the latest `user` row valid then that sets it, else the latest such
- * `auto` row, else the age-based estimate (HRmax by Tanaka, LTHR as a share of the reference HRmax). Every value not
+ * `auto` row, else the age-based estimate (HRmax by the selected formula, LTHR as a share of the reference HRmax). Every value not
  * set by the user is listed in `estimated`. Custom heart-rate zone boundaries come from the latest `user` row that sets
- * them, then the latest Apple Health reading. Neither source changes the scalar estimates.
+ * them, then the latest Apple Health reading. Daily resting HR readings are resolved independently of zone boundaries.
  */
 export function resolveThresholds(
   rows: readonly ThresholdRow[],
   date: string,
   birthDate?: string | null,
+  formula: HrMaxFormula = 'nes',
+  peak?: number | null,
 ): ResolvedThresholds {
   const latest = (source: ThresholdRow['source']) => {
     const out: Partial<Record<ThresholdKey, number>> = {};
@@ -66,7 +70,25 @@ export function resolveThresholds(
   const { values: own, hrZoneBoundaries: manual } = latest('user');
   const hrZoneBoundaries = manual ?? latest('apple_health').hrZoneBoundaries;
   const { values: auto } = latest('auto');
-  const byAge = estimateThresholds(birthDate == null ? {} : { ageYears: ageOn(birthDate, date) }, own);
+  const observed = formula === 'observed' ? peak : null;
+  const max = own.hrMax ?? observed ?? auto.hrMax;
+  const byAge = estimateThresholds(
+    birthDate == null ? {} : { ageYears: ageOn(birthDate, date), formula },
+    max == null ? own : { ...own, hrMax: max },
+  );
+  if (observed != null) auto.hrMax = observed;
+  // Only prior completed days contribute, even during a historical rebuild.
+  const end = Date.parse(date);
+  const rest = rows.flatMap((row) =>
+    row.source === 'apple_health' &&
+    row.hrRest != null &&
+    row.validFrom < date &&
+    Date.parse(row.validFrom) >= end - 30 * 86400000
+      ? [row.hrRest]
+      : [],
+  );
+  const mean = restingHrFromSamples(rest);
+  if (mean !== null) auto.hrRest = mean;
   const out: { -readonly [K in keyof ResolvedThresholds]: ResolvedThresholds[K] } = {};
   const estimated: ThresholdKey[] = [];
   for (const key of KEYS) {
@@ -84,7 +106,7 @@ export function resolveThresholds(
  * Version of the load rules. Bumped whenever a change computes activity loads differently from the same inputs (#699:
  * TRIMP^exp, hrTSS for runs; #707: average heart rate for streams with too few samples; #710: estimate missing active time).
  */
-export const LOAD_RULES_VERSION = 4;
+export const LOAD_RULES_VERSION = 5;
 
 /** How the user's sessions are scored: their load model and, for TRIMP^exp, their sex (`app.profiles`). */
 export interface LoadSettings extends LoadOptions {
@@ -125,10 +147,22 @@ export async function thresholdsOn(tx: Transaction, date: string): Promise<Resol
     sql`select source, valid_from::text as "validFrom", hr_max as "hrMax", hr_rest as "hrRest", lthr,
                threshold_speed_mps as "thresholdSpeedMps", css_mps as "cssMps",
                hr_zone_boundaries as "hrZoneBoundaries"
-        from app.user_thresholds where user_id = app.current_user_id() and valid_from <= ${date}::date`,
+        from app.user_thresholds where user_id = app.current_user_id() and valid_from <= ${date}::date
+          and (source <> 'apple_health' or hr_zone_boundaries is not null or valid_from >= ${date}::date - 30)`,
   );
-  const profile = await tx.execute<{ birth_date: string | null }>(
-    sql`select birth_date::text from app.profiles where user_id = app.current_user_id()`,
+  const profile = await tx.execute<{ birth_date: string | null; hr_max_formula: HrMaxFormula }>(
+    sql`select birth_date::text, hr_max_formula from app.profiles where user_id = app.current_user_id()`,
   );
-  return resolveThresholds(rows, date, profile.rows[0]?.birth_date);
+  const current = profile.rows[0];
+  const peak =
+    current?.hr_max_formula === 'observed'
+      ? (
+          await tx.execute<{ peak: number | null }>(
+            sql`select max(l.peak_hr_5s) as peak from app.activity_load l join app.activities a on a.id = l.activity_id
+        where l.user_id = app.current_user_id() and a.deleted_at is null
+          and l.local_date >= ${date}::date - 365 and l.local_date < ${date}::date`,
+          )
+        ).rows[0]?.peak
+      : null;
+  return resolveThresholds(rows, date, current?.birth_date, current?.hr_max_formula, peak);
 }

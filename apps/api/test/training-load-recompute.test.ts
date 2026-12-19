@@ -232,7 +232,7 @@ function createFakeEnv(initial: {
             if (text.includes('from app.user_thresholds')) {
               return ok([{ source: 'user', validFrom: '2026-01-01', lthr, hrRest }]);
             }
-            if (text.includes('select birth_date::text from app.profiles')) {
+            if (text.includes('select birth_date::text, hr_max_formula from app.profiles')) {
               return ok([{ birth_date: null }]);
             }
             if (text.includes('select load_model, sex from app.profiles')) {
@@ -246,9 +246,9 @@ function createFakeEnv(initial: {
             if (text.startsWith('insert into app.activity_load')) {
               const activityId = String(values[0]);
               const expectedRevision = (values[6] as string | null) ?? null;
-              const checkActivityId = String(values[9]);
-              const checkExpectedRevision = (values[10] as string | null) ?? null;
-              const loadedRevision = values.length > 11 ? ((values[11] as string | null) ?? null) : undefined;
+              const checkActivityId = String(values[10]);
+              const checkExpectedRevision = (values[11] as string | null) ?? null;
+              const loadedRevision = values.length > 12 ? ((values[12] as string | null) ?? null) : undefined;
               const a = activities.get(checkActivityId);
               if (a === undefined || a.revision !== checkExpectedRevision) return ok([], 0);
               if (loadedRevision !== undefined && a.load !== undefined && a.load.streamRevision !== loadedRevision)
