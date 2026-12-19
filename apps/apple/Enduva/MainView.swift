@@ -82,6 +82,7 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
+        .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
         .environment(
             \.locale, profile?.localeChosen == true ? Locale(identifier: profile?.locale.rawValue ?? "en") : .current
         )
@@ -328,7 +329,8 @@ extension MainView {
                 training: { open(.training) }, nutrition: { open(.nutrition) },
                 planCalendar: { planCalendar(day: nil) }),
             consents: consents, activities: healthSync.activities, workouts: healthSync.strength?.history ?? [],
-            lastSync: healthSync.lastCatchUpAt, nutritionReady: healthSync.nutrition != nil
+            lastSync: healthSync.lastCatchUpAt,
+            nutritionReady: healthSync.nutrition != nil
         )
         .id(session)
     }
@@ -365,10 +367,8 @@ extension MainView {
         Task { await healthSync.syncWorkoutSchedule(auth: auth) }
         return value
     }
-}
 
-// Device permissions remain local. The web profile shows only the latest report.
-extension MainView {
+    // Device permissions remain local. The web profile shows only the latest report.
     private var settledHealthConsent: Bool? {
         if consents.allowsUse(.health_data) { return true }
         if consents.isWithdrawn(.health_data) { return false }

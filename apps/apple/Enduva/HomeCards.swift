@@ -63,6 +63,7 @@ struct HomeFormCard: View {
                 Image(systemName: "waveform.path.ecg").foregroundStyle(Palette.primary).accessibilityHidden(true)
             }
             if let snapshot = training.value {
+                if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
                 content(snapshot)
             } else {
                 HomeLoadState(load: training, consents: consents)

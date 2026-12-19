@@ -54,10 +54,18 @@ test('hrTSS: average heart rate without a stream is an estimate', () => {
   expect(load?.isEstimate).toBe(true);
 });
 
-test('hrTSS: a stream with only recording gaps scores 0 instead of falling back to the average', () => {
+test('hrTSS: samples too far apart fall back to the average as an estimate, a pause does not', () => {
   const stream = { time: [0, 60], heartRate: [170, 170] };
   const load = hrTss({ stream, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 });
-  expect(load).toMatchObject({ load: 0, intensityFactor: 0 });
+  expect(load).toMatchObject({ intensityFactor: 1, isEstimate: true });
+  expect(load?.load).toBeCloseTo(100 / 60, 10);
+  // 20 dense minutes around a 30-minute pause, with only the elapsed time known: the pause adds nothing.
+  const first = steadyHeartRate(600, 170);
+  const second = steadyHeartRate(600, 170, 2400);
+  const paused = { time: [...first.time, ...second.time], heartRate: [...first.heartRate!, ...second.heartRate!] };
+  const load20 = hrTss({ stream: paused, avgHeartRate: 170, durationS: 3000 }, thresholds);
+  expect(load20?.load).toBeCloseTo(100 / 3, 10);
+  expect(load20?.isEstimate).toBe(false);
   // Without any sample the summary is used.
   const empty = { time: [0, 60], heartRate: [null, null] };
   expect(hrTss({ stream: empty, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 })?.isEstimate).toBe(true);

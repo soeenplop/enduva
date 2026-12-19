@@ -79,8 +79,7 @@ public enum TodayOverview {
         return Goal(done: training.count { $0.status == .done }, planned: training.count)
     }
 
-    /// How long Today keeps a loaded training load before it reads it again on appearing (#680); pull to refresh
-    /// always reads it.
+    /// Maximum age of a visible training load. Activation, sync and manual refresh bypass this limit.
     public static let trainingLoadMaxAge: TimeInterval = 15 * 60
 
     /// Whether the training load loaded at `loadedAt` (nil: never) is due for a reload at `now`: never loaded, older

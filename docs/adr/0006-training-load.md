@@ -1,9 +1,10 @@
 # ADR-0006: Training load models, thresholds and CTL/ATL/TSB
 
 - **Status:** Accepted (task 1.12a, issue [#49](https://github.com/soeenplop/enduva/issues/49); updated by task 2.12,
-  issue [#645](https://github.com/soeenplop/enduva/issues/645) and issue
-  [#699](https://github.com/soeenplop/enduva/issues/699))
-- **Date:** 2026-11-30 (updated 2026-12-16)
+  issue [#645](https://github.com/soeenplop/enduva/issues/645), issue
+  [#699](https://github.com/soeenplop/enduva/issues/699) and issue
+  [#707](https://github.com/soeenplop/enduva/issues/707))
+- **Date:** 2026-11-30 (updated 2026-12-19)
 - **Decisions affected:** P9 ([`00-decisions.md`](../plan/00-decisions.md));
   [`03-domain-model.md` → Endurance](../plan/03-domain-model.md#endurance) (`activity_load`, `user_thresholds`,
   `daily_training_load`, `profiles.load_model`)
@@ -62,7 +63,7 @@ samples, skipping recording gaps longer than 30 s (`RECORDING_GAP_S`) just like 
   sits between the male and female curves (within ~3–4 % of either at threshold).
 
 `TRIMP^exp` needs `HRmax` (`HRmax > HRrest`); without a known `HRrest` it uses `DEFAULT_RESTING_HR` (60 bpm) and marks
-the load as an estimate. When no HR stream sample exists at all, `avgHeartRate` over `durationS` (`movingTimeS ??
+the load as an estimate. Without HR samples, or when most are too far apart to hold, `avgHeartRate` over `durationS` (`movingTimeS ??
 durationS`) is used as an estimate. Its stored `intensity_factor` is the RMS heart-rate reserve divided by the reserve
 at threshold `HRr_threshold = (LTHR − HRrest) / (HRmax − HRrest)` (falling back to `DEFAULT_HRR_AT_THRESHOLD = 0.85`
 when LTHR or HRmax is unavailable), clamped to `1.5`, so `IF = 1.0` still means threshold effort.
@@ -160,8 +161,11 @@ A value is an estimate when any input it used is:
 - an **auto-estimated threshold** (see below), as opposed to one set by the user;
 - the **default resting HR** of 60 bpm, used when no resting HR is known;
 - a **summary instead of a stream**: rTSS from average speed without grade, or `trimp`/`hrtss` from average HR. The
-  latter underestimates and is used only when the stream has no HR sample at all; a stream whose samples are all split
-  by recording gaps scores 0, so the gaps are never counted through the average.
+  latter covers the moving time, or the elapsed time when no moving time is known, and is used only without HR
+  samples or when more than half of the intervals between them are longer than a recording gap (#707). HealthKit
+  condenses older workouts into series samples; the import expands them (`HKQuantitySeriesSampleQuery`) and, once per
+  `HealthKitImportState.currentSamplesVersion`, re-reads the workouts imported before. A pause is
+  one gap in a dense stream, so it never triggers the average and counts nothing.
 
 A method whose required threshold is missing entirely (no HRmax for `trimp`, no LTHR for `hrtss`, no threshold pace for
 `rtss`, no CSS for `stss`, no RPE for `srpe_if`) yields **no value**, and the next method is tried. If none applies,

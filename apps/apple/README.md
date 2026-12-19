@@ -64,6 +64,11 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app`, `de.enduva.app.watchkitapp` and
   `de.enduva.app.widgets`.
+- **Training load** (#711): Today, Training and the load detail fetch the current series when they appear, when
+  the app becomes active and after an activity sync. While the API reports a pending calculation, the visible screen
+  keeps the previous values labelled as pending and checks every five seconds. Otherwise a visible reading expires
+  after 15 minutes. A failed refresh keeps the last successful reading and retries on the next five-second check.
+  A late response cannot replace a newer result.
 - **Nutrition widgets** (task 3.10): Home Screen (small, medium) and Lock Screen (circular, rectangular) widgets with
   today's kcal left, macros and water against the day's targets. The app writes a snapshot to the App Group
   `group.de.enduva.app` (`NutritionWidgetStore` in EnduvaKit) after every diary load or change, when the targets are

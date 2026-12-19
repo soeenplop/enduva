@@ -66,7 +66,7 @@ struct TrainingLoadView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load(fetch) }
-        .task { await model.pollWhilePending(fetch) }
+        .refreshingTrainingLoad(model, fetch: fetch)
     }
 }
 

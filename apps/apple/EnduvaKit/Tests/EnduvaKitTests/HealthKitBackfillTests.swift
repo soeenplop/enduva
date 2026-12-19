@@ -31,6 +31,7 @@ private final class Counter: @unchecked Sendable {
         let engine: SyncEngine
         let stateStore: InMemoryHealthKitImportStateStore
         let consent: Flag
+        let streams: MockActivityStreamTransport
     }
 
     private func makeFixture(pageSize: Int = 50) throws -> Fixture {
@@ -40,11 +41,14 @@ private final class Counter: @unchecked Sendable {
             container: SyncEngine.inMemoryContainer(), account: account, transport: FakeSyncServer(),
             now: { self.baseNow })
         let consent = Flag(true)
+        let streams = MockActivityStreamTransport()
         let importer = HealthKitImporter(
-            healthStore: store, syncEngine: engine, streamTransport: MockActivityStreamTransport(),
+            healthStore: store, syncEngine: engine, streamTransport: streams,
             stateStore: stateStore, hasHealthDataConsent: { consent.current },
             options: HealthKitImportOptions(pageSize: pageSize), now: { self.baseNow })
-        return Fixture(importer: importer, store: store, engine: engine, stateStore: stateStore, consent: consent)
+        return Fixture(
+            importer: importer, store: store, engine: engine, stateStore: stateStore, consent: consent, streams: streams
+        )
     }
 
     private func workout(_ kind: HealthKitSportKind, hoursAgo: Double) -> HealthKitWorkoutRecord {
@@ -164,9 +168,42 @@ private final class Counter: @unchecked Sendable {
         #expect(Set(activities.compactMap(\.payload.externalId)).count == 5)
     }
 
+    /// Issue #707: an earlier version read condensed series samples as a few averages minutes apart.
+    @Test func rereadsTheSamplesOfImportedWorkoutsOnce() async throws {
+        let fixture = try makeFixture()
+        let run = workout(.running, hoursAgo: 5000)
+        func heartRate(_ bpm: Double, every seconds: Double) -> HealthKitWorkoutSamples {
+            HealthKitWorkoutSamples(
+                heartRateBpm: stride(from: 0, to: 5400, by: seconds).map {
+                    let date = run.startedAt.addingTimeInterval($0)
+                    return HealthKitQuantityPoint(startDate: date, endDate: date, value: bpm)
+                })
+        }
+        await fixture.store.addWorkout(run, samples: heartRate(150, every: 600))
+        #expect(await fixture.importer.catchUp().streamsUploaded == 1)
+        await fixture.store.updateSamples(for: run.id, samples: heartRate(160, every: 5))
+        #expect(await fixture.importer.catchUp().streamsUploaded == 0)
+
+        var legacy = try fixture.stateStore.load()
+        legacy.samplesVersion = 0
+        try fixture.stateStore.save(legacy)
+        #expect(await fixture.importer.catchUp().streamsUploaded == 1)
+        let state = try fixture.stateStore.load()
+        #expect(state.samplesVersion == HealthKitImportState.currentSamplesVersion)
+        #expect(state.pendingRouteWorkoutIds.isEmpty)
+        // The new values replace the old averages at shared timestamps (0, 600 …) and fill the time between.
+        let activityId = try #require(state.importedWorkouts[run.id]?.activityId)
+        let uploaded = try #require(try await fixture.streams.decodedPayloads(for: activityId).last)
+        #expect(uploaded.time == Array(stride(from: 0, to: 5400, by: 5)))
+        #expect(uploaded.heartRate?.allSatisfy { $0 == 160 } == true)
+        #expect(await fixture.importer.catchUp().streamsUploaded == 0)
+    }
+
     @Test func aNewImportNeedsNoBackfill() {
         #expect(HealthKitImportState().workoutTypesVersion == HealthKitImportState.currentWorkoutTypesVersion)
         let legacy = try? JSONDecoder().decode(HealthKitImportState.self, from: Data("{}".utf8))
         #expect(legacy?.workoutTypesVersion == 0)
+        #expect(HealthKitImportState().samplesVersion == HealthKitImportState.currentSamplesVersion)
+        #expect(legacy?.samplesVersion == 0)
     }
 }

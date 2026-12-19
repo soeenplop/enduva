@@ -6,20 +6,62 @@ import Testing
 
 /// `TrainingLoadModel` reloads after an activity sync and stops polling with the screen that runs it.
 @MainActor struct TrainingLoadModelTests {
-    @Test func aFinishedActivitySyncLoadsTheCachedSeriesAgain() async {
+    @Test func pendingReloadsUntilTheServerFinishes() async {
         let model = TrainingLoadModel()
         var fetches = 0
         let fetch: TrainingLoadModel.Fetch = {
             fetches += 1
-            return fetches == 1 ? empty : TrainingLoadSnapshot(days: empty.days, pending: true, methods: [])
+            return fetches == 1 ? TrainingLoadSnapshot(days: [], pending: true, methods: []) : empty
         }
-        await model.loadIfStale(activitySyncs: 0, fetch)
-        await model.loadIfStale(activitySyncs: 0, fetch)
-        #expect(fetches == 1 && model.state == .loaded(empty))
+        await model.load(fetch)
+        #expect(model.pending)
+        await model.refreshIfNeeded(fetch)
+        await model.refreshIfNeeded(fetch)
+        #expect(fetches == 2 && model.state == .loaded(empty))
+        #expect(model.homeState.value == empty)
+    }
 
-        await model.loadIfStale(activitySyncs: 1, fetch)
-        #expect(fetches == 2)
-        #expect(model.state == .loaded(TrainingLoadSnapshot(days: empty.days, pending: true, methods: [])))
+    @Test func returningToAnAlreadyLoadedScreenRefreshesImmediately() async {
+        let model = TrainingLoadModel()
+        await model.load { empty }
+        let updated = TrainingLoadSnapshot(days: [], pending: false, methods: [])
+        await model.run({ updated }, wait: { throw CancellationError() })
+        #expect(model.state == .loaded(updated))
+    }
+
+    @Test func failedPostSyncRefreshRetriesEvenWhenTheLastSuccessIsRecent() async {
+        let model = TrainingLoadModel()
+        await model.load { empty }
+        await model.load { throw TrainingLoadUnavailable() }
+        #expect(model.state == .loaded(empty))
+
+        let updated = TrainingLoadSnapshot(days: [], pending: false, methods: [])
+        var retries = 0
+        let fetch: TrainingLoadModel.Fetch = {
+            retries += 1
+            return updated
+        }
+        await model.refreshIfNeeded(fetch)
+        #expect(model.state == .loaded(updated))
+        await model.refreshIfNeeded(fetch)
+        #expect(retries == 1)
+    }
+
+    @Test func aLateResponseCannotReplaceANewerRefresh() async {
+        let model = TrainingLoadModel()
+        await model.load {
+            await model.load { empty }
+            return TrainingLoadSnapshot(days: [], pending: true, methods: [])
+        }
+        #expect(model.state == .loaded(empty))
+    }
+
+    @Test func aConsentRefusalHidesThePreviousSnapshot() async {
+        let model = TrainingLoadModel()
+        await model.load { empty }
+        await model.load { throw TrainingLoadUnavailable(consentRequired: true) }
+        #expect(model.state == .consentRequired)
+        #expect(model.homeState.value == nil)
     }
 
     @Test func aLoadCancelledDuringTheFetchKeepsWhatIsShown() async {
@@ -40,10 +82,9 @@ import Testing
             fetches += 1
             return pending
         }
-        await model.load(fetch)
-        let poll = Task { await model.pollWhilePending(fetch) }
-        poll.cancel()
-        await poll.value
+        await model.run(fetch) {
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
         #expect(fetches == 1)
     }
 }

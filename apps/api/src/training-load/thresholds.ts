@@ -82,9 +82,9 @@ export function resolveThresholds(
 
 /**
  * Version of the load rules. Bumped whenever a change computes activity loads differently from the same inputs (#699:
- * TRIMP^exp, hrTSS for runs), so every row of an older version is stale for the recompute job.
+ * TRIMP^exp, hrTSS for runs; #707: average heart rate for streams with too few samples), so every row of an older version is stale for the recompute job.
  */
-export const LOAD_RULES_VERSION = 2;
+export const LOAD_RULES_VERSION = 3;
 
 /** How the user's sessions are scored: their load model and, for TRIMP^exp, their sex (`app.profiles`). */
 export interface LoadSettings extends LoadOptions {
