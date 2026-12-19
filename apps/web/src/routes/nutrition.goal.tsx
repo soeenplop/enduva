@@ -11,7 +11,8 @@ import { LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, Field, primaryButton, selectControl, useHydrated } from '../components/form';
 import { PageHeader } from '../components/PageHeader';
 import { ConsentRequired, grams, kcal, NutritionTabs, useToday, writeErrorText } from '../nutrition/DiaryUi';
-import { saveGoal } from '../nutrition/goal.functions';
+import { goalKcalDelta } from '@enduva/domain';
+import { removeGoal, saveGoal } from '../nutrition/goal.functions';
 import { type GoalForm as GoalFormValues, goalForm, goalPayload } from '../nutrition/goal';
 import { goalQuery, loaded, targetsQuery } from '../nutrition/queries';
 import { MedicationSection } from '../nutrition/MedicationSection';
@@ -52,7 +53,7 @@ function GoalPage() {
   if (query.isError) body = <LoadError message={m.goal_error()} onRetry={() => void query.refetch()} />;
   else if (query.isPending) body = <p className="text-muted">{m.foods_loading()}</p>;
   else if (query.data === 'consent_required') body = <ConsentRequired text={m.goal_form_consent()} />;
-  else body = <GoalForm userId={userId} goal={loaded(query.data)} />;
+  else body = <GoalForm key={loaded(query.data)?.updatedAt ?? 'new'} userId={userId} goal={loaded(query.data)} />;
   return (
     <>
       <PageHeader id="goal-title" title={m.goal_title()} subtitle={m.goal_subtitle()} />
@@ -72,6 +73,12 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
   const [form, setForm] = useState<GoalFormValues>(() => goalForm(goal));
   const set = (change: Partial<GoalFormValues>) => setForm({ ...form, ...change });
   const [state, setState] = useState<Status | 'saved'>('idle');
+
+  async function remove() {
+    setState('pending');
+    const result = await write(removeGoal({ data: { userId } }));
+    setState(result.ok ? 'idle' : { error: writeErrorText(result.error) });
+  }
 
   async function submit() {
     const data = goalPayload(goal, form);
@@ -124,6 +131,9 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
             className={controlClass}
             onChange={(e) => set({ pace: e.target.value })}
           />
+          {Number.isFinite(Number(form.pace)) && (
+            <span>{m.settings_delta({ value: kcal(goalKcalDelta(form.goal, Number(form.pace))) })}</span>
+          )}
         </label>
         <Field
           label={m.goal_source()}
@@ -252,6 +262,16 @@ function GoalForm({ userId, goal }: Readonly<{ userId: string; goal: NutritionGo
           </button>
         </div>
       </form>
+      {goal && (
+        <button
+          className="text-danger"
+          type="button"
+          disabled={!hydrated || state === 'pending'}
+          onClick={() => void remove()}
+        >
+          {m.settings_remove_goal()}
+        </button>
+      )}
     </section>
   );
 }

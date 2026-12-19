@@ -1,4 +1,12 @@
-import { deleteMe, getAppleStatus, getMe, type Me, type MeUpdate as MeUpdateBody, updateMe } from '@enduva/api-client';
+import {
+  listDevices,
+  deleteMe,
+  getAppleStatus,
+  getMe,
+  type Me,
+  type MeUpdate as MeUpdateBody,
+  updateMe,
+} from '@enduva/api-client';
 import { MeUpdate } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
@@ -137,3 +145,13 @@ export const getAppleDeletionStatus = createServerFn({ method: 'GET' })
 export const startAppleReauth = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
   .handler(() => ({ url: beginAppleReauth() }));
+
+export const watchLinked = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: string) => z.uuid().parse(input))
+  .handler(async ({ context, data }) => {
+    const session = context.session;
+    if (!session || readClaims(session.accessToken)?.sub !== data) return null;
+    const response = await listDevices(api(session.accessToken));
+    return response.status === 200 ? response.data.items.some((device) => device.kind === 'watch') : null;
+  });

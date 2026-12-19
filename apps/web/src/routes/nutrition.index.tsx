@@ -1,4 +1,5 @@
 import type { DailyNutritionTarget, DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
+import { usePreferences } from '../profile/queries';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -375,6 +376,7 @@ function Water({ userId, day }: Readonly<{ userId: string; day: DiaryDay }>) {
     setError(result.ok ? undefined : writeErrorText(result.error));
   }
   const add = (amountMl: number) => void run(addWater({ data: { userId, water: { date: day.date, amountMl } } }));
+  const target = usePreferences(userId)?.waterMl ?? 0;
   const last = day.water.at(-1);
   return (
     <section aria-labelledby="diary-water" className={card}>
@@ -385,6 +387,7 @@ function Water({ userId, day }: Readonly<{ userId: string; day: DiaryDay }>) {
         </h2>
         <span className="font-headline text-lead font-bold tabular-nums" data-water-total>
           {m.diary_ml({ ml: formatAmount(day.waterMl, 'kcal') })}
+          {target > 0 && <> / {m.diary_ml({ ml: formatAmount(target, 'kcal') })}</>}
         </span>
       </div>
       <div className="flex flex-wrap items-end gap-2">

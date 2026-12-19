@@ -49,3 +49,5 @@ export function localToday(now = new Date()): string {
 /** A day as the page shows it, e.g. "Mon, 7 Dec", in `locale`. */
 export const dayLabel = (day: string, locale: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(parse(day));
+
+export { weekStartOf as calendarStart } from '@enduva/domain';

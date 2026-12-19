@@ -1,4 +1,5 @@
 import {
+  deleteNutritionGoal,
   getNutritionGoal,
   getNutritionTargets,
   type NutritionGoal,
@@ -58,5 +59,19 @@ export const getTargets = createServerFn({ method: 'GET' })
       (o) => getNutritionTargets({ date }, o),
       200,
       (res) => res.data as NutritionTargets,
+    ),
+  );
+
+export const removeGoal = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof UserInput>) => UserInput.parse(input))
+  .handler(({ context, data: { userId } }) =>
+    callApi(
+      context.session,
+      userId,
+      'DELETE /v1/nutrition/goal',
+      (o) => deleteNutritionGoal(o),
+      204,
+      () => true as const,
     ),
   );
