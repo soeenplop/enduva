@@ -58,6 +58,36 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
       ).status,
     ).toBe(200);
 
+  it('keeps preferences and the last phone report conditional and account scoped', async () => {
+    const user = await newUser();
+    const before = await get(user);
+    const preferences = { weekStart: 7, units: 'imperial', waterMl: 1800 };
+    const appleStatus = { healthRequested: true, workoutEnabled: false };
+    expect(before.body.appleStatus).toBeUndefined();
+    expect((await patch(user, { preferences, appleStatus }, before.headers.etag)).status).toBe(200);
+    expect((await patch(user, { preferences }, before.headers.etag)).status).toBe(412);
+    const saved = await get(user);
+    expect(saved.body).toMatchObject({ preferences, appleStatus });
+    expect((await patch(user, { preferences: { ...preferences, waterMl: -1 } }, saved.headers.etag)).status).toBe(400);
+    expect((await get(await newUser())).body.appleStatus).toBeUndefined();
+  });
+
+  it('accepts explicit clears from optional-only encoders and rejects ambiguous updates', async () => {
+    const user = await newUser();
+    const before = await get(user);
+    const set = await patch(
+      user,
+      { displayName: 'Synthetic', sex: 'female', birthDate: '1999-02-01' },
+      before.headers.etag,
+    );
+    const clearFields = ['displayName', 'sex', 'birthDate'];
+    expect((await patch(user, { clearFields, sex: 'male' }, set.headers.etag)).status).toBe(400);
+    expect((await patch(user, { clearFields: ['role'] }, set.headers.etag)).status).toBe(400);
+    const cleared = await patch(user, { clearFields }, set.headers.etag);
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ displayName: null, sex: null, birthDate: null });
+  });
+
   it('updates the profile with If-Match and returns it with the next ETag', async () => {
     const user = await newUser();
     await grantHealthData(user);

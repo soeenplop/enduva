@@ -105,6 +105,11 @@ export const userSettings = app.table(
       .default('system'),
     /** ISO weekday the calendar week starts on: 1 = Monday … 7 = Sunday. */
     weekStart: smallint('week_start').notNull().default(1),
+    units: text('units', { enum: ['metric', 'imperial'] })
+      .notNull()
+      .default('metric'),
+    waterMl: smallint('water_ml').notNull().default(0),
+    appleStatus: jsonb('apple_status').$type<{ healthRequested: boolean; workoutEnabled: boolean }>(),
     notificationPrefs: jsonb('notification_prefs').$type<Record<string, boolean>>().notNull().default({}),
     healthSync: jsonb('health_sync').$type<Record<string, unknown>>().notNull().default({}),
     version,
@@ -112,6 +117,8 @@ export const userSettings = app.table(
     updatedAt,
   },
   (t) => [
+    check('user_settings_units_check', sql`${t.units} in ('metric','imperial')`),
+    check('user_settings_water_check', sql`${t.waterMl} between 0 and 10000`),
     check('user_settings_theme_check', sql`${t.theme} in ('system', 'light', 'dark')`),
     check('user_settings_week_start_check', sql`${t.weekStart} between 1 and 7`),
   ],

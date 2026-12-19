@@ -50,6 +50,13 @@
       "when": 1797450781024,
       "tag": "20261216195301_apple_health_hr_zones",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797646163740,
+      "tag": "20261219020923_settings_parity",
+      "breakpoints": true
     }
   ]
 }

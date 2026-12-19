@@ -13,7 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { AccountDeletion, type Me, MeUpdate } from '@enduva/contracts';
-import { type Database, profiles, type Transaction } from '@enduva/db';
+import { type Database, profiles, userSettings, type Transaction } from '@enduva/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 
@@ -38,6 +38,8 @@ const meColumns = {
   sex: profiles.sex,
   heightCm: profiles.heightCm,
   goals: profiles.goals,
+  preferences: { weekStart: userSettings.weekStart, units: userSettings.units, waterMl: userSettings.waterMl },
+  appleStatus: userSettings.appleStatus,
   foodSearch: profiles.foodSearch,
   locale: profiles.locale,
   localeChosen: sql<boolean>`${profiles.localeSetAt} is not null`,
@@ -70,9 +72,18 @@ async function shown(tx: Transaction, me: Me): Promise<{ readonly me: Me; readon
  * PostgreSQL allows `infinity`/`-infinity` in the `timestamptz` column, which Drizzle maps to an invalid `Date`: it is
  * sent as `null`, as `JSON.stringify` did before (`toISOString()` would throw and answer 500).
  */
-export function toMe(row: Omit<Me, 'onboardingCompletedAt'> & { onboardingCompletedAt: Date | null }): Me {
+export function toMe(
+  row: Omit<Me, 'onboardingCompletedAt' | 'appleStatus'> & { appleStatus?: Me['appleStatus'] | null } & {
+    onboardingCompletedAt: Date | null;
+  },
+): Me {
   const at = row.onboardingCompletedAt;
-  return { ...row, onboardingCompletedAt: at === null || Number.isNaN(at.getTime()) ? null : at.toISOString() };
+  const { appleStatus, ...rest } = row;
+  return {
+    ...rest,
+    ...(appleStatus ? { appleStatus } : {}),
+    onboardingCompletedAt: at === null || Number.isNaN(at.getTime()) ? null : at.toISOString(),
+  };
 }
 
 @Controller('me')
@@ -103,7 +114,11 @@ export class MeController {
   @Get()
   @Header('Cache-Control', 'no-store')
   async get(@RequestTx() tx: Transaction, @Res({ passthrough: true }) response: Response): Promise<Me> {
-    const [me] = await tx.select(meColumns).from(profiles).where(ownProfile);
+    const [me] = await tx
+      .select(meColumns)
+      .from(profiles)
+      .innerJoin(userSettings, eq(userSettings.userId, profiles.userId))
+      .where(ownProfile);
     // RLS shows only the user's own row, which the account check created: missing means it was deleted meanwhile.
     if (me === undefined) throw new ProblemException('unauthorized');
     const view = await shown(tx, toMe(me));
@@ -132,12 +147,18 @@ export class MeController {
     const userId = request.claims?.sub;
     const version = userId === undefined ? undefined : ifMatchVersion(ifMatch, userId, 'me', [WITHOUT_HEALTH_DATA]);
     if (version === undefined) throw new ProblemException('precondition_failed');
-    const { onboardingCompleted, ...fields } = parsed.data;
+    const { onboardingCompleted, clearFields, preferences, appleStatus, ...fields } = parsed.data;
+    for (const key of clearFields ?? []) {
+      if (fields[key] !== undefined) throw new ProblemException('bad_request');
+      fields[key] = null;
+    }
     // Body data is health data (task 0.13a): setting it needs the consent; clearing it doesn't.
     if (fields.heightCm !== undefined && fields.heightCm !== null) await assertHealthDataConsent(tx);
     const [me] = await tx
       .update(profiles)
       .set({
+        // Even a settings-only patch takes the profile version lock and advances its ETag.
+        timeZone: profiles.timeZone,
         ...fields,
         // A locale sent is the user's choice, also when it equals the default (#517).
         ...(fields.locale === undefined ? {} : { localeSetAt: sql`now()` }),
@@ -146,17 +167,21 @@ export class MeController {
           : {}),
       })
       .where(and(ownProfile, eq(profiles.version, version)))
-      .returning(meColumns);
+      .returning({ id: profiles.userId });
     if (me === undefined) throw new ProblemException('precondition_failed');
+    if (preferences || appleStatus) {
+      await tx
+        .update(userSettings)
+        .set({ ...preferences, appleStatus })
+        .where(eq(userSettings.userId, me.id));
+    }
     // The load model, the sex (TRIMP^exp's coefficients) and the birth date (age-based HRmax/LTHR estimates) change
     // how sessions are scored (#699): the recompute job refreshes the loads whose inputs changed and rewrites the
     // series from the start. Unchanged loads stay.
     if (fields.loadModel !== undefined || fields.sex !== undefined || fields.birthDate !== undefined) {
       await requestRecompute(tx, '-infinity');
     }
-    const view = await shown(tx, toMe(me));
-    response.setHeader('ETag', view.etag);
-    return view.me;
+    return this.get(tx, response);
   }
 
   /**

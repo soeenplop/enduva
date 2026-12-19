@@ -20703,6 +20703,12 @@
             },
             "uniqueItems": true
           },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
+          },
+          "appleStatus": {
+            "$ref": "#/components/schemas/AppleDeviceStatus"
+          },
           "foodSearch": {
             "$ref": "#/components/schemas/FoodSearchPreferences"
           },
@@ -20722,6 +20728,20 @@
           "loadModel": {
             "$ref": "#/components/schemas/LoadModel"
           },
+          "clearFields": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "displayName",
+                "birthDate",
+                "sex",
+                "heightCm"
+              ]
+            }
+          },
           "onboardingCompleted": {
             "type": "boolean",
             "const": true
@@ -20738,6 +20758,50 @@
           "weight_loss",
           "general_fitness"
         ]
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "metric",
+              "imperial"
+            ]
+          },
+          "waterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "weekStart",
+          "units",
+          "waterMl"
+        ],
+        "additionalProperties": false
+      },
+      "AppleDeviceStatus": {
+        "type": "object",
+        "properties": {
+          "healthRequested": {
+            "type": "boolean"
+          },
+          "workoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "healthRequested",
+          "workoutEnabled"
+        ],
+        "additionalProperties": false
       },
       "FoodSearchPreferences": {
         "type": "object",
@@ -23690,6 +23754,12 @@
             "items": {
               "$ref": "#/components/schemas/ProfileGoal"
             }
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/PreferencesOutput"
+          },
+          "appleStatus": {
+            "$ref": "#/components/schemas/AppleDeviceStatusOutput"
           },
           "foodSearch": {
             "$ref": "#/components/schemas/FoodSearchPreferencesOutput"
@@ -32294,6 +32364,48 @@
           "action",
           "targetUserId",
           "details"
+        ]
+      },
+      "PreferencesOutput": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "metric",
+              "imperial"
+            ]
+          },
+          "waterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "weekStart",
+          "units",
+          "waterMl"
+        ]
+      },
+      "AppleDeviceStatusOutput": {
+        "type": "object",
+        "properties": {
+          "healthRequested": {
+            "type": "boolean"
+          },
+          "workoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "healthRequested",
+          "workoutEnabled"
         ]
       },
       "FoodSearchPreferencesOutput": {

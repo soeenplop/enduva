@@ -208,7 +208,13 @@ describe.skipIf(auth === undefined)('weekly summary (e2e, local Supabase)', () =
 
     // Any day of the week gives the same week; a Sunday week start moves it.
     expect(WeeklySummary.parse((await summary(user, '2026-11-08')).body).weekStart).toBe('2026-11-02');
-    await admin.execute(sql`update app.user_settings set week_start = 7 where user_id = ${user.userId}`);
+    const profile = await http(app).get('/v1/me').set('authorization', bearer(user));
+    const saved = await http(app)
+      .patch('/v1/me')
+      .set('authorization', bearer(user))
+      .set('If-Match', profile.headers.etag!)
+      .send({ preferences: { weekStart: 7, units: 'metric', waterMl: 0 } });
+    expect(saved.status).toBe(200);
     const sunday = WeeklySummary.parse((await summary(user, '2026-11-05')).body);
     expect(sunday).toMatchObject({ weekStart: '2026-11-01', weekEnd: '2026-11-07' });
     expect(sunday.nutrition.daysLogged).toBe(3);
