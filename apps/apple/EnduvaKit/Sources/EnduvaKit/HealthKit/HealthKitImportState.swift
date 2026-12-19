@@ -110,7 +110,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     /// The anchored `vo2Max` query's position (task 1.13b).
     public var vo2maxAnchorData: Data?
     public var importedWorkouts: [UUID: ImportedWorkoutState]
-    /// Workouts matched by an anchored route page whose refresh has not finished yet (survives crashes/failures).
+    /// Workouts matched by an anchored route page, or all after a raised samples version, whose refresh has not finished yet (survives crashes/failures).
     public var pendingRouteWorkoutIds: Set<UUID>
     /// Workouts whose unconfirmed create was rejected (e.g. `consent_required`) and should be retried on next catch-up.
     public var pendingRetryWorkoutIds: Set<UUID>
@@ -126,6 +126,12 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
     /// The backfill pass's own workout anchor while it runs.
     public var backfillAnchorData: Data?
 
+    /// Version of how the import reads a workout's samples. Raising it re-reads every imported workout once and uploads
+    /// the streams that changed: 1 expands HealthKit's condensed series samples (issue #707).
+    public static let currentSamplesVersion = 1
+    /// The samples version the imported workouts were read or queued for: 0 for state saved before it.
+    public var samplesVersion: Int
+
     public init(
         workoutAnchorData: Data? = nil,
         routeAnchorData: Data? = nil,
@@ -135,7 +141,8 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         pendingRetryWorkoutIds: Set<UUID> = [],
         lastCatchUpAt: Date? = nil,
         workoutTypesVersion: Int = HealthKitImportState.currentWorkoutTypesVersion,
-        backfillAnchorData: Data? = nil
+        backfillAnchorData: Data? = nil,
+        samplesVersion: Int = HealthKitImportState.currentSamplesVersion
     ) {
         self.workoutAnchorData = workoutAnchorData
         self.routeAnchorData = routeAnchorData
@@ -146,6 +153,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         self.lastCatchUpAt = lastCatchUpAt
         self.workoutTypesVersion = workoutTypesVersion
         self.backfillAnchorData = backfillAnchorData
+        self.samplesVersion = samplesVersion
     }
 
     public init(from decoder: any Decoder) throws {
@@ -163,6 +171,7 @@ public struct HealthKitImportState: Codable, Equatable, Sendable {
         lastCatchUpAt = try container.decodeIfPresent(Date.self, forKey: .lastCatchUpAt)
         workoutTypesVersion = try container.decodeIfPresent(Int.self, forKey: .workoutTypesVersion) ?? 0
         backfillAnchorData = try container.decodeIfPresent(Data.self, forKey: .backfillAnchorData)
+        samplesVersion = try container.decodeIfPresent(Int.self, forKey: .samplesVersion) ?? 0
     }
 }
 

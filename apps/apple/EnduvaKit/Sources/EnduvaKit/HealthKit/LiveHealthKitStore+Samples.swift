@@ -2,17 +2,17 @@ import CoreLocation
 import Foundation
 import HealthKit
 
-/// Thread-safe accumulator for batched `HKWorkoutRouteQuery` callbacks under Swift 6 strict concurrency.
-private final class RouteBatchCollector: @unchecked Sendable {
+/// Thread-safe accumulator for batched query callbacks (routes, quantity series) under Swift 6 strict concurrency.
+private final class BatchCollector<Point: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var points: [HealthKitLocationPoint] = []
+    private var points: [Point] = []
     private var completed = false
 
-    func append(_ batch: [HealthKitLocationPoint]) {
+    func append(_ batch: [Point]) {
         lock.withLock { points.append(contentsOf: batch) }
     }
 
-    func finish() -> [HealthKitLocationPoint]? {
+    func finish() -> [Point]? {
         lock.withLock {
             guard !completed else { return nil }
             completed = true
@@ -137,7 +137,7 @@ extension LiveHealthKitStore {
 
     private func locations(in route: HKWorkoutRoute) async throws -> [HealthKitLocationPoint] {
         try await boundedQuery { continuation in
-            let collector = RouteBatchCollector()
+            let collector = BatchCollector<HealthKitLocationPoint>()
             let query = HKWorkoutRouteQuery(route: route) { _, batch, done, error in
                 if let error {
                     if collector.claimFailure() { continuation.resume(throwing: error) }
@@ -216,34 +216,67 @@ extension LiveHealthKitStore {
         scope: QuantityQueryScope,
         unit: HKUnit
     ) async throws -> [HealthKitQuantityPoint] {
-        let raw = try await scopedQuantitySamples(identifier, scope: scope)
-        return raw.map { HealthKitSDKConverter.quantityPoint(from: $0, unit: unit) }
-    }
-
-    private func stepCadenceSamples(scope: QuantityQueryScope) async throws -> [HealthKitQuantityPoint] {
-        let raw = try await scopedQuantitySamples(.stepCount, scope: scope)
-        return raw.compactMap(HealthKitSDKConverter.cadencePoint(fromStepSample:))
-    }
-
-    /// Queries workout-associated samples first (`HKQuery.predicateForObjects(from: workout)`), falling back to a
-    /// source- and device-scoped time-range query only when no samples were explicitly linked to the workout.
-    private func scopedQuantitySamples(
-        _ identifier: HKQuantityTypeIdentifier,
-        scope: QuantityQueryScope
-    ) async throws -> [HKQuantitySample] {
-        var fallback: (() async throws -> [HKQuantitySample])?
+        // Workout-associated samples first, falling back to a source- and device-scoped time-range query only when no
+        // samples were explicitly linked to the workout.
+        var fallback: (() async throws -> [HealthKitQuantityPoint])?
         if let predicate = scope.fallbackPredicate {
             fallback = {
                 let samples = try await self.rawQuantitySamples(identifier, predicate: predicate)
-                return HealthKitSDKConverter.filterFallbackSamples(samples, expectedDevice: scope.expectedDevice)
+                return try await self.points(
+                    of: HealthKitSDKConverter.filterFallbackSamples(samples, expectedDevice: scope.expectedDevice),
+                    identifier, predicate: predicate, unit: unit, gate: scope.gate)
             }
         }
         return try await HealthKitQuerySequence.associatedOrFallback(
             gate: scope.gate,
             associated: {
-                try await rawQuantitySamples(identifier, predicate: HKQuery.predicateForObjects(from: scope.workout))
+                let predicate = HKQuery.predicateForObjects(from: scope.workout)
+                let samples = try await rawQuantitySamples(identifier, predicate: predicate)
+                return try await points(of: samples, identifier, predicate: predicate, unit: unit, gate: scope.gate)
             },
             fallback: fallback)
+    }
+
+    private func stepCadenceSamples(scope: QuantityQueryScope) async throws -> [HealthKitQuantityPoint] {
+        let steps = try await quantitySamples(.stepCount, scope: scope, unit: .count())
+        return steps.compactMap(HealthKitSDKConverter.cadencePoint(fromSteps:))
+    }
+
+    /// The individual quantities of `samples`, which `predicate` matched. HealthKit condenses older workouts into series
+    /// samples (`count > 1`) whose own quantity is only their average or sum, minutes apart (#707).
+    private func points(
+        of samples: [HKQuantitySample],
+        _ identifier: HKQuantityTypeIdentifier,
+        predicate: NSPredicate,
+        unit: HKUnit,
+        gate: HealthKitReadCheckpoint
+    ) async throws -> [HealthKitQuantityPoint] {
+        guard samples.contains(where: { $0.count > 1 }) else {
+            return samples.map { HealthKitSDKConverter.quantityPoint(from: $0, unit: unit) }
+        }
+        try await gate()
+        let ids = Set(samples.map(\.uuid))
+        return try await boundedQuery { continuation in
+            let collector = BatchCollector<HealthKitQuantityPoint>()
+            let query = HKQuantitySeriesSampleQuery(
+                quantityType: HKQuantityType(identifier), predicate: predicate
+            ) { _, quantity, interval, sample, done, error in
+                if let error {
+                    if collector.claimFailure() { continuation.resume(throwing: error) }
+                    return
+                }
+                if let quantity, let interval, let sample, ids.contains(sample.uuid) {
+                    collector.append([
+                        HealthKitQuantityPoint(
+                            startDate: interval.start, endDate: interval.end, value: quantity.doubleValue(for: unit))
+                    ])
+                }
+                if done, let result = collector.finish() { continuation.resume(returning: result) }
+            }
+            query.includeSample = true
+            query.orderByQuantitySampleStartDate = true
+            return query
+        }
     }
 
     private func rawQuantitySamples(

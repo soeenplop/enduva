@@ -88,15 +88,12 @@ public enum HealthKitSDKConverter {
         )
     }
 
-    public static func cadencePoint(fromStepSample sample: HKQuantitySample) -> HealthKitQuantityPoint? {
-        let durationMin = sample.endDate.timeIntervalSince(sample.startDate) / 60.0
+    /// Steps counted over an interval as a cadence in steps per minute.
+    static func cadencePoint(fromSteps steps: HealthKitQuantityPoint) -> HealthKitQuantityPoint? {
+        let durationMin = steps.endDate.timeIntervalSince(steps.startDate) / 60.0
         guard durationMin > 0 else { return nil }
-        let steps = sample.quantity.doubleValue(for: .count())
         return HealthKitQuantityPoint(
-            startDate: sample.startDate,
-            endDate: sample.endDate,
-            value: steps / durationMin
-        )
+            startDate: steps.startDate, endDate: steps.endDate, value: steps.value / durationMin)
     }
 
     private static func sportKind(
