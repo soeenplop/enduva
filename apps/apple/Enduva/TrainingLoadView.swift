@@ -57,7 +57,8 @@ struct TrainingLoadView: View {
             if case .loaded(let snapshot) = model.state, !snapshot.isEmpty {
                 if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
                 let days = range.filter(snapshot.days, endingOn: .now, calendar: calendar)
-                LoadChartCard(days: days, scale: snapshot.scale)
+                LoadChartCard(days: days, scale: snapshot.scale, bands: snapshot.formBands, pending: snapshot.pending)
+                    .id(range)
                 WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: calendar), scale: snapshot.scale)
                 MethodsCard(methods: snapshot.methods, scale: snapshot.scale)
             } else {
@@ -124,6 +125,25 @@ private struct LoadChartCard: View {
     let days: [TrainingLoadDay]
     let scale: TrainingLoadScale
 
+    let bands: TrainingLoadFormBands
+    let pending: Bool
+
+    private var future: [TrainingLoadDay] {
+        guard !pending, let last = days.last, calendar.isDateInToday(last.date) else { return [] }
+        return TrainingLoadShaping.forecast(after: last, calendar: calendar)
+    }
+
+    private var selected: TrainingLoadDay? {
+        TrainingLoadShaping.selected(
+            days + future, at: cursor ?? days.last?.date, unit: .day, calendar: calendar, date: \.date) ?? days.last
+    }
+
+    private func form(_ value: Double) -> Text {
+        if value > bands.fresh { return Text("home.form.fresh").foregroundColor(.green) }
+        if value < bands.fatigued { return Text("home.form.fatigued").foregroundColor(Palette.danger) }
+        return Text("home.form.balanced").foregroundColor(Palette.primary)
+    }
+
     var body: some View {
         let names = (
             ctl: String(localized: "trainingLoad.ctl"), atl: String(localized: "trainingLoad.atl"),
@@ -131,35 +151,92 @@ private struct LoadChartCard: View {
         )
         FjordCard(spacing: 8) {
             Eyebrow(text: "trainingLoad.chart")
-            Chart(days, id: \.date) { day in
-                line(day, names.ctl, day.ctl)
-                line(day, names.atl, day.atl, dash: [6, 3])
-                line(day, names.tsb, day.tsb, dash: [2, 3])
+            if let day = selected {
+                HStack {
+                    Text(day.date, style: .date)
+                    if let last = days.last, day.date > last.date { Text("load.forecast") }
+                    Spacer()
+                    form(day.tsb)
+                }.font(.caption.weight(.semibold))
+                TrainingLoadFigures(day: day)
+            }
+            let forecast = future
+            let values = (days + forecast).flatMap { [$0.ctl, $0.atl, $0.tsb] }
+            let lower = min(values.min() ?? 0, bands.fatigued - 5)
+            let upper = max(values.max() ?? 0, bands.fresh + 5)
+            Chart {
+                band(lower, bands.fatigued, Palette.danger)
+                band(bands.fatigued, bands.fresh, Palette.primary)
+                band(bands.fresh, upper, .green)
+                ForEach(days, id: \.date) { day in
+                    line(day, names.ctl, day.ctl)
+                    line(day, names.atl, day.atl, dash: [6, 3])
+                    line(day, names.tsb, day.tsb, dash: [2, 3])
+                }
+                if let last = days.last, !forecast.isEmpty {
+                    RuleMark(x: .value("trainingLoad.day", last.date, unit: .day)).foregroundStyle(Palette.muted)
+                    ForEach([last] + forecast, id: \.date) { day in
+                        line(day, names.ctl, day.ctl, dash: [5, 4], projected: true)
+                        line(day, names.atl, day.atl, dash: [5, 4], projected: true)
+                        line(day, names.tsb, day.tsb, dash: [5, 4], projected: true)
+                    }
+                }
             }
             .chartForegroundStyleScale([
                 names.ctl: Palette.primary, names.atl: Palette.accent, names.tsb: Palette.secondary,
             ])
             .inspectChart(selection: $cursor, label: cursor == nil ? nil : summary)
-            .frame(height: 200)
+            .frame(height: 220)
+            HStack {
+                form(bands.fatigued - 1)
+                form(0)
+                form(bands.fresh + 1)
+            }.font(.caption)
+            if !forecast.isEmpty {
+                Text("load.scenario").font(.footnote).foregroundStyle(Palette.muted)
+            }
+            if let day = selected {
+                let timeline = days + forecast
+                Slider(
+                    value: Binding(
+                        get: { Double(timeline.firstIndex(of: day) ?? 0) },
+                        set: { cursor = timeline[min(Int($0), timeline.count - 1)].date }),
+                    in: 0...Double(max(1, timeline.count - 1)), step: 1
+                )
+                .disabled(timeline.count < 2)
+                .accessibilityLabel(Text("load.day"))
+                .accessibilityValue(summary)
+            }
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("trainingLoad.chart"))
         .accessibilityValue(summary)
         .accessibilityIdentifier("trainingLoad.chart")
     }
 
-    private func line(_ day: TrainingLoadDay, _ name: String, _ value: Double, dash: [CGFloat] = [])
+    private func band(_ start: Double, _ end: Double, _ color: Color) -> some ChartContent {
+        RectangleMark(yStart: .value("trainingLoad.tsb", start), yEnd: .value("trainingLoad.tsb", end)).foregroundStyle(
+            color.opacity(0.10))
+    }
+
+    private func line(
+        _ day: TrainingLoadDay, _ name: String, _ value: Double, dash: [CGFloat] = [], projected: Bool = false
+    )
         -> some ChartContent
     {
-        LineMark(x: .value("trainingLoad.day", day.date, unit: .day), y: .value(name, value))
-            .foregroundStyle(by: .value("trainingLoad.series", name))
-            .lineStyle(StrokeStyle(lineWidth: 2, dash: dash))
-            .interpolationMethod(.monotone)
+        LineMark(
+            x: .value("trainingLoad.day", day.date, unit: .day), y: .value(name, value),
+            series: .value("trainingLoad.series", name + (projected ? "-forecast" : ""))
+        )
+        .foregroundStyle(by: .value("trainingLoad.series", name))
+        .lineStyle(StrokeStyle(lineWidth: 2, dash: dash))
+        .opacity(projected ? 0.65 : 1)
+        .interpolationMethod(.linear)
     }
 
     private var summary: Text {
         guard
-            let day = TrainingLoadShaping.selected(days, at: cursor, unit: .day, calendar: calendar, date: \.date)
+            let day = selected
         else { return Text("chart.empty") }
         let formattedDate = day.date.formatted(date: .abbreviated, time: .omitted)
         let ctl = Int(day.ctl.rounded())

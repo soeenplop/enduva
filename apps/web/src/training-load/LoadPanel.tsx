@@ -1,9 +1,11 @@
+import { useState } from 'react';
+import { formState, formBands } from '@enduva/domain';
 import { InteractiveBarChart, InteractiveLineChart } from '../charts';
 import type { ThresholdKey } from '@enduva/api-client';
 import { type Day, dayDate } from '../activities/time';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { type Box, loadLines, type LoadView, type Metric, metrics, weeklyLoad } from './model';
+import { type Box, restForecast, loadLines, type LoadView, type Metric, metrics, weeklyLoad } from './model';
 
 const LINES: Box = { width: 640, height: 180, left: 40, right: 12, top: 10, bottom: 24 };
 
@@ -32,6 +34,14 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const last = view.days.at(-1);
+  const [selection, select] = useState<number | null>(null);
+  const future = restForecast(view, to);
+  const days = [...view.days, ...future];
+  const selected = days.find((d) => dayDate(d.date).getTime() === selection) ?? last;
+  const bands = view.formBands ?? formBands(view.model === 'tss' ? 'tss' : 'trimp');
+  const labels = { fresh: m.today_form_fresh, balanced: m.today_form_balanced, fatigued: m.today_form_fatigued };
+  const colors = { fresh: '#169660', balanced: 'var(--enduva-color-primary)', fatigued: '#dc6648' };
+  const zones = ['fatigued', 'balanced', 'fresh'] as const;
   return (
     <>
       {view.pending && (
@@ -39,10 +49,15 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
           {m.load_pending()}
         </p>
       )}
-      {last === undefined ? (
+      {last === undefined || !selected ? (
         <p className="rounded-md border border-border bg-surface-muted p-4 text-body-md text-muted">{m.load_empty()}</p>
       ) : (
         <>
+          <div className="flex flex-wrap gap-2 text-small font-semibold">
+            {selected.date > to && <span>{m.load_forecast()}</span>}
+            <time dateTime={selected.date}>{date.format(dayDate(selected.date))}</time>
+            <span>· {labels[formState(selected.tsb, bands)]()}</span>
+          </div>
           <dl className="flex flex-wrap gap-x-6 gap-y-1">
             {metrics.map((metric) => (
               <div key={metric} className="flex items-center gap-2">
@@ -58,11 +73,41 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
                   }}
                 />
                 <dt className="text-small text-muted">{metricName[metric]()}</dt>
-                <dd className="font-headline text-lead font-bold tabular-nums">{number.format(last[metric])}</dd>
+                <dd className="font-headline text-lead font-bold tabular-nums">{number.format(selected[metric])}</dd>
               </div>
             ))}
           </dl>
-          <LoadChart view={view} from={from} to={to} date={date} number={number} />
+          <LoadChart
+            view={{ ...view, days }}
+            from={from}
+            to={to}
+            date={date}
+            number={number}
+            select={select}
+            colors={colors}
+          />
+          <input
+            className="w-full accent-primary"
+            type="range"
+            min={0}
+            max={days.length - 1}
+            aria-label={m.load_day()}
+            aria-valuetext={date.format(dayDate(selected.date))}
+            value={days.indexOf(selected)}
+            onChange={(event) => select(dayDate(days[event.currentTarget.valueAsNumber]!.date).getTime())}
+          />
+          <div className="flex flex-wrap gap-3 text-small">
+            TSB
+            {zones.map((zone) => (
+              <span key={zone}>
+                <span aria-hidden="true" style={{ color: colors[zone] }}>
+                  ●{' '}
+                </span>
+                {labels[zone]()}
+              </span>
+            ))}
+          </div>
+          {future.length > 0 && <p className="text-small text-muted">{m.load_scenario()}</p>}
           <WeeklyBars view={view} from={from} to={to} date={date} number={number} />
         </>
       )}
@@ -91,9 +136,19 @@ interface ChartProps {
   readonly number: Intl.NumberFormat;
 }
 
-function LoadChart({ view, from, to, date, number }: ChartProps) {
-  const lines = loadLines(view.days, from, to, LINES);
-  const last = view.days.at(-1)!;
+function LoadChart({
+  view,
+  from,
+  to,
+  date,
+  number,
+  select,
+  colors,
+}: ChartProps & { select: (x: number) => void; colors: Record<'fresh' | 'balanced' | 'fatigued', string> }) {
+  const end = view.days.at(-1)!.date;
+  const lines = loadLines(view.days, from, end, LINES);
+  const last = view.days.findLast((d) => d.date <= to)!;
+  const { fresh, fatigued } = view.formBands ?? formBands(view.model === 'tss' ? 'tss' : 'trimp');
   const ticks = lines.yTicks.map((t) => t.value);
   const x = (day: Day) => dayDate(day).getTime();
   return (
@@ -113,15 +168,24 @@ function LoadChart({ view, from, to, date, number }: ChartProps) {
         formatValue: (v: number) => number.format(v),
         showPoints: view.days.length === 1,
       }))}
-      xDomain={[x(from), x(to)]}
-      yDomain={[Math.min(...ticks), Math.max(...ticks)]}
+      xDomain={[x(from), x(end)]}
+      onActiveXChange={(value) => {
+        if (value !== null) select(value);
+      }}
+      {...(end > to ? { forecastFrom: x(to) } : {})}
+      bands={[
+        { low: Math.min(...ticks, fatigued - 5), high: fatigued, color: colors.fatigued },
+        { low: fatigued, high: fresh, color: colors.balanced },
+        { low: fresh, high: Math.max(...ticks, fresh + 5), color: colors.fresh },
+      ]}
+      yDomain={[Math.min(...ticks, fatigued - 5), Math.max(...ticks, fresh + 5)]}
       yTicks={ticks}
       xTicks={[
         { value: x(from), label: date.format(x(from)), anchor: 'start' },
-        { value: x(to), label: date.format(x(to)), anchor: 'end' },
+        { value: x(end), label: date.format(x(end)), anchor: 'end' },
       ]}
       formatYTick={(v) => number.format(v)}
-      formatTooltipHeading={(v) => date.format(v)}
+      formatTooltipHeading={(v) => (v > x(to) ? m.load_forecast() + ' · ' + date.format(v) : date.format(v))}
       emphasizeZero
     />
   );

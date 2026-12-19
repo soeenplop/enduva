@@ -1,3 +1,4 @@
+import { decayFactor, CTL_DAYS, ATL_DAYS } from '@enduva/domain';
 import type { ThresholdKey, TrainingLoad } from '@enduva/api-client';
 import { addDays, type Day, dayDate, daysBetween, weekStart } from '../activities/time';
 
@@ -95,4 +96,17 @@ export function loadLines(days: readonly LoadDay[], from: Day, to: Day, box: Box
     zeroY: yOf(0),
     xOf,
   };
+}
+
+/** Future points are display-only and never enter weekly totals. */
+export function restForecast(view: LoadView, today: Day): LoadDay[] {
+  const last = view.days.at(-1);
+  if (view.pending || !last || last.date !== today) return [];
+  let { ctl, atl } = last;
+  return Array.from({ length: 14 }, (_, index) => {
+    const tsb = ctl - atl;
+    ctl *= 1 - decayFactor(CTL_DAYS);
+    atl *= 1 - decayFactor(ATL_DAYS);
+    return { date: addDays(today, index + 1), load: 0, ctl, atl, tsb };
+  });
 }

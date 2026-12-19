@@ -215,6 +215,13 @@ absolute TSB thresholds scale with the active model (`formBands(model)`):
 `training.loadModel`; AI context blocks and coach tool descriptions carry `scale` (`TRIMP^exp` or `TSS`); and Today,
 the weekly review and the training-load views on web and iOS label values with their unit (`TRIMP` vs `TSS`).
 
+### Interactive load forecast
+
+When the series reaches today and no recalculation is pending, the chart extends it by 14 local calendar
+days at zero load. Each day starts with the previous closing CTL minus ATL and uses the same span weights.
+These points are display-only. The dated readout and slider include the forecast, while weekly totals and
+initial selection use recorded data. Background colours apply only to form on the active model's scale.
+
 ### Lock ordering and stream-revision guards
 
 Sync push, stream uploads (`PUT /v1/activities/:id/streams`) and the recompute worker (including `workout_load_backfill`

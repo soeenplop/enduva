@@ -61,6 +61,8 @@ export interface InteractiveLineChartProps {
   readonly invertY?: boolean;
   /** Draws the `y = 0` tick line solid instead of dashed (e.g. TSB form balance). */
   readonly emphasizeZero?: boolean;
+  readonly forecastFrom?: number;
+  readonly bands?: readonly { low: number; high: number; color: string }[];
   /** Controlled active X coordinate for linked crosshairs across multiple charts. */
   readonly activeX?: number | null;
   readonly onActiveXChange?: (nextX: number | null) => void;
@@ -158,6 +160,8 @@ export function InteractiveLineChart({
   svgClassName = 'w-full',
   invertY = false,
   emphasizeZero = false,
+  forecastFrom,
+  bands,
   activeX: controlledActiveX,
   onActiveXChange,
   enableZoom = false,
@@ -387,6 +391,29 @@ export function InteractiveLineChart({
         }}
         onKeyDown={onKeyDown}
       >
+        {bands?.map((band) => (
+          <rect
+            aria-hidden="true"
+            key={band.low}
+            x={margins.left}
+            width={layout.plotW}
+            y={Math.min(layout.yToPx(band.high), layout.yToPx(band.low))}
+            height={Math.abs(layout.yToPx(band.low) - layout.yToPx(band.high))}
+            fill={band.color}
+            opacity={0.1}
+          />
+        ))}
+        {forecastFrom !== undefined && (
+          <line
+            aria-hidden="true"
+            x1={layout.xToPx(forecastFrom)}
+            x2={layout.xToPx(forecastFrom)}
+            y1={margins.top}
+            y2={layout.baselineY}
+            stroke="currentColor"
+            opacity={0.5}
+          />
+        )}
         {yTicks.map((tickValue) => {
           const y = layout.yToPx(tickValue);
           const isZero = emphasizeZero && tickValue === 0;
@@ -413,7 +440,14 @@ export function InteractiveLineChart({
             {areaPath !== null && <path d={areaPath} fill={s.areaFill} />}
             {linePath !== '' && (
               <path
-                d={linePath}
+                d={
+                  forecastFrom === undefined
+                    ? linePath
+                    : plotted
+                        .filter((p) => p.point.x <= forecastFrom)
+                        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.px} ${p.py}`)
+                        .join(' ')
+                }
                 fill="none"
                 stroke={s.color}
                 strokeWidth={s.strokeWidth ?? 2}
@@ -421,6 +455,19 @@ export function InteractiveLineChart({
                 strokeDasharray={s.strokeDasharray}
                 strokeLinejoin="round"
                 strokeLinecap="round"
+              />
+            )}
+            {forecastFrom !== undefined && (
+              <polyline
+                points={plotted
+                  .filter((p) => p.point.x >= forecastFrom)
+                  .map((p) => `${p.px},${p.py}`)
+                  .join(' ')}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={s.strokeWidth ?? 2}
+                strokeDasharray="5 4"
+                opacity={0.7}
               />
             )}
             {s.showPoints &&

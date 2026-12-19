@@ -128,6 +128,19 @@ public enum TrainingLoadRange: String, CaseIterable, Sendable {
 }
 
 public enum TrainingLoadShaping {
+    /// Zero-load scenario. The first projected form uses the last recorded closing state.
+    public static func forecast(after last: TrainingLoadDay, calendar: Calendar) -> [TrainingLoadDay] {
+        var ctl = last.ctl
+        var atl = last.atl
+        return (1...14).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: last.date) else { return nil }
+            let tsb = ctl - atl
+            ctl *= 41.0 / 43.0
+            atl *= 0.75
+            return TrainingLoadDay(date: date, load: 0, ctl: ctl, atl: atl, tsb: tsb)
+        }
+    }
+
     /// Match Swift Charts calendar bins, including short and long daylight-saving days.
     public static func selected<Item>(
         _ items: [Item], at cursor: Date?, unit: Calendar.Component, calendar: Calendar, date: KeyPath<Item, Date>

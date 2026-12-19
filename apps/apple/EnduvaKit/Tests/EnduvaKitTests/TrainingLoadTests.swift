@@ -15,6 +15,21 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
 }
 
 @Suite struct TrainingLoadTests {
+    @Test func forecastKeepsCalendarDaysAndUsesPriorForm() {
+        var local = calendar
+        local.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let last = TrainingLoadDay(
+            date: TrainingLoadShaping.day("2026-03-28", calendar: local)!, load: 90, ctl: 43, atl: 80, tsb: 3)
+        let future = TrainingLoadShaping.forecast(after: last, calendar: local)
+        #expect(future.count == 14)
+        #expect(future[0].ctl == 41)
+        #expect(future[0].atl == 60)
+        #expect(future[0].tsb == -37)
+        #expect(future[1].tsb == -19)
+        #expect(future.allSatisfy { $0.load == 0 })
+        #expect(TrainingLoadShaping.apiDay(future[13].date, calendar: local) == "2026-04-11")
+    }
+
     @Test func selectionUsesContainingPeriodAndLeavesGapsEmpty() {
         let days = [day("2026-11-23", load: 1), day("2026-11-30", load: 2)]
         let weeks = TrainingLoadShaping.weekly(days, calendar: calendar)
