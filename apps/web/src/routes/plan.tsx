@@ -4,15 +4,17 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { controlClass, primaryButton, secondaryButton, useHydrated } from '../components/form';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { subscribeToToday } from '../components/Today';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { AdaptationNote } from '../plan/AdaptationNote';
 import { updatePlanSession } from '../plan/plan.functions';
 import { planWeekQuery } from '../plan/queries';
 import { sessionIcon, sessionName, targetLine } from '../plan/session';
-import { addDays, dayLabel, isDay, localToday, mondayOf, weekDays } from '../plan/week';
+import { usePreferences } from '../profile/queries';
+import { addDays, dayLabel, isDay, localToday, calendarStart, neighbourWeek, weekDays } from '../plan/week';
 import { leaveOnSessionError, settle } from '../strength/queries';
 
 export interface PlanSearch {
@@ -24,7 +26,7 @@ export interface PlanSearch {
 export const Route = createFileRoute('/plan')({
   validateSearch: (search: Record<string, unknown>): PlanSearch => {
     const week = search['week'];
-    return isDay(week) ? { week: mondayOf(week) } : {};
+    return isDay(week) ? { week } : {};
   },
   beforeLoad: ({ context, location }) => {
     if (context.viewer === null) throw redirect({ to: '/sign-in', search: { redirect: location.href } });
@@ -41,7 +43,9 @@ function PlanPage() {
   const { userId } = Route.useRouteContext();
   const search = Route.useSearch();
   const today = useToday();
-  const monday = search.week ?? (today === null ? null : mondayOf(today));
+  const weekStart = usePreferences(userId)?.weekStart ?? 1;
+  const day = search.week ?? today;
+  const monday = day === null ? null : calendarStart(day, weekStart);
   return (
     <>
       <PageHeader
@@ -75,26 +79,12 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
   return (
     <>
       <nav aria-label={m.plan_week_nav()} className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/plan"
-          search={{ week: addDays(monday, -7) }}
-          aria-label={m.plan_week_previous()}
-          className={`${secondaryButton} size-11 p-0`}
-        >
-          <Icon name="chevronLeft" />
-        </Link>
-        <Link
-          to="/plan"
-          search={{ week: addDays(monday, 7) }}
-          aria-label={m.plan_week_next()}
-          className={`${secondaryButton} size-11 p-0`}
-        >
-          <Icon name="chevronRight" />
-        </Link>
+        <WeekStep week={neighbourWeek(monday, -1)} label={m.plan_week_previous()} icon="chevronLeft" />
+        <WeekStep week={neighbourWeek(monday, 1)} label={m.plan_week_next()} icon="chevronRight" />
         <h2 className="text-lead font-bold" aria-live="polite">
           {range}
         </h2>
-        {today !== null && mondayOf(today) !== monday && (
+        {today !== null && !weekDays(monday).includes(today) && (
           <Link to="/plan" search={{}} className={`${secondaryButton} ml-auto min-h-11`}>
             {m.plan_week_current()}
           </Link>
@@ -109,19 +99,39 @@ function Week({ userId, monday, today }: Readonly<{ userId: string; monday: stri
             <p className="text-muted">{m.plan_empty_body()}</p>
           </div>
         ) : (
-          <ol className="flex flex-col gap-4">
-            {weekDays(monday).map((day) => (
-              <Day
-                key={day}
-                userId={userId}
-                day={day}
-                today={day === today}
-                sessions={week.sessions.filter((s) => s.date === day)}
-              />
+          <>
+            {week.adaptations.map((adaptation) => (
+              <AdaptationNote key={adaptation.id} adaptation={adaptation} />
             ))}
-          </ol>
+            <ol className="flex flex-col gap-4">
+              {weekDays(monday).map((day) => (
+                <Day
+                  key={day}
+                  userId={userId}
+                  day={day}
+                  today={day === today}
+                  sessions={week.sessions.filter((s) => s.date === day)}
+                />
+              ))}
+            </ol>
+          </>
         ))}
     </>
+  );
+}
+
+/** A step to the previous or next week; a disabled button at the first or last supported week (#604). */
+function WeekStep({ week, label, icon }: Readonly<{ week: string | undefined; label: string; icon: IconName }>) {
+  if (week === undefined)
+    return (
+      <button type="button" disabled aria-label={label} className={`${secondaryButton} size-11 p-0 opacity-60`}>
+        <Icon name={icon} />
+      </button>
+    );
+  return (
+    <Link to="/plan" search={{ week }} aria-label={label} className={`${secondaryButton} size-11 p-0`}>
+      <Icon name={icon} />
+    </Link>
   );
 }
 

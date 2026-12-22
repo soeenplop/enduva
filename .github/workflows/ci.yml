@@ -151,13 +151,17 @@ jobs:
         if: env.E2E_WEB == 'true'
         with:
           version: 3.2.0
-      # Auth, Mailpit, the database and its pooler, and Storage (the API's data export test) are what the tests use;
-      # the rest stays off.
-      - name: Start the local Supabase stack
+      # The stacks' host ports (supabase/config.toml 54320-54329, the application database 54340) lie in Linux's
+      # ephemeral range, so an outgoing connection could hold one and `docker` fails with "address already in use".
+      # Reserving them keeps the kernel from handing them out.
+      - name: Reserve the local stacks' ports
         if: env.E2E_WEB == 'true'
-        run: |
-          pnpm --filter @enduva/db db:keys
-          supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54349
+      # The application database (db/compose.yaml: bootstrap, migrations, seed) and, from the Supabase stack, Auth,
+      # Mailpit and Storage with its buckets (ADR-0010); the rest of the Supabase stack stays off.
+      - name: Start the local stacks
+        if: env.E2E_WEB == 'true'
+        run: pnpm --filter @enduva/db db:start
       # The browser build is the one the pinned playwright-core expects.
       - name: Install Chromium and its system dependencies
         run: pnpm --filter @enduva/web exec playwright-core install --with-deps --only-shell chromium
@@ -174,14 +178,15 @@ jobs:
           pnpm turbo run test:e2e "${filters[@]}"
       # The default local stack uses Cloudflare's always-pass Turnstile secret, which accepts every token (#145).
       # Restarting it sequentially with the always-fail secret verifies server-side token rejection without running two
-      # Supabase stacks on the same ports.
+      # Supabase stacks on the same ports. The application database keeps running.
       - name: Captcha rejection E2E (Turnstile always-fail secret)
         if: env.E2E_WEB == 'true'
         run: pnpm --filter @enduva/web test:e2e:captcha-fail --replace-running
 
-  # Isolated bootstrap check (0.12b): a fresh local Supabase stack applies every migration from scratch (plus the
-  # synthetic seed), then the cross-tenant suite and the rest of the database integration tests run against it.
-  # Required check (lead decision on PR #147).
+  # Isolated bootstrap check (0.12b, ADR-0010): a fresh plain Postgres gets the roles (db/bootstrap.sql), every
+  # migration from scratch and the synthetic seed through the migration runner, then the Drizzle check, the
+  # cross-tenant suite and the rest of the database integration tests run against it (the schema test compares the
+  # migrated schema with src/schema). The job keeps its name: it is a required check (lead decision on PR #147).
   # Skipped on PRs that don't touch the migrations or the db package (see `changes`).
   supabase-bootstrap:
     name: supabase-bootstrap
@@ -195,19 +200,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 3.2.0
       # Needs the history back to the merge base with main, hence the full fetch.
       - name: Merged migrations are unchanged
         run: |
           git fetch --no-tags origin main
           tools/check-migrations-immutable.sh FETCH_HEAD
-      # The suite needs the database, its pooler, Auth (JWKS) and the Data API behind Kong; the rest stays off.
-      - name: Start a fresh local Supabase stack (all migrations, then the seed)
-        run: |
-          pnpm --filter @enduva/db db:keys
-          supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,storage-api
+      - name: Start a fresh application database (bootstrap, all migrations, then the seed)
+        run: pnpm --filter @enduva/db db:postgres
+      - name: Drizzle schema and snapshots agree
+        run: pnpm --filter @enduva/db db:check
       - name: Cross-tenant suite and database integration tests
         run: pnpm --filter @enduva/db test:integration
 
@@ -278,7 +279,7 @@ jobs:
   # One macOS runner for the Xcode project (0.11a): build the iPhone app, which embeds and so also builds the Watch
   # app, run its unit tests and EnduvaKit's on the iOS simulator (see apps/apple/README.md, "Watch tests"), then the
   # checks that need Xcode (scripts/lint.sh assets). swift-format and SwiftLint run in apple-lint. The apps target
-  # iOS/watchOS 27, so this needs Xcode 27.2 (XCODE_VERSION).
+  # iOS/watchOS 27, so this needs Xcode 27.2 or newer (XCODE_VERSIONS, in order of preference).
   # Runner (docs/runbooks/apple-ci.md): pushes and pull requests from this repository run on the owner's self-hosted
   # Mac (mac-runner labels); fork pull requests always run on the GitHub-hosted `xcode-27` image, and so does
   # everything while the repository variable APPLE_SELF_HOSTED is 'false' (set it when the Mac is offline).
@@ -295,7 +296,8 @@ jobs:
         && fromJSON('["self-hosted","macOS","ARM64","mac-runner"]') || 'xcode-27' }}
     timeout-minutes: 45
     env:
-      XCODE_VERSION: '27.2'
+      # Accepted Xcode versions, preferred first: the self-hosted Mac has 27.3, the hosted `xcode-27` image 27.2.
+      XCODE_VERSIONS: '27.3 27.2'
     defaults:
       run:
         working-directory: apps/apple
@@ -305,18 +307,20 @@ jobs:
           persist-credentials: false
       # The hosted image has /Applications/Xcode_<version>.app; on the self-hosted Mac, any installed Xcode of that
       # version counts (e.g. /Applications/Xcode.app).
-      - name: Select Xcode ${{ env.XCODE_VERSION }}
+      - name: Select Xcode (${{ env.XCODE_VERSIONS }})
         run: |
-          for app in "/Applications/Xcode_$XCODE_VERSION.app" /Applications/Xcode*.app; do
-            [ -d "$app/Contents/Developer" ] || continue
-            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
-            if [ "$version" = "$XCODE_VERSION" ]; then
-              echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-              echo "Using $app"
-              exit 0
-            fi
+          for wanted in $XCODE_VERSIONS; do
+            for app in "/Applications/Xcode_$wanted.app" /Applications/Xcode*.app; do
+              [ -d "$app/Contents/Developer" ] || continue
+              version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+              if [ "$version" = "$wanted" ]; then
+                echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+                echo "Using $app ($version)"
+                exit 0
+              fi
+            done
           done
-          echo "::error::No Xcode $XCODE_VERSION in /Applications on runner $RUNNER_NAME. Install it there."
+          echo "::error::No Xcode in /Applications on runner $RUNNER_NAME matches $XCODE_VERSIONS. Install one there."
           exit 1
       - name: Toolchain versions
         run: |

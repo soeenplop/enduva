@@ -29,7 +29,11 @@ export const getLoadView = createServerFn({ method: 'GET' })
       await dropSession();
       return null;
     }
-    if (load.status === 200 && thresholds.status === 200) return { ...load.data, estimated: thresholds.data.estimated };
+    if (load.status === 200 && thresholds.status === 200) {
+      const { hrMax, hrRest, lthr, thresholdSpeedMps, cssMps } = thresholds.data.values;
+      const hasThresholds = [hrMax, hrRest, lthr, thresholdSpeedMps, cssMps].some((value) => value !== null);
+      return { ...load.data, estimated: thresholds.data.estimated, hasThresholds };
+    }
     console.error('GET /v1/training-load or /v1/me/thresholds failed', load.status, thresholds.status);
     throw new Error('Training load unavailable');
   });

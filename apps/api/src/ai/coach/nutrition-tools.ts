@@ -109,7 +109,7 @@ async function findFood(ctx: ToolContext, food: z.output<typeof FoodRef>) {
     if (rows[0] === undefined) throw new ToolInputError('Unknown food');
     return rows[0];
   }
-  const found = await FOOD_DATASETS[food.source].find(ctx.catalog ?? ctx.tx, food.ref, sql`${ctx.locale}::text`);
+  const found = await FOOD_DATASETS[food.source].find(ctx.tx, food.ref, sql`${ctx.locale}::text`);
   if (found === undefined) throw new ToolInputError('Unknown food');
   return { name: found.name, basis: found.basis, nutrients: found.nutrients };
 }
@@ -219,7 +219,7 @@ const dayTotals = (day: Pick<LoggedDay, 'kcal' | 'protein' | 'carbs' | 'fat'>) =
 
 const getNutritionDays = defineTool({
   name: 'get_nutrition_days',
-  description: `Nutrition per day for one day (from = to) or a range of at most ${NUTRITION_RANGE_DAYS} days: the day’s target, what is logged and what is left of the target (negative: over it), in energyKcal and in g of protein, carbohydrate and fat, with the number of entries and meals logged, and the average of the days with an entry. \`unknown\` names nutrients that some of the day’s entries don’t have: then more was eaten than logged, and less is left. Without a target, \`missingForTarget\` names what the user hasn’t entered.`,
+  description: `Nutrition per day for one day (from = to) or a range of at most ${NUTRITION_RANGE_DAYS} days: the day’s target, what is logged and what is left of the target (negative: over it), in energyKcal and in g of protein, carbohydrate and fat, with the number of entries and meals logged, and the average of the days with an entry. \`unknown\` names nutrients that some of the day’s entries (in the average: of any logged day’s entries) don’t have: then more was eaten than logged, and less is left. Without a target, \`missingForTarget\` names what the user hasn’t entered.`,
   consent: 'ai_nutrition',
   input: z.object({ from: date, to: date }),
   run: async (ctx, input) => {
@@ -261,6 +261,8 @@ const getNutritionDays = defineTool({
     }
     const mean = (key: 'kcal' | 'protein' | 'carbs' | 'fat') =>
       logged.reduce((sum, day) => sum + day[key], 0) / logged.length;
+    // The average undercounts what any of its days undercounts (#630).
+    const unknown = [...new Set(logged.flatMap((day) => day.unknown))].toSorted();
     return {
       days,
       averageOfLoggedDays:
@@ -269,6 +271,7 @@ const getNutritionDays = defineTool({
           : {
               days: logged.length,
               ...dayTotals({ kcal: mean('kcal'), protein: mean('protein'), carbs: mean('carbs'), fat: mean('fat') }),
+              ...(unknown.length === 0 ? {} : { unknown }),
             },
     };
   },
@@ -281,7 +284,7 @@ const searchFoods = defineTool({
   consent: 'ai_nutrition',
   input: z.object({ query: z.string().trim().min(1).max(100).describe('A food name, in the user’s language') }),
   run: async (ctx, input) => {
-    const foods = await matchingFoods(ctx.tx, searchTermOf(input.query), sql`${ctx.locale}::text`, ctx.catalog);
+    const foods = await matchingFoods(ctx.tx, searchTermOf(input.query), sql`${ctx.locale}::text`);
     return {
       foods: foods.slice(0, FOOD_RESULTS).map((f) => ({
         source: f.source,

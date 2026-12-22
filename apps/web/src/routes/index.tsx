@@ -27,7 +27,7 @@ function Home() {
           {m.sign_out_not_confirmed()}
         </p>
       )}
-      {viewer ? <Today /> : <Welcome />}
+      {viewer ? <Today userId={viewer.id} /> : <Welcome />}
     </>
   );
 }

@@ -2,8 +2,7 @@ import { consentVersions, Me, PROBLEM_CONTENT_TYPE, Problem } from '@enduva/cont
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import { API_URL, localAuth, newUser as createUser, removeTestUser, type Session } from './local-supabase.js';
 import { createTestApp, http, logCapture, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -26,10 +25,9 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
     if (auth === undefined) return;
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         LOG_LEVEL: 'info',
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
       { logDestination: logs },
     );
@@ -37,7 +35,7 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const get = (user: Session) => http(app).get('/v1/me').set('authorization', `Bearer ${user.accessToken}`);
@@ -59,6 +57,36 @@ describe.skipIf(auth === undefined)(`/v1/me (e2e, local Supabase${auth ? '' : ':
           .send({ granted: true, consentVersion: consentVersions.health_data, source: 'web' })
       ).status,
     ).toBe(200);
+
+  it('keeps preferences and the last phone report conditional and account scoped', async () => {
+    const user = await newUser();
+    const before = await get(user);
+    const preferences = { weekStart: 7, units: 'imperial', waterMl: 1800 };
+    const appleStatus = { healthRequested: true, workoutEnabled: false };
+    expect(before.body.appleStatus).toBeUndefined();
+    expect((await patch(user, { preferences, appleStatus }, before.headers.etag)).status).toBe(200);
+    expect((await patch(user, { preferences }, before.headers.etag)).status).toBe(412);
+    const saved = await get(user);
+    expect(saved.body).toMatchObject({ preferences, appleStatus });
+    expect((await patch(user, { preferences: { ...preferences, waterMl: -1 } }, saved.headers.etag)).status).toBe(400);
+    expect((await get(await newUser())).body.appleStatus).toBeUndefined();
+  });
+
+  it('accepts explicit clears from optional-only encoders and rejects ambiguous updates', async () => {
+    const user = await newUser();
+    const before = await get(user);
+    const set = await patch(
+      user,
+      { displayName: 'Synthetic', sex: 'female', birthDate: '1999-02-01' },
+      before.headers.etag,
+    );
+    const clearFields = ['displayName', 'sex', 'birthDate'];
+    expect((await patch(user, { clearFields, sex: 'male' }, set.headers.etag)).status).toBe(400);
+    expect((await patch(user, { clearFields: ['role'] }, set.headers.etag)).status).toBe(400);
+    const cleared = await patch(user, { clearFields }, set.headers.etag);
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ displayName: null, sex: null, birthDate: null });
+  });
 
   it('updates the profile with If-Match and returns it with the next ETag', async () => {
     const user = await newUser();

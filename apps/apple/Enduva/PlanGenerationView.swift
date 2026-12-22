@@ -2,8 +2,8 @@ import EnduvaKit
 import SwiftUI
 
 /// "Create plan" (#652): the choices for an AI plan, then the generated plan by week to keep, or to discard and try
-/// again. The API saves the plan as it generates it, so the sheet can't be swiped away while a plan is on screen:
-/// keeping or discarding it is the way out.
+/// again. The API saves the plan as a draft (#695) that only this sheet shows until it is kept, so the sheet can be
+/// closed at any time; on the next visit it offers to continue with the draft or discard it.
 struct PlanGenerationView: View {
     @State private var model: PlanGenerationModel
     let consents: ConsentsModel?
@@ -19,7 +19,9 @@ struct PlanGenerationView: View {
     var body: some View {
         NavigationStack {
             CardPage {
-                if let plan = model.plan {
+                if case .resume(let draft, let discarding) = model.phase {
+                    resumeCard(draft, discarding: discarding)
+                } else if let plan = model.plan {
                     PlanDraftView(plan: plan)
                     actions(plan)
                 } else {
@@ -32,14 +34,36 @@ struct PlanGenerationView: View {
             .navigationTitle(Text("plan.create.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if model.plan == nil {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("plan.create.cancel") { dismiss() }.disabled(model.isBusy)
-                    }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("plan.create.cancel") { dismiss() }.disabled(model.isBusy)
+                        .accessibilityIdentifier("plan.create.cancel")
                 }
             }
         }
-        .interactiveDismissDisabled(model.plan != nil || model.isBusy)
+        .interactiveDismissDisabled(model.isBusy)
+        .task { await model.load() }
+    }
+
+    private func resumeCard(_ draft: GeneratedPlan, discarding: Bool) -> some View {
+        FjordCard(spacing: 8) {
+            CardTitle(text: "plan.create.resume.title")
+            Text("plan.create.resume.text \(draft.name)").font(.subheadline).foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("plan.create.resume")
+            Button("plan.create.resume.continue") { model.continueDraft() }
+                .buttonStyle(.fjordPrimary)
+                .accessibilityIdentifier("plan.create.resume.continue")
+            Button("plan.create.discard") { Task { await model.discard() } }
+                .buttonStyle(.fjordSecondary)
+                .accessibilityIdentifier("plan.create.resume.discard")
+            if model.discardFailed {
+                Text("plan.create.discardFailed").font(.footnote).foregroundStyle(Palette.danger)
+            }
+            if discarding {
+                discardingRow
+            }
+        }
+        .disabled(model.isBusy)
     }
 
     private var generateCard: some View {
@@ -71,11 +95,16 @@ struct PlanGenerationView: View {
 
     private func actions(_ plan: GeneratedPlan) -> some View {
         FjordCard(spacing: 8) {
+            Text("plan.create.draftNote").font(.footnote).foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
             Text("plan.create.note").font(.footnote).foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Button("plan.create.keep") {
-                keep(plan)
-                dismiss()
+                Task {
+                    guard let kept = await model.keep() else { return }
+                    keep(kept)
+                    dismiss()
+                }
             }
             .buttonStyle(.fjordPrimary)
             .accessibilityIdentifier("plan.create.keep")
@@ -88,16 +117,31 @@ struct PlanGenerationView: View {
             if model.discardFailed {
                 Text("plan.create.discardFailed").font(.footnote).foregroundStyle(Palette.danger)
             }
-            if case .discarding = model.phase {
+            if model.keepFailed {
+                Text("plan.create.keepFailed").font(.footnote).foregroundStyle(Palette.danger)
+                    .accessibilityIdentifier("plan.create.keepFailed")
+            }
+            if case .keeping = model.phase {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("plan.create.discarding").font(.footnote).foregroundStyle(Palette.muted)
+                    Text("plan.create.keeping").font(.footnote).foregroundStyle(Palette.muted)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("plan.create.discarding")
+            }
+            if case .discarding = model.phase {
+                discardingRow
             }
         }
         .disabled(model.isBusy)
+    }
+
+    private var discardingRow: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text("plan.create.discarding").font(.footnote).foregroundStyle(Palette.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("plan.create.discarding")
     }
 
     static func text(_ problem: PlanGenerationProblem) -> LocalizedStringKey {

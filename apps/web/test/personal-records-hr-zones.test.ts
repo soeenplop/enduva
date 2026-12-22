@@ -107,7 +107,7 @@ describe('PersonalRecordsPanel', () => {
     );
     expect(html).toContain('Fastest 5 km');
     expect(html).toContain('19:42');
-    expect(html).toContain('3:56 /km');
+    expect(html).toContain('3:56 min/km');
     expect(html).toContain('/endurance/00000000-0000-4000-8000-000000000001');
     expect(html).toContain('Longest distance');
     expect(html).toContain('64.5 km');

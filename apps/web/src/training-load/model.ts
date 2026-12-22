@@ -1,3 +1,4 @@
+import { decayFactor, CTL_DAYS, ATL_DAYS } from '@enduva/domain';
 import type { ThresholdKey, TrainingLoad } from '@enduva/api-client';
 import { addDays, type Day, dayDate, daysBetween, weekStart } from '../activities/time';
 
@@ -9,12 +10,14 @@ export type LoadDay = TrainingLoad['days'][number];
 /** The series of the range, whether a recompute is queued, and which of today's thresholds are estimates. */
 export interface LoadView extends TrainingLoad {
   readonly estimated: ThresholdKey[];
+  /** False when no threshold is known on today's date (neither user-set nor estimated). */
+  readonly hasThresholds?: boolean;
 }
 
-export const ranges = ['6w', '3m', '1y'] as const;
+export const ranges = ['7d', '30d', '6w', '90d', '1y'] as const;
 export type LoadRange = (typeof ranges)[number];
 
-const rangeDays: Record<LoadRange, number> = { '6w': 42, '3m': 91, '1y': 365 };
+const rangeDays: Record<LoadRange, number> = { '7d': 7, '30d': 30, '90d': 90, '6w': 42, '1y': 365 };
 
 /** The days `[from, to]` (both inclusive, as the API takes them) that end today. */
 export function rangeOf(range: LoadRange, today: Day): { from: Day; to: Day } {
@@ -93,4 +96,28 @@ export function loadLines(days: readonly LoadDay[], from: Day, to: Day, box: Box
     zeroY: yOf(0),
     xOf,
   };
+}
+
+/** Future points are display-only and never enter weekly totals. */
+export function restForecast(view: LoadView, today: Day): LoadDay[] {
+  const last = view.days.at(-1);
+  if (view.pending || !last || last.date !== today) return [];
+  let { ctl, atl } = last;
+  return Array.from({ length: 14 }, (_, index) => {
+    const tsb = ctl - atl;
+    ctl *= 1 - decayFactor(CTL_DAYS);
+    atl *= 1 - decayFactor(ATL_DAYS);
+    return { date: addDays(today, index + 1), load: 0, ctl, atl, tsb };
+  });
+}
+
+/** Space integer labels across the complete plot, including each outer form band. */
+export function formAxis(days: readonly LoadDay[], fresh: number, fatigued: number) {
+  const values = days.flatMap((day) => [day.ctl, day.atl, day.tsb]);
+  const low = Math.min(fatigued - 5, ...values);
+  const high = Math.max(fresh + 5, ...values);
+  const step = Math.ceil(nice((high - low) / 5));
+  const min = Math.floor(low / step) * step;
+  const max = Math.ceil(high / step) * step;
+  return { min, max, ticks: Array.from({ length: 1 + (max - min) / step }, (_, i) => min + i * step) };
 }

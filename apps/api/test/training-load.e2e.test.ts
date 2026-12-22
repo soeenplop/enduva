@@ -2,7 +2,6 @@
 // summary on a sync push and an edit and from the stream on its upload with the thresholds valid on the activity's
 // day, and the recompute job, which refreshes stale loads and the daily CTL/ATL/TSB series.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import { type ActivityData, consentVersions, SyncPushResponse } from '@enduva/contracts';
@@ -18,25 +17,24 @@ import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage
 import { refreshActivityLoad } from '../src/training-load/activity-load.js';
 import { type MissingStream, recomputeConsentedUserLoad } from '../src/training-load/recompute.js';
 import { activityData, runStream } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: training load e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
-
 /** The day `days` before today (UTC), at noon UTC, which is the same local day in Europe/Berlin. */
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const noonOf = (date: string) => `${date}T12:00:00.000Z`;
-/** The backfill statement of the series migration. */
-const BACKFILL = readFileSync(
-  new URL('../../../supabase/migrations/20261203111529_training_load_series_security.sql', import.meta.url),
-  'utf8',
-).match(/insert into app\.training_load_recompute[\s\S]*?;/)![0];
 
 describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -50,11 +48,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
@@ -65,7 +62,7 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
   afterAll(async () => {
     await app?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 
@@ -76,6 +73,8 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const consent = { granted: true, consentVersion: consentVersions.health_data, source: 'ios' };
     const res = await http(app).put('/v1/me/consents/health_data').set('authorization', bearer(session)).send(consent);
     expect(res.status).toBe(200);
+    // These cases check the mechanics on the TSS scale; the TRIMP^exp default has its own (training-load-model).
+    await admin.execute(sql`update app.profiles set load_model = 'tss' where user_id = ${session.userId}`);
     return session;
   }
   async function pushActivity(user: Session, payload: ActivityData): Promise<string> {
@@ -138,7 +137,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     await override(user, '2026-01-01', 150, 50);
     // From the 21st on, a higher LTHR: the run on the 20th still uses 150.
     await override(user, '2026-11-21', 170, 50);
-    const id = await pushActivity(user, activityData({ startedAt: '2026-11-20T07:30:00.000Z', rpe: null }));
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: '2026-11-20T07:30:00.000Z', durationS: 1800, movingTimeS: 1800, rpe: null }),
+    );
     expect(await loadOf(id)).toMatchObject({ method: 'hrtss', estimate: true, stream: false });
 
     const stream = gzipSync(JSON.stringify(runStream(1800)));
@@ -375,7 +377,12 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const date = daysAgo(1);
     await pushActivity(user, session(date));
     const load = (from: string, to: string) => get(`/v1/training-load?from=${from}&to=${to}`);
-    expect((await load(date, date)).body).toEqual({ days: [], pending: true });
+    expect((await load(date, date)).body).toEqual({
+      days: [],
+      pending: true,
+      model: 'tss',
+      formBands: { fresh: 5, fatigued: -10 },
+    });
     await recompute(user);
     const series = await load(daysAgo(10), daysAgo(0));
     expect(series.body.pending).toBe(false);
@@ -418,39 +425,6 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     expect(fixed).toBe(kolkata);
     expect(unknown).toBe(utc);
     expect(fixed).not.toBe(utc);
-  });
-
-  it('upgrades a load stored before the series, in a zone PostgreSQL does not know, on its UTC day', async () => {
-    const user = await newUser();
-    const date = daysAgo(3);
-    const id = await pushActivity(
-      user,
-      activityData({ startedAt: `${date}T23:30:00.000Z`, timeZone: 'Mars/Olympus', durationS: 3600, rpe: 8 }),
-    );
-    // As before the migration: a current load without its day, and no request.
-    await admin.execute(sql`update app.activity_load set local_date = null where activity_id = ${id}`);
-    await admin.execute(sql`delete from app.training_load_recompute where user_id = ${user.userId}`);
-    // The migration's backfill, on an empty request table as at deploy; rolled back to leave other users' requests.
-    let from: string | undefined;
-    await admin
-      .transaction(async (tx) => {
-        await tx.execute(sql`delete from app.training_load_recompute`);
-        await tx.execute(sql.raw(BACKFILL));
-        from = (
-          await tx.execute<{ from: string }>(
-            sql`select from_date::text as from from app.training_load_recompute where user_id = ${user.userId}`,
-          )
-        ).rows[0]?.from;
-        tx.rollback();
-      })
-      .catch(() => undefined);
-    expect(from).toBe(date);
-    await admin.execute(
-      sql`insert into app.training_load_recompute (user_id, from_date) values (${user.userId}, ${from})`,
-    );
-
-    expect(await recompute(user)).toBe(true);
-    expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBe(100);
   });
 
   const revisionOf = async (id: string) =>
@@ -675,7 +649,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     const user = await newUser();
     const date = daysAgo(3);
     await override(user, '2026-01-01', 150, 50);
-    const id = await pushActivity(user, activityData({ startedAt: noonOf(date), rpe: null }));
+    const id = await pushActivity(
+      user,
+      activityData({ startedAt: noonOf(date), movingTimeS: 3450, avgHeartRate: 148, rpe: null }),
+    );
     await uploadStream(user, id, hrStream(145));
     await recompute(user);
     const revA = (await revisionOf(id))!;
@@ -716,8 +693,10 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
     // Worker 2 ran after Worker 1 committed, so both activity_load and daily_training_load reflect LTHR 180.
     const finalLoad = (await loadOf(id))!.load!;
     expect((await seriesOf(user)).find((d) => d.date === date)?.load).toBeCloseTo(finalLoad);
-    // Verify the final load matches LTHR 180 (IF = (145 - 50) / (180 - 50) = 95/130, 0.5 h -> ~26.7).
-    expect(finalLoad).toBeCloseTo(50 * (95 / 130) ** 2, 0);
+    // Both parts use the final LTHR 180: 1,800 samples span 1,799 s, the remaining active time uses 148 bpm.
+    const measured = 1799 * (95 / 130) ** 2;
+    const estimated = (3450 - 1799) * (98 / 130) ** 2;
+    expect(finalLoad).toBeCloseTo((100 * (measured + estimated)) / 3600, 6);
     expect(await recompute(user)).toBe(false);
   });
 

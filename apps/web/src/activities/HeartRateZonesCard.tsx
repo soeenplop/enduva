@@ -47,6 +47,7 @@ export function formatZoneRange(zone: Pick<HeartRateZone, 'minBpm' | 'maxBpm'>):
 
 /** Human-readable explanation of which HR thresholds produced the zone boundaries. */
 export function formatZoneBasis(distribution: HeartRateZoneDistribution): string {
+  if (distribution.basis === 'custom') return m.activity_hr_zones_basis_custom();
   const hrMax = String(Math.round(distribution.hrMax));
   if (distribution.basis === 'hr_reserve' && distribution.hrRest !== null) {
     const hrRest = String(Math.round(distribution.hrRest));

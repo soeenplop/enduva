@@ -20,7 +20,6 @@ import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent
 import { STORAGE } from '../../data-export/data-export.controller.js';
 import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, RequestTx } from '../../db/request-transaction.js';
-import { FOOD_CATALOG_DATABASE } from '../../foods/catalog-database.js';
 import { ProblemException } from '../../problem/problem.js';
 import type { Storage } from '../../storage/storage.js';
 import { AI_FEATURES } from '../features.js';
@@ -49,7 +48,6 @@ export const MAX_CONCURRENT_TURNS = 3;
 export class CoachController {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
-    @Inject(FOOD_CATALOG_DATABASE) private readonly catalog: Database | undefined,
     @Inject(AI_MODELS) private readonly models: ModelRegistry | undefined,
     @Inject(AI_DAILY_QUOTA) private readonly quota: number,
     @Inject(STORAGE) private readonly storage: Storage | undefined,
@@ -91,7 +89,7 @@ export class CoachController {
     this.running.add(claims.sub);
     try {
       return await runCoachTurn(
-        { db: this.db, models: this.models, quota: this.quota, catalog: this.catalog, storage: this.storage },
+        { db: this.db, models: this.models, quota: this.quota, storage: this.storage },
         claims,
         parsed.data.text,
       );

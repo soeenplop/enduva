@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { helpUrl } from '../about/links';
 import { m } from '../paraglide/messages.js';
 import { Icon, type IconName } from './icons';
 
@@ -31,7 +32,7 @@ function NavLink({
   icon,
   label,
 }: Readonly<{
-  to: '/' | '/endurance' | '/strength' | '/nutrition' | '/analysis' | '/coach' | '/plan' | '/profile';
+  to: '/' | '/endurance' | '/strength' | '/nutrition' | '/analysis' | '/coach' | '/plan' | '/summary' | '/profile';
   icon: IconName;
   label: string;
 }>) {
@@ -68,6 +69,7 @@ export function AppNavItems() {
       <NavLink to="/analysis" icon="description" label={m.nav_analysis()} />
       <NavLink to="/coach" icon="forum" label={m.nav_coach()} />
       <NavLink to="/plan" icon="calendarMonth" label={m.nav_week()} />
+      <NavLink to="/summary" icon="checkCircle" label={m.nav_summary()} />
       <NavLink to="/profile" icon="settings" label={m.nav_account()} />
     </>
   );
@@ -100,7 +102,19 @@ export function AboutLink() {
   );
 }
 
-/** The service status and the in-app "About". */
+/** The help pages (task 5.5) on the public site, in the app's language. Signed in or not. */
+export function HelpLink() {
+  return (
+    <li>
+      <a href={helpUrl()} className={footerItem}>
+        <Icon name="help" size={18} />
+        {m.nav_help()}
+      </a>
+    </li>
+  );
+}
+
+/** The service status, the help and the in-app "About". */
 export function InfoLinks() {
   return (
     <>
@@ -110,6 +124,7 @@ export function InfoLinks() {
           {m.nav_status()}
         </Link>
       </li>
+      <HelpLink />
       <AboutLink />
     </>
   );

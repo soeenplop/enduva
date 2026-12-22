@@ -15,6 +15,8 @@ import Testing
     }
 
     @Test func findsTheIsoWeek() {
+        #expect(PlanDays.start(of: "2026-12-06", weekStart: 7) == "2026-12-06")
+        #expect(PlanDays.start(of: "2026-12-07", weekStart: 7) == "2026-12-06")
         #expect(PlanDays.monday(of: "2026-12-07") == "2026-12-07")
         #expect(PlanDays.monday(of: "2026-12-13") == "2026-12-07")
         #expect(PlanDays.monday(of: "2027-01-01") == "2026-12-28")
@@ -231,5 +233,33 @@ import Testing
         await model.load()
         #expect(model.state == .loading)
         #expect(fake.weekRequests.isEmpty)
+    }
+}
+
+@Suite struct PlanAdaptationMappingTests {
+    private static func adaptation(
+        weekStart: String, status: String = "applied", reasons: [String] = ["missed_week", "something_new"]
+    ) -> Components.Schemas.PlanAdaptation {
+        Components.Schemas.PlanAdaptation(
+            id: UUID().uuidString, planId: UUID().uuidString, weekStart: weekStart, status: status,
+            trigger: "scheduled", reasons: reasons, volumePercent: 60, maxZone: 2, summary: nil, changes: [],
+            requestedAt: .now)
+    }
+
+    @Test func mapsAnAppliedAdaptationOfTheWeek() throws {
+        let mapped = try #require(
+            APIPlanSource.adaptation(Self.adaptation(weekStart: "2026-12-10"), from: "2026-12-07"))
+        #expect(mapped.reasons == [.missedWeek])
+        #expect(mapped.volumePercent == 60)
+        #expect(mapped.maxZone == 2)
+        #expect(mapped.summary == nil)
+    }
+
+    @Test func leavesOutOtherWeeksAndUnappliedOnes() {
+        #expect(APIPlanSource.adaptation(Self.adaptation(weekStart: "2026-12-14"), from: "2026-12-07") == nil)
+        #expect(APIPlanSource.adaptation(Self.adaptation(weekStart: "2026-11-30"), from: "2026-12-07") == nil)
+        #expect(
+            APIPlanSource.adaptation(Self.adaptation(weekStart: "2026-12-07", status: "unchanged"), from: "2026-12-07")
+                == nil)
     }
 }

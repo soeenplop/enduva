@@ -4,7 +4,7 @@
 // rows it touched, with their state before, so it can be undone. Each phase (nutrition, strength, endurance) adds its
 // tools to `COACH_TOOLS` and its card kinds to the contract; nothing else changes.
 import type { CoachCard } from '@enduva/contracts';
-import type { Database, Transaction } from '@enduva/db';
+import type { Transaction } from '@enduva/db';
 import type * as z from 'zod';
 
 import type { AiConsentPurpose } from '../features.js';
@@ -54,15 +54,16 @@ export interface ToolContext {
   /** The user's time zone (IANA). */
   readonly timeZone: string;
   readonly locale: AiLocale;
-  /** The dedicated food catalog, if configured; else the catalog is in the user database. */
-  readonly catalog: Database | undefined;
   /** Where the activities' full streams are, if configured. */
   readonly storage: Storage | undefined;
   /** Whether the turn runs with the AI nutrition consent; without it, no nutrition data may reach the model. */
   readonly nutrition: boolean;
   /** The model that makes the call, recorded with a plan it writes. */
   readonly modelId: string;
-  /** What the daily AI quota leaves besides this turn's model calls, for the analysis a logged session queues. */
+  /**
+   * The default daily AI quota, for the analysis a logged session queues. The turn's own model calls are reserved in its
+   * transaction (`reserveAiCalls`), so that analysis leaves room for them.
+   */
   readonly quota: number;
   /** Records a write's change. */
   readonly change: (change: CoachChange) => void;

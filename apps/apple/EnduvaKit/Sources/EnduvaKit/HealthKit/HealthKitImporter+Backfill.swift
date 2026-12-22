@@ -32,6 +32,15 @@ extension HealthKitImporter {
         }
     }
 
+    /// Queues, once per raised `HealthKitImportState.currentSamplesVersion`, every imported workout for a refresh that
+    /// reads its samples again. The queue survives an interrupted pass; only changed streams are uploaded.
+    func queueOutdatedSamples(_ session: inout CatchUpSession) throws {
+        guard session.state.samplesVersion < HealthKitImportState.currentSamplesVersion else { return }
+        session.state.pendingRouteWorkoutIds.formUnion(session.state.importedWorkouts.keys)
+        session.state.samplesVersion = HealthKitImportState.currentSamplesVersion
+        try stateStore.save(session.state)
+    }
+
     static func needsBackfill(_ record: HealthKitWorkoutRecord, state: HealthKitImportState) -> Bool {
         guard case .other = record.sportKind else { return false }
         return state.importedWorkouts[record.id] == nil

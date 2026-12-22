@@ -19,8 +19,15 @@ public struct APIWorkoutAnalysisSource: Sendable {
         } catch {
             throw .unavailable
         }
-        guard case .ok(let ok) = response, let body = try? ok.body.json else { throw .unavailable }
-        return APIActivityAnalysisSource.status(body)
+        switch response {
+        case .ok(let ok):
+            guard let body = try? ok.body.json else { throw .unavailable }
+            return APIActivityAnalysisSource.status(body)
+        case .forbidden(let forbidden):
+            throw APIActivityAnalysisSource.problem(code: try? forbidden.body.application_problem_plus_json.code)
+        default:
+            throw .unavailable
+        }
     }
 
     /// Queues a new analysis; the answer is the pending one (or the one already pending).

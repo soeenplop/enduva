@@ -19,7 +19,16 @@ export const baseLocale = settings.baseLocale;
  * /de/… and /en/…; nothing is prerendered without a prefix. `/` itself is the static language
  * picker written by scripts/build.mjs.
  */
-export const pagePaths = ['/', '/imprint/', '/privacy/', '/terms/', '/disclaimer/', '/data-sources/', '/contact/'];
+export const pagePaths = [
+  '/',
+  '/imprint/',
+  '/privacy/',
+  '/terms/',
+  '/disclaimer/',
+  '/data-sources/',
+  '/contact/',
+  '/help/',
+];
 
 /** The contact form's endpoint in the API (#281). The API allows this site's origin through CORS. */
 export const contactEndpoint = 'https://api.enduva.de/v1/contact';

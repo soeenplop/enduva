@@ -14,13 +14,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { authUsers } from 'drizzle-orm/supabase';
 
 import { app } from './app.js';
 
 // Account tables (docs/plan/03-domain-model.md → Account, Sync → devices).
 // Row-level security, grants and triggers for these tables are hand-written SQL in
-// supabase/migrations (ADR-0002); drizzle-kit only generates the DDL below.
+// db/migrations (ADR-0002); drizzle-kit only generates the DDL below.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -43,9 +42,8 @@ const userIdRef = () =>
 export const profiles = app.table(
   'profiles',
   {
-    userId: uuid('user_id')
-      .primaryKey()
-      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    /** The Supabase Auth user ID. No foreign key: Auth is another database (ADR-0010 → Account lock). */
+    userId: uuid('user_id').primaryKey(),
     displayName: text('display_name'),
     avatarPath: text('avatar_path'),
     birthDate: date('birth_date', { mode: 'string' }),
@@ -70,6 +68,15 @@ export const profiles = app.table(
       .notNull()
       .default('user'),
     onboardingCompletedAt: timestamptz('onboarding_completed_at'),
+    /** The scale of the user's training load (#699): Banister's TRIMP^exp (default) or the TSS family (ADR-0006). */
+    hrMaxFormula: text('hr_max_formula', {
+      enum: ['nes', 'tanaka', 'robergs', 'haskell', 'londeree', 'miller', 'wohlfart', 'observed'],
+    })
+      .notNull()
+      .default('nes'),
+    loadModel: text('load_model', { enum: ['trimp', 'tss'] })
+      .notNull()
+      .default('trimp'),
     /** Training goals picked in onboarding (task 0.13a), any subset of `profileGoals`. */
     goals: text('goals', { enum: profileGoals })
       .array()
@@ -84,6 +91,11 @@ export const profiles = app.table(
     check('profiles_height_cm_check', sql`${t.heightCm} between 50 and 300`),
     check('profiles_locale_check', sql`${t.locale} in ('de', 'en')`),
     check('profiles_role_check', sql`${t.role} in ('user', 'admin')`),
+    check(
+      'profiles_hr_max_formula_check',
+      sql`${t.hrMaxFormula} in ('nes', 'tanaka', 'robergs', 'haskell', 'londeree', 'miller', 'wohlfart', 'observed')`,
+    ),
+    check('profiles_load_model_check', sql`${t.loadModel} in ('trimp', 'tss')`),
     check(
       'profiles_goals_check',
       sql`${t.goals} <@ array[${sql.raw(profileGoals.map((goal) => `'${goal}'`).join(', '))}]::text[]`,
@@ -102,6 +114,11 @@ export const userSettings = app.table(
       .default('system'),
     /** ISO weekday the calendar week starts on: 1 = Monday … 7 = Sunday. */
     weekStart: smallint('week_start').notNull().default(1),
+    units: text('units', { enum: ['metric', 'imperial'] })
+      .notNull()
+      .default('metric'),
+    waterMl: smallint('water_ml').notNull().default(0),
+    appleStatus: jsonb('apple_status').$type<{ healthRequested: boolean; workoutEnabled: boolean }>(),
     notificationPrefs: jsonb('notification_prefs').$type<Record<string, boolean>>().notNull().default({}),
     healthSync: jsonb('health_sync').$type<Record<string, unknown>>().notNull().default({}),
     version,
@@ -109,6 +126,8 @@ export const userSettings = app.table(
     updatedAt,
   },
   (t) => [
+    check('user_settings_units_check', sql`${t.units} in ('metric','imperial')`),
+    check('user_settings_water_check', sql`${t.waterMl} between 0 and 10000`),
     check('user_settings_theme_check', sql`${t.theme} in ('system', 'light', 'dark')`),
     check('user_settings_week_start_check', sql`${t.weekStart} between 1 and 7`),
   ],
@@ -298,21 +317,6 @@ export const appleTokens = app.table(
 );
 
 /**
- * The privacy event log this database belongs to (task G1.3, ADR-0007): the identity of the log (outside this
- * database) that its consent and deletion history was written to. One row. A log recreated empty after a lost volume
- * has another identity, so the API, the worker and the replay notice instead of treating it as a log without events.
- */
-export const privacyLogBinding = app.table(
-  'privacy_log_binding',
-  {
-    singleton: boolean('singleton').primaryKey().default(true),
-    logInstance: uuid('log_instance').notNull(),
-    boundAt: timestamptz('bound_at').notNull().defaultNow(),
-  },
-  (t) => [check('privacy_log_binding_singleton_check', sql`${t.singleton}`)],
-);
-
-/**
  * Health-data purges (issue #212, task G1.3): one row per user whose health data was purged after a withdrawn
  * `health_data` consent. Written only by `app.purge_health_data()`. `purged_before` is the cutoff of the latest
  * purge (rows created before it are gone); `objects_removed_at` is null while the user's Storage objects from before
@@ -387,7 +391,7 @@ export const deviceSessionSecrets = app.table(
 
 /**
  * The issued-at cutoff after a restore (ADR-0010 → Restores): the session check refuses access tokens issued before
- * `issued_after`. One row, written only by an operator as the migration role; no row means no cutoff.
+ * `issued_after`. One row, written only by an operator as enduva_owner; no row means no cutoff.
  */
 export const authCutoff = app.table(
   'auth_cutoff',

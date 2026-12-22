@@ -57,7 +57,7 @@ describe('catalog cron', () => {
     };
     const fixture = fileURLToPath(new URL('fixtures/off/products.jsonl', import.meta.url));
     expect((await ingest(client, fixture, false)).matched).toBeGreaterThan(0);
-    expect(queries).toEqual(['select app.off_import_products($1::jsonb, false) as n']);
+    expect(queries).toEqual(['select catalog.off_import_products($1::jsonb, false) as n']);
     await expect(ingest(client, fixture, true)).rejects.toThrow('Incomplete');
     expect(queries.join(' ')).not.toContain('delete');
   });

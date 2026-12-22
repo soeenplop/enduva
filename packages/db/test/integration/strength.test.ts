@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withUserTx, withWorkerTx, type Database } from '../../src/index.js';
 import { adminUrl, apiUrl, claimsFor, openDatabase, pgCode, rolledBack, USER_A, workerUrl } from './support.js';
 
-/** The seeded workout and its exercise of B (supabase/seed.sql). */
+/** The seeded workout and its exercise of B (db/seed.sql). */
 const B_WORKOUT = '0000000b-0000-4000-8000-0000000000ba';
 const B_WORKOUT_EXERCISE = '0000000b-0000-4000-8000-0000000000bb';
 
@@ -18,8 +18,8 @@ describe('strength tables', () => {
   let worker: Database;
   let admin: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
-    worker = openDatabase(workerUrl('pooler'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
     admin = openDatabase(adminUrl());
   });
   afterAll(async () => {

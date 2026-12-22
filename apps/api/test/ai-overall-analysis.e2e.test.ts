@@ -16,16 +16,21 @@ import { analyseOverall } from '../src/ai/overall/analysis.js';
 import { syncEntities } from '../src/sync/entity.js';
 import { fixtureModels } from './ai-fixtures.js';
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: overall analysis e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const QUOTA = 3;
 
 const OUTPUT = {
@@ -71,9 +76,8 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: String(QUOTA),
     });
     // The API never calls the model; it only needs to know AI is configured.
@@ -88,7 +92,7 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
 
   afterAll(async () => {
     await Promise.all([app?.close(), unconfigured?.close()]);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });
 
@@ -191,13 +195,13 @@ describe.skipIf(auth === undefined)('overall AI analysis (e2e, local Supabase)',
       status: 'ready',
       output: OUTPUT,
       locale: 'de',
-      prompt: 'overall-analysis@2',
+      prompt: 'overall-analysis@5',
       model: 'fixture-model',
       window: { blocks: [], dropped: [] },
     });
     expect(ready.window!.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const usage = await admin.execute(sql`select feature, prompt from app.ai_usage where user_id = ${user.userId}`);
-    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@2' }]);
+    expect(usage.rows).toEqual([{ feature: 'overall_analysis', prompt: 'overall-analysis@5' }]);
 
     const second = await queued(user);
     expect(second.id).not.toBe(first.id);

@@ -21,6 +21,8 @@ import {
   YieldFields,
   yieldDraft,
 } from '../nutrition/Dishes';
+import { draftOf, draftRows, toDraft } from '../nutrition/dish-draft';
+import { DraftOffer, useDishDraft } from '../nutrition/DraftOffer';
 import { dishQuery, loaded } from '../nutrition/queries';
 import { formatAmount } from '../nutrition/ui';
 import { type Status, useWrite } from '../nutrition/write';
@@ -111,6 +113,16 @@ function DishEditor({
   const [yieldValue, setYield] = useState(() => yieldDraft(dish.servings, dish.totalGrams));
   const [newName, setNewName] = useState(dish.name);
   const [state, setState] = useState<Status>('idle');
+  // Only the adjustments are kept as a draft (#663); the dish's name stays as saved.
+  const draft = useDishDraft(
+    userId,
+    toDraft(`dish:${dish.id}`, dish.name, yieldValue, rows),
+    draftOf(`dish:${dish.id}`, dish),
+    (saved) => {
+      setYield(saved.yield);
+      setRows(draftRows(saved));
+    },
+  );
 
   const ingredients = fromRows(rows);
   const parsedYield = parseYield(yieldValue);
@@ -157,6 +169,7 @@ function DishEditor({
       }),
     );
     if (!result.ok) setState({ error: writeErrorText(result.error) });
+    else draft.clear();
     return result.ok;
   }
 
@@ -213,6 +226,7 @@ function DishEditor({
   const field = 'flex flex-col gap-1 text-small font-semibold';
   return (
     <>
+      {draft.offer && <DraftOffer draft={draft.offer} onResume={draft.resume} onDiscard={draft.discard} />}
       <section aria-labelledby="portion-title" className={`${card} flex flex-col gap-4`}>
         <h2 id="portion-title" className="text-lead font-bold">
           {m.diary_log_to({ day: date === today ? m.diary_today() : formatDay(date) })}

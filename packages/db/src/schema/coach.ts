@@ -5,7 +5,7 @@ import { profiles } from './account.js';
 import { app } from './app.js';
 
 // The coach chat (#86, ADR-0011): one thread per user, the changes its write tools made and how to undo them.
-// Row-level security and grants are hand-written SQL in supabase/migrations.
+// Row-level security and grants are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 

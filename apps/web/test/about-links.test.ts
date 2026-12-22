@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommit, sitePageUrl } from '../src/about/links';
 
-describe('in-app About links (G1.2)', () => {
+describe('in-app About (G1.2) and help (5.5) links', () => {
   it.each([
     ['privacy', 'de', 'https://enduva.de/de/privacy/'],
     ['imprint', 'en', 'https://enduva.de/en/imprint/'],
     ['data-sources', 'de', 'https://enduva.de/de/data-sources/'],
+    ['help', 'en', 'https://enduva.de/en/help/'],
+    ['help', 'de', 'https://enduva.de/de/help/'],
   ] as const)('links the public %s page in %s', (page, locale, url) => {
     expect(sitePageUrl(page, locale)).toBe(url);
   });

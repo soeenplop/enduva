@@ -1,8 +1,13 @@
 // The AI context builders (#518, src/ai/context): each block from its rows, the nutrition block's consent gate, and
 // the size budget.
+import { Readable } from 'node:stream';
+
+import { STREAM_FORMAT } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import type { ActivityStream } from '@enduva/domain';
 import { describe, expect, it, vi } from 'vitest';
+
+import { serializeStream } from '../src/activities/streams.js';
 
 import { ContextTooLarge, fitToBudget } from '../src/ai/context/budget.js';
 import { comparableSessions, HISTORY_WEEKS, personalRecords, weeklyHistory } from '../src/ai/context/history.js';
@@ -13,10 +18,12 @@ import {
   sessionContext,
   type StoredLap,
   type StoredSession,
+  streamFacts,
   swimSets,
 } from '../src/ai/context/session.js';
 import { recentStrength } from '../src/ai/context/strength.js';
 import { trainingLoadContext } from '../src/ai/context/training-load.js';
+import type { Storage } from '../src/storage/storage.js';
 
 const targets = vi.hoisted(() => ({ weightKg: 70 as number | null, medicationKcal: 0 }));
 vi.mock('../src/nutrition/targets.js', () => ({
@@ -25,7 +32,6 @@ vi.mock('../src/nutrition/targets.js', () => ({
     missing: [],
     weightKg: targets.weightKg,
     bodyFatPercent: null,
-    trainingSessions: 0,
     target: { totalKcal: 2400, proteinG: 140, carbsG: 300, medicationKcal: targets.medicationKcal },
   }),
 }));
@@ -90,7 +96,7 @@ describe('session block', () => {
 
   it('falls back to the stream’s kilometre splits without auto_km laps', () => {
     const session = sessionContext(stored({ splits: [{ movingS: 320, distanceM: 1000, avgHeartRate: 148.6 }] }));
-    expect(session.kmSplits).toEqual([{ durationS: 320, distanceM: 1000, avgHeartRate: 149, avgSpeedMps: 3.13 }]);
+    expect(session.kmSplits).toEqual([{ durationS: 320, distanceM: 1000, avgHeartRate: 149, pace: '5:20 min/km' }]);
   });
 
   it('rounds the numbers and keeps the load with its method', () => {
@@ -98,7 +104,7 @@ describe('session block', () => {
     expect(session).toMatchObject({
       durationS: 1717,
       distanceM: 5330,
-      avgSpeedMps: 3.14,
+      pace: '5:19 min/km',
       load: { value: 41.3, method: 'hrtss' },
     });
   });
@@ -156,11 +162,11 @@ describe('swim sets', () => {
       lengths: 10,
       distanceM: 250,
       durationS: 300,
-      secPer100m: 120,
+      pace: '2:00 min/100 m',
       avgHeartRate: null,
       restAfterS: 45,
     });
-    expect(sets[3]).toMatchObject({ secPer100m: 132, restAfterS: null });
+    expect(sets[3]).toMatchObject({ pace: '2:12 min/100 m', restAfterS: null });
     const session = sessionContext(stored({ sport: 'swim_pool', sub_type: 'lap_swimming', laps: lengths }));
     expect(session.swimSets).toHaveLength(4);
     expect(session).not.toHaveProperty('kmSplits');
@@ -169,7 +175,7 @@ describe('swim sets', () => {
   it('paces a set by its lengths with a distance only', () => {
     const sets = swimSets([lap('pool_length', 0, 30, 25), { ...lap('pool_length', 30, 30, 25), distanceM: null }]);
     expect(sets).toEqual([
-      { lengths: 2, distanceM: null, durationS: 60, secPer100m: 120, avgHeartRate: 150, restAfterS: null },
+      { lengths: 2, distanceM: null, durationS: 60, pace: '2:00 min/100 m', avgHeartRate: 150, restAfterS: null },
     ]);
   });
 
@@ -222,6 +228,42 @@ describe('drift', () => {
   });
 });
 
+describe('streamFacts', () => {
+  it('uses custom heart-rate zone boundaries from thresholds when configured', async () => {
+    const payload = serializeStream({
+      format: STREAM_FORMAT,
+      time: [0, 10, 20, 30],
+      heartRate: [115, 130, 155, 175],
+    });
+    const storage = {
+      open: async () => Readable.toWeb(Readable.from([payload])),
+    } as unknown as Storage;
+    const tx = fakeTx(
+      [{ id: 'a1', user_id: 'u1', revision: 'r1' }],
+      [
+        {
+          source: 'user',
+          validFrom: '2026-01-01',
+          hrMax: 190,
+          hrRest: 50,
+          lthr: null,
+          thresholdSpeedMps: null,
+          cssMps: null,
+          hrZoneBoundaries: [120, 140, 160, 180],
+        },
+      ],
+      [{ birth_date: null }],
+    );
+    const facts = await streamFacts(tx, storage, { id: 'a1', localDate: '2026-12-09', maxHeartRate: 175 });
+    expect(facts.heartRateZones).toEqual({
+      basis: 'custom',
+      isEstimate: false,
+      boundsBpm: [120, 140, 160, 180],
+      percent: [33, 33, 33, 0, 0],
+    });
+  });
+});
+
 describe('history blocks', () => {
   const before = '2026-12-09T07:00:00.000Z';
 
@@ -267,7 +309,7 @@ describe('history blocks', () => {
         daysAgo: 3,
         distanceM: 5100,
         movingTimeS: 1650,
-        avgSpeedMps: 3.09,
+        pace: '5:24 min/km',
         avgHeartRate: 150,
         elevationGainM: 20,
         load: 40,
@@ -289,6 +331,15 @@ describe('history blocks', () => {
 });
 
 describe('training load block', () => {
+  it('distinguishes starting form from the following day and skips stale history', async () => {
+    const context = (days_before: number) =>
+      trainingLoadContext(
+        fakeTx([{ days_before, ctl: 45, atl: 70, tsb: 1 }], [], [], [], [{ load_model: 'trimp', sex: null }]),
+        { day: '2026-10-14', at: '2026-10-14T12:00:00Z' },
+      );
+    expect(await context(0)).toMatchObject({ startingForm: 'balanced', nextDayForm: 'fatigued' });
+    expect(await context(7)).toBeUndefined();
+  });
   it('gives the load trend, VO2max and thresholds', async () => {
     const tx = fakeTx(
       [
@@ -303,19 +354,30 @@ describe('training load block', () => {
           hrMax: 190,
           hrRest: 48,
           lthr: null,
-          thresholdSpeedMps: null,
-          cssMps: null,
+          thresholdSpeedMps: 4,
+          cssMps: 1.25,
         },
       ],
       [{ birth_date: null }],
+      [{ load_model: 'tss', sex: null }],
     );
     expect(await trainingLoadContext(tx, { day: '2026-12-09', at: '2026-12-09T07:00:00Z' })).toEqual({
+      scale: 'TSS',
+      startingForm: 'fatigued',
+      nextDayForm: 'fatigued',
       load: [
         { daysBefore: 0, ctl: 42.3, atl: 55.6, tsb: -13.2 },
         { daysBefore: 7, ctl: 40, atl: 38, tsb: 2 },
       ],
       vo2max: { current: 51.3, earlier: 49.9 },
-      thresholds: { hrMax: 190, hrRest: 48, lthr: 169, estimated: ['lthr'] },
+      thresholds: {
+        hrMax: 190,
+        hrRest: 48,
+        lthr: 169,
+        thresholdPace: '4:10 min/km',
+        css: '1:20 min/100 m',
+        estimated: ['lthr'],
+      },
     });
   });
 

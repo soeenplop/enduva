@@ -20,15 +20,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from '../src/ai/coach/results.js';
 import { fixtureModels } from './ai-fixtures.js';
 import { type CoachStep, scriptedCoachModel } from './coach-model.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: coach strength e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const SECRET = 'geheime Notiz';
 const coach = scriptedCoachModel();
 
@@ -47,9 +52,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: '100',
     });
     senders = await Promise.all([1, 2, 3, 4].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
@@ -69,7 +73,7 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
   afterAll(async () => {
     await Promise.all(senders.map((s) => s.close()));
     await admin?.$client.end();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   beforeEach(() => {
@@ -342,6 +346,17 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
     ]);
     const stale = await call(user, 'update_workout', { id, revision, exercises: [{ existing: 0 }, kept] });
     expect(stale.result.error).toMatch(/Read it again/);
+
+    // An exercise logged without sets has no set to remove (#632).
+    await push(user, [
+      { entity: 'workout_exercise', id: randomUUID(), payload: { workoutId: id, exerciseId: squat, sortOrder: 2 } },
+    ]);
+    const noSets = await call(user, 'update_workout', {
+      id,
+      revision: await revisionOf(user, id),
+      exercises: [{ existing: 0 }, kept, { existing: 2, removeSets: [0] }],
+    });
+    expect(noSets.result.error).toMatch(/No set at index 0/);
     // The set left open isn't on the card, like in the volume.
     const { card } = await call(user, 'update_workout', { id, title: 'Brust' });
     expect(card.workout!.exercises[0]!.sets).toMatchObject([{ count: 2, kind: 'normal' }]);
@@ -523,6 +538,8 @@ describe.skipIf(auth === undefined)('coach strength tools (e2e, local Supabase)'
         },
       ],
     });
+    const unlisted = await call(user, 'update_routine', { id: before.id, name: 'Pull', removeExercises: [0] });
+    expect(unlisted.result.error).toMatch(/Give the list of exercises that stay/);
     const removed = await call(user, 'delete_routine', { id: before.id });
     expect(removed.card).toMatchObject({ action: 'deleted', routine: { name: 'Push' } });
     expect(await status(user, `/v1/routines/${before.id}`)).toBe(404);

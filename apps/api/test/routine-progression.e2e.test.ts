@@ -6,15 +6,22 @@ import { consentVersions, Routine, RoutineProgression } from '@enduva/contracts'
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  API_URL,
+  libraryExerciseId,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: routine progression e2e tests need `db:start` + `db:reset`');
 
-const BENCH_PRESS = '227b0340-fc52-4817-8537-977b4a401c56';
+/** Barbell bench press (medium grip) of the exercise library. */
+let BENCH_PRESS = '';
 
 describe.skipIf(auth === undefined)('routine progression (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
@@ -22,18 +29,18 @@ describe.skipIf(auth === undefined)('routine progression (e2e, local Supabase)',
 
   beforeAll(async () => {
     if (auth === undefined) return;
+    BENCH_PRESS = await libraryExerciseId('barbell-bench-press-medium-grip');
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
   });
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;

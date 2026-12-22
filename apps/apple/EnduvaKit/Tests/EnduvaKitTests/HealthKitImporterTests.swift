@@ -44,6 +44,7 @@ private struct ImporterFixture {
     private let baseNow = Date(timeIntervalSince1970: 1_800_050_000)
 
     private func makeFixture(
+        zoneSource: APIThresholdsSource? = nil,
         consent: Bool = true,
         authState: HealthKitAuthorizationState = .requested,
         pageSize: Int = 50,
@@ -65,6 +66,7 @@ private struct ImporterFixture {
             streamTransport: streams,
             stateStore: stateStore,
             hasHealthDataConsent: { flag.value },
+            zoneSource: zoneSource,
             options: HealthKitImportOptions(pageSize: pageSize),
             now: { self.baseNow }
         )
@@ -295,4 +297,89 @@ private struct ImporterFixture {
         #expect(onlineReport.streamsUploaded == 1)
         #expect(try await fixture.engine.pendingCount() == 0)
     }
+}
+
+extension HealthKitImporterTests {
+    private func thresholdsResponse(manual: Bool) -> String {
+        let zones = manual ? "[110,130,150,170]" : "null"
+        let values = """
+            "hrMax":190,"hrRest":null,"lthr":null,"thresholdSpeedMps":null,"cssMps":null,"hrZoneBoundaries":\(zones)
+            """
+        let history = manual ? "[{\"validFrom\":\"2026-12-01\",\(values)}]" : "[]"
+        return """
+            {"date":"2026-12-18","values":{\(values)},"estimated":[],"overrides":\(history)}
+            """
+    }
+
+    @Test(arguments: [false, true])
+    func importsOnlyAutomaticZones(manual: Bool) async throws {
+        let api = APIStub.server()
+        api.answer = (200, thresholdsResponse(manual: manual))
+        let fixture = try makeFixture(zoneSource: APIThresholdsSource(client: api.config.api.client { "access" }))
+        let zones: [Double] = [115, 135, 155, 175]
+        await fixture.store.setZones(zones)
+        let report = await fixture.importer.catchUp()
+        #expect(report.status == .completed)
+        let request = try #require(api.request)
+        if manual {
+            #expect(request.method == "GET")
+            #expect(request.path == "/v1/me/thresholds")
+        } else {
+            #expect(request.method == "PUT")
+            #expect(request.path == "/v1/me/thresholds/2026-12-18")
+            #expect(request.body["appleHealth"] as? Bool == true)
+            #expect(request.body["hrZoneBoundaries"] as? [Double] == zones)
+        }
+    }
+
+    @Test func withdrawalDuringRestingAuthorizationPreventsReadingSamples() async throws {
+        let api = APIStub.server()
+        let fixture = try makeFixture(zoneSource: APIThresholdsSource(client: api.config.api.client { "access" }))
+        let flag = fixture.consentFlag
+        await fixture.store.setRestingAuthorization { flag.set(false) }
+        let report = await fixture.importer.catchUp()
+        #expect(report.status == .consentRequired)
+        #expect(await fixture.store.restingReads == 0)
+        #expect(api.request == nil)
+    }
+
+    @Test func retriesFailedRestingSyncAndSkipsIncompleteDays() async throws {
+        let api = APIStub.server()
+        let state = InMemoryHealthKitImportStateStore()
+        let source = APIThresholdsSource(client: api.config.api.client { "access" })
+        let fixture = try makeFixture(zoneSource: source, stateStore: state)
+        await fixture.store.setResting(["2026-01-01": 57, "2099-01-01": 75])
+        api.answer = (503, "{}")
+        let first = await fixture.importer.catchUp()
+        #expect(first.status == .completed)
+        #expect(try state.load().restingSync == nil)
+        api.answer = (200, thresholdsResponse(manual: false))
+        _ = await fixture.importer.catchUp()
+        let batch = try #require(api.request?.body["restingDays"] as? [[String: Any]])
+        #expect(batch.count == 1)
+        #expect(batch.first?["bpm"] as? Double == 57)
+        #expect(try state.load().restingSync != nil)
+    }
+
+    @Test func preferenceChangeDuringWorkoutImportRechecksZones() async throws {
+        let api = APIStub.server()
+        api.answer = (200, thresholdsResponse(manual: false))
+        let fixture = try makeFixture(zoneSource: APIThresholdsSource(client: api.config.api.client { "access" }))
+        let old: [Double] = [110, 130, 150, 170]
+        let latest: [Double] = [115, 135, 155, 175]
+        let store = fixture.store
+        let importer = fixture.importer
+        await store.setZones(old)
+        await store.addWorkout(makeRun(start: baseNow.addingTimeInterval(-3600)))
+        await store.setOnSamplesFetch { [weak importer, weak store] in
+            await store?.setOnSamplesFetch(nil)
+            #expect(api.request?.body["hrZoneBoundaries"] as? [Double] == old)
+            await store?.setZones(latest)
+            await importer?.preferencesDidChange()
+        }
+        let report = await importer.catchUp()
+        #expect(report.status == .completed)
+        #expect(api.request?.body["hrZoneBoundaries"] as? [Double] == latest)
+    }
+
 }

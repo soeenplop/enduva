@@ -27,7 +27,7 @@ public enum HealthDataSendGate {
     /// photo's submit or the answers about a meal).
     static let healthOperationIDs: Set<String> = [
         Operations.putActivityStreams.id, Operations.createAiRecognition.id, Operations.submitAiRecognition.id,
-        Operations.answerAiRecognition.id,
+        Operations.answerAiRecognition.id, Operations.putThresholdOverride.id,
     ]
 
     /// Whether the request carries health data: a stream upload, a meal recognition, or a sync push that writes health

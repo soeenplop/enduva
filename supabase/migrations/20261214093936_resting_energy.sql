@@ -1,2 +1,0 @@
-ALTER TABLE "app"."daily_active_energy" ADD COLUMN "resting_kcal" double precision;--> statement-breakpoint
-ALTER TABLE "app"."daily_active_energy" ADD CONSTRAINT "daily_active_energy_resting_check" CHECK ("app"."daily_active_energy"."resting_kcal" > 0 and "app"."daily_active_energy"."resting_kcal" <= 20000);

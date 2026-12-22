@@ -61,8 +61,10 @@ ENV NODE_ENV=production
 COPY --from=api-build /out/package.json ./
 COPY --from=api-build /out/node_modules ./node_modules
 COPY --from=api-build /out/dist ./dist
-COPY supabase/migrations/*.sql ./migrations/
-ENV FOOD_CATALOG_MIGRATIONS_DIR=/app/migrations/
+# The SQL of the one-shot migration runner (`dist/db-migrate.js`, ADR-0010): the roles' bootstrap and the migrations.
+COPY db/bootstrap.sql ./db/
+COPY db/migrations/*.sql ./db/migrations/
+ENV DB_SQL_DIR=/app/db
 EXPOSE 3000
 # Liveness only (`/v1/health` touches nothing else); the worker overrides or disables it.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

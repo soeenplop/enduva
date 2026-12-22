@@ -16,12 +16,12 @@ import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent
 import { withRequestUser } from '../../db/request-transaction.js';
 import type { Storage } from '../../storage/storage.js';
 import { ProblemException } from '../../problem/problem.js';
-import { aiEgressAllowed } from '../egress.js';
+import { aiEgressAllowed, assertAiSwitchedOn } from '../egress.js';
 import { AI_FEATURES, type AiConsentPurpose } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { coachChatPromptRef, coachChatSystem } from '../prompts/coach-chat.js';
 import type { AiLocale } from '../prompts/prompt.js';
-import { aiCallsLeft, lockAiQuota, recordUsage, withinQuota } from '../usage.js';
+import { aiCallsLeft, lockAiQuota, recordUsage, reserveAiCalls, withinQuota } from '../usage.js';
 import { storeChanges } from './changes.js';
 import { ACTIVITY_TOOLS } from './activity-tools.js';
 import { ENDURANCE_TOOLS } from './endurance-tools.js';
@@ -70,7 +70,6 @@ export interface CoachDeps {
   readonly db: Database;
   readonly models: ModelRegistry;
   readonly quota: number;
-  readonly catalog: Database | undefined;
   /** For the zones and drift of an activity; without it they are left out. */
   readonly storage: Storage | undefined;
 }
@@ -83,6 +82,7 @@ interface Call {
 
 export async function runCoachTurn(deps: CoachDeps, claims: VerifiedClaims, text: string): Promise<CoachReply> {
   const scope = await withRequestUser(deps.db, claims, async (tx) => {
+    await assertAiSwitchedOn(tx);
     await assertHealthDataConsent(tx);
     if (!(await hasActiveConsent(tx, AI_FEATURES.coach_chat.purpose)))
       throw new ProblemException('ai_consent_required');
@@ -104,6 +104,7 @@ export async function runCoachTurn(deps: CoachDeps, claims: VerifiedClaims, text
     await lockAiQuota(tx);
     const left = await aiCallsLeft(tx, deps.quota);
     if (left <= 0) throw new ProblemException('ai_quota_exceeded');
+    await assertAiSwitchedOn(tx);
     if (!(await aiEgressAllowed(tx, 'coach_chat'))) throw new ProblemException('ai_consent_required');
     // Held (`for share`) until the turn ends, like the egress gate's consents: a withdrawal waits for the turn.
     const consents = new Set<AiConsentPurpose>([AI_FEATURES.coach_chat.purpose]);
@@ -111,14 +112,12 @@ export async function runCoachTurn(deps: CoachDeps, claims: VerifiedClaims, text
     const tools = COACH_TOOLS.filter((t) => t.consent === undefined || consents.has(t.consent));
     const nutrition = consents.has('ai_nutrition');
     const history = historyOf(await threadMessages(tx, HISTORY_MESSAGES, { nutrition }));
+    const steps = Math.min(COACH_MAX_STEPS, left);
+    // The turn's calls are only recorded at its end; an analysis it queues meanwhile leaves room for them.
+    await reserveAiCalls(tx, steps);
     try {
       const reply = await tx.transaction((turn) =>
-        converse(
-          turn,
-          deps,
-          { ...scope, history, text, tools, nutrition, steps: Math.min(COACH_MAX_STEPS, left) },
-          calls,
-        ),
+        converse(turn, deps, { ...scope, history, text, tools, nutrition, steps }, calls),
       );
       for (const call of calls) await record(tx, call);
       return { ok: true as const, reply };
@@ -172,10 +171,8 @@ async function converse(
   const context = {
     today: turn.today,
     timeZone: turn.timeZone,
-    // The turn's calls are only recorded at its end.
-    quota: deps.quota - turn.steps,
+    quota: deps.quota,
     locale: turn.locale,
-    catalog: deps.catalog,
     storage: deps.storage,
     nutrition: turn.nutrition,
   };

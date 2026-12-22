@@ -20,11 +20,18 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PREVIEW_POINTS } from '../src/activities/streams.js';
-import { personalRecords } from '../src/ai/context/history.js';
+import { personalRecords, recordQuery } from '../src/ai/context/history.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  WORKER_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -48,9 +55,6 @@ function steadyStream(distanceM: number, speedMps: number, hrAt?: (t: number) =>
   if (heartRate) heartRate.push(hrAt!(durationS));
   return gzipSync(JSON.stringify({ format: STREAM_FORMAT, time, distance, ...(heartRate ? { heartRate } : {}) }));
 }
-
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 
 /** Builds a 1 Hz stream with piecewise-constant speed segments `[durationS, speedMps]`. */
 function piecewiseStream(segments: readonly (readonly [number, number])[]) {
@@ -98,21 +102,18 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
   beforeAll(async () => {
     if (auth === undefined) return;
     const supabaseUrl = auth.issuer.replace(/\/auth\/v1$/, '');
-    const privacyLogUrl = await sharedPrivacyLogUrl();
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: supabaseUrl,
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
       }),
     );
     appNoStorage = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
-        PRIVACY_LOG_DATABASE_URL: privacyLogUrl,
       }),
     );
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
@@ -123,7 +124,7 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     await app?.close();
     await appNoStorage?.close();
     for (const userId of created) await deleteUserObjects(storage, userId).catch(() => undefined);
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await admin?.$client.end();
   });
 
@@ -566,3 +567,69 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     expect(legacyBest1k!.value).toBeCloseTo(gpsBest1k!.value, 6);
   });
 });
+
+// This regression needs only the local application database. The normal e2e job also runs it.
+it.skipIf(auth === undefined && !process.env['ENDUVA_DB_PORT'])(
+  'bounds historical record seeks with 1,000 ties and 1,000 faster later efforts',
+  async () => {
+    const db = createDatabase({ connectionString: ADMIN_URL, max: 1 });
+    const owner = randomUUID();
+    const rollback = new Error('rollback fixture');
+    try {
+      await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`set local time zone 'UTC'`);
+          await tx.execute(sql`insert into app.profiles (user_id,display_name,locale,time_zone)
+          values (${owner},'Test','en','UTC')`);
+          await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: owner })}, true)`);
+          await tx.execute(sql`insert into app.activities (id,user_id,sport,started_at,time_zone,duration_s,source)
+          select gen_random_uuid(), ${owner}, 'run', '2000-01-01'::timestamptz + n * interval '1 day',
+                 'UTC', 500, 'manual' from generate_series(-1000,999) n`);
+          await tx.execute(sql`insert into app.activity_streams
+          (activity_id,user_id,sample_count,duration_s,channels,preview,best_efforts)
+          select id,user_id,2,500,'{}','{}',jsonb_build_array(jsonb_build_object('distanceM',1000,
+            'elapsedS',case when started_at < '2000-01-01' then 300 else 200 end))
+          from app.activities where user_id = ${owner} order by started_at desc`);
+          await tx.execute(sql`set local role enduva_worker`);
+          const scope = { sport: 'run', before: '2000-01-01T00:00:00Z' };
+          const records = (before = scope.before) => personalRecords(tx, { ...scope, before });
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          expect(await records('2000-01-01T00:00:00.000001Z')).toEqual([{ distanceM: 1000, seconds: 200, daysAgo: 0 }]);
+          const { rows } = await tx.execute<{ 'QUERY PLAN': string }>(sql`explain (analyze, costs off)
+          ${recordQuery(scope, [1000])}`);
+          const plan = rows.map((r) => r['QUERY PLAN']).join('\n');
+          expect(plan).toMatch(/Index (Only )?Scan using activity_best_efforts_lookup_idx .*rows=0\.\d+ loops=8/);
+          expect(plan).toMatch(/Index Cond: .*distance_m.*level.*bucket/);
+          expect(plan).toContain('Index Searches: 8');
+          await tx.execute(sql`set local role enduva_api`);
+          await tx.execute(sql`update app.activities set deleted_at=now() where started_at='2000-01-01'`);
+          expect(await records('2000-01-01T00:00:00.000001Z')).toEqual([
+            { distanceM: 1000, seconds: 300, daysAgo: 1000 },
+          ]);
+          await tx.execute(sql`update app.activities set deleted_at=null, started_at='1999-12-31 23:59:59.999999Z'
+                             where started_at='2000-01-01'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 200, daysAgo: 0 }]);
+          await tx.execute(sql`update app.activity_streams
+            set best_efforts='[{"distanceM":1000,"elapsedS":180},{"elapsedS":"bad"},{"distanceM":1000,"elapsedS":0}]'
+            where activity_id in (select id from app.activities where started_at='1999-12-31 23:59:59.999999Z')`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 180, daysAgo: 0 }]);
+          await tx.execute(sql`update app.activities set sport='ride' where started_at='1999-12-31 23:59:59.999999Z'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          await tx.execute(sql`update app.activities set sport='run' where sport='ride'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 180, daysAgo: 0 }]);
+          await tx.execute(sql`reset role`);
+          await tx.execute(sql`delete from app.activity_streams where activity_id in
+          (select id from app.activities where user_id=${owner} and started_at='1999-12-31 23:59:59.999999Z')`);
+          await tx.execute(sql`set local role enduva_worker`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          throw rollback;
+        })
+        .catch((error: unknown) => {
+          if (error !== rollback) throw error;
+        });
+    } finally {
+      await db.$client.end();
+    }
+  },
+  30000,
+);

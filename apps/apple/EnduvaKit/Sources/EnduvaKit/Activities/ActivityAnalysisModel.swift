@@ -78,6 +78,7 @@ import Observation
     private func apply(_ problem: ActivityAnalysisProblem, isRegenerate: Bool) {
         switch problem {
         case .consentRequired: state = .loaded(.consentRequired)
+        case .healthConsentRequired: state = .loaded(.healthConsentRequired)
         case .notConfigured: state = .loaded(.notConfigured)
         case .quotaExceeded: notice = .quotaExceeded
         case .unavailable:

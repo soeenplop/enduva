@@ -42,8 +42,14 @@ extension HealthKitImporter {
 
         do {
             try await ensureActiveAndConsented()
+            await refreshZones()
+            try await ensureActiveAndConsented()
             var session = CatchUpSession(state: try stateStore.load())
+            session.state.restingSync = try await refreshRestingRates(previous: session.state.restingSync)
+            try await ensureActiveAndConsented()
             try await reconcileTrackedStates(&session)
+            // Before the import, so workouts it reads with the current version are not read twice.
+            try queueOutdatedSamples(&session)
             try await retryPendingWorkouts(&session)
             try await importAnchoredWorkouts(&session)
             try await backfillAddedWorkoutTypes(&session)

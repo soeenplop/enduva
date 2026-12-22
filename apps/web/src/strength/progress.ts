@@ -1,3 +1,4 @@
+import { addDays, dayOf } from '../activities/time';
 import type { ExerciseProgressSession } from '@enduva/api-client';
 
 // Geometry of the exercise progress charts (task 2.10): sessions placed by date, one niced axis from 0.
@@ -70,4 +71,13 @@ export function progressChart(
     max,
     baseY: box.top + plotH,
   };
+}
+
+/** The last session anchors the range. Count local calendar days across midnight and DST. */
+export function sessionsInRange(sessions: ExerciseProgressSession[], days: number, timeZone: string) {
+  if (days === 0 || sessions.length === 0) return sessions;
+  const dates = sessions.map((s) => dayOf(s.startedAt, timeZone));
+  const end = dates.reduce((latest, date) => (date > latest ? date : latest));
+  const from = addDays(end, 1 - days);
+  return sessions.filter((_, index) => dates[index]! >= from);
 }

@@ -10,6 +10,13 @@ private func preview(_ channels: [String: Channel]) -> ActivityStreamPreview {
 }
 
 @Suite struct ActivityDetailTests {
+    @Test func sparseZoomWindowsOnlyIncludeVisibleSamples() {
+        let series = ActivityChartSeries(
+            kind: .heartRate, points: [.init(timeS: 10, value: 100), .init(timeS: 60, value: 140)])
+        #expect(series.samples(in: 15...55).isEmpty)
+        #expect(series.samples(in: 15...60).map(\.value) == [140])
+    }
+
     @Test func decodesAnEncodedPolyline() {
         // The reference example of the encoded polyline format.
         let points = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
@@ -28,7 +35,7 @@ private func preview(_ channels: [String: Channel]) -> ActivityStreamPreview {
         let speed = Channel(time: [0, 10, 20, 30, 40], values: [4, 0.1, .nan, 0.5, 2.5])
         let series = ActivityChartSeries.series(preview(["speed": speed]), sport: .run)
         #expect(series.map(\.kind) == [.pace])
-        // 0.1 m/s is standing still, NaN a gap and 0.5 m/s (33:20 /km) beyond the 30:00 /km limit.
+        // 0.1 m/s is standing still, NaN a gap and 0.5 m/s (33:20 min/km) beyond the 30:00 min/km limit.
         #expect(series[0].points == [.init(timeS: 0, value: 250), .init(timeS: 40, value: 400)])
     }
 
@@ -63,6 +70,6 @@ private func preview(_ channels: [String: Channel]) -> ActivityStreamPreview {
         #expect(rows.map(\.timeS) == [250, 80, 0])
         #expect(rows.map(\.speedMps) == [4, 2.5, nil])
         #expect(rows[0].avgHeartRate == 150)
-        #expect(ActivityFormat.pace(speedMps: 4, sport: .run) == "4:10 /km")
+        #expect(ActivityFormat.pace(speedMps: 4, sport: .run) == "4:10 min/km")
     }
 }

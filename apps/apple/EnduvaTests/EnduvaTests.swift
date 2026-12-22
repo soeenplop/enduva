@@ -71,13 +71,14 @@ struct EnduvaTests {
         #expect(HomeView.week(of: newYear) == 1 && HomeView.week(of: monday) == 49)
     }
 
-    /// G1.2: About links the website's data sources and legal pages in the app's language, English otherwise.
+    /// G1.2 and 5.5: the app links the website's data sources, legal and help pages in its language, English otherwise.
     @Test(arguments: [
         (AboutLinks.SitePage.dataSources, "de" as String?, "https://enduva.de/de/data-sources/"),
         (.dataSources, "en", "https://enduva.de/en/data-sources/"),
         (.dataSources, nil, "https://enduva.de/en/data-sources/"),
         (.privacy, "de", "https://enduva.de/de/privacy/"), (.imprint, "fr", "https://enduva.de/en/imprint/"),
         (.terms, "en", "https://enduva.de/en/terms/"), (.disclaimer, "de", "https://enduva.de/de/disclaimer/"),
+        (.help, "de", "https://enduva.de/de/help/"), (.help, "en", "https://enduva.de/en/help/"),
     ])
     func theAboutLinksOpenTheSiteInTheAppLanguage(page: AboutLinks.SitePage, language: String?, expected: String) {
         #expect(AboutLinks.site(page, language: language).absoluteString == expected)

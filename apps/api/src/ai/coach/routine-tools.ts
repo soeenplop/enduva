@@ -92,6 +92,9 @@ const updateRoutine = defineTool({
     'Changes a routine: its name, or its exercises, their order, rest and target sets. For the exercises, read it with get_routine first and give the complete list with its `revision`: every exercise and set it has now stays by its index (`existing`, with the fields to change), or is named in removeExercises or removeSets.',
   input: z.object({ id, name: name.optional(), exercises: exercises.optional(), removeExercises, revision }),
   run: async (ctx, input) => {
+    // Removals refer to the list of exercises that stay, as in update_workout (#632).
+    if (input.exercises === undefined && input.removeExercises !== undefined)
+      throw new ToolInputError('Give the list of exercises that stay');
     if (input.name === undefined && input.exercises === undefined) throw new ToolInputError('Nothing to change');
     const before = await lockRow(ctx, routineEntity, input.id);
     if (input.exercises !== undefined) checkRevision(input.revision, revisionOf([before]));

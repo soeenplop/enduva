@@ -1,15 +1,23 @@
 // AI plan generation (task 4.2) against the LOCAL Supabase stack: it needs a provider, both consents and quota, saves a
-// valid plan as an `ai` plan with its sessions, and saves nothing when the model's plans break the rules twice; each
-// call counts towards the quota.
-import { type ConsentPurpose, consentVersions, TrainingPlanDetail } from '@enduva/contracts';
+// valid plan as an `ai` draft with its sessions, and saves nothing when the model's plans break the rules twice; each
+// call counts towards the quota. Drafts (#695) stay out of every other read until accepted; discarding deletes them.
+import { type ConsentPurpose, consentVersions, TrainingPlanDetail, TrainingPlanDraft } from '@enduva/contracts';
+import { createDatabase, type Database } from '@enduva/db';
+import { sql } from 'drizzle-orm';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fixtureModels } from './ai-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { answer, CHOICES } from './plan-generation-fixtures.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
@@ -24,15 +32,17 @@ let mode: 'valid' | 'jump' = 'valid';
 describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', () => {
   let app: NestExpressApplication;
   let unconfigured: NestExpressApplication;
+  /** The draft tests' own instance: generations are throttled per IP and instance. */
+  let drafting: NestExpressApplication;
+  let admin: Database;
   let calls = 0;
   const users: string[] = [];
 
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: String(QUOTA),
     });
     const model = new MockLanguageModelV4({
@@ -54,11 +64,13 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
     });
     app = await createTestApp(env, { models: fixtureModels(model) });
     unconfigured = await createTestApp(env);
+    drafting = await createTestApp(env, { models: fixtureModels(model) });
+    admin = createDatabase({ connectionString: ADMIN_URL, max: 1 });
   });
 
   afterAll(async () => {
-    await Promise.all([app?.close(), unconfigured?.close()]);
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.all([app?.close(), unconfigured?.close(), drafting?.close(), admin?.$client.end()]);
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;
@@ -77,7 +89,11 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
   const plans = async (user: Session) =>
     (await http(app).get('/v1/plans').set('authorization', bearer(user))).body as { items: unknown[] };
 
-  it('saves a valid plan as an AI plan with its sessions', async () => {
+  const get = (user: Session, path: string) => http(app).get(path).set('authorization', bearer(user));
+  const generateDraft = (user: Session) => generate(user, CHOICES, drafting);
+  const draft = async (user: Session) => TrainingPlanDraft.parse((await get(user, '/v1/plans/draft')).body).plan;
+
+  it('saves a valid plan as an AI draft with its sessions', async () => {
     const user = await newUser('health_data', 'ai_coach');
     const res = await generate(user);
     expect(res.status).toBe(201);
@@ -87,7 +103,7 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
       name: 'Half Marathon Base',
       goal: 'First half marathon in April',
       focus: 'hybrid',
-      status: 'active',
+      status: 'draft',
       source: 'ai',
       startDate: '2027-01-04',
       endDate: '2027-01-31',
@@ -103,8 +119,80 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
       status: 'planned',
       targets: { durationS: 2400, distanceM: 7000, zone: 2, workout: null },
     });
-    const stored = await http(app).get(`/v1/plans/${plan.id}`).set('authorization', bearer(user));
-    expect(stored.body).toEqual(res.body);
+    const stored = await get(user, '/v1/plans/draft');
+    expect(stored.status).toBe(200);
+    expect(stored.headers['cache-control']).toBe('no-store');
+    expect(stored.body).toEqual({ plan: res.body });
+  });
+
+  it('keeps a draft out of the plans, the calendar, the summary and the adaptation until it is accepted', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const plan = TrainingPlanDetail.parse((await generateDraft(user)).body);
+    const calendar = `/v1/planned-sessions?from=${plan.startDate}&to=${plan.endDate}`;
+    const planned = async () => (await get(user, `/v1/summaries/weekly?week=${plan.startDate}`)).body.training.plan;
+
+    expect((await plans(user)).items).toEqual([]);
+    expect((await get(user, `/v1/plans/${plan.id}`)).status).toBe(404);
+    // The calendar, Today and the Watch's WorkoutKit schedule all read this list.
+    expect((await get(user, calendar)).body).toEqual({ items: [] });
+    expect((await get(user, `${calendar}&planId=${plan.id}`)).body).toEqual({ items: [] });
+    expect((await get(user, `/v1/planned-sessions/${plan.sessions[0]!.id}`)).status).toBe(404);
+    const removeSession = await http(app)
+      .delete(`/v1/planned-sessions/${plan.sessions[0]!.id}`)
+      .set('authorization', bearer(user));
+    expect(removeSession.status).toBe(404);
+    expect(await planned()).toBeNull();
+    const adapt = await http(app).post(`/v1/plans/${plan.id}/adaptations`).set('authorization', bearer(user));
+    expect(adapt.body).toMatchObject({ code: 'not_found' });
+    const rename = await http(app).patch(`/v1/plans/${plan.id}`).set('authorization', bearer(user)).send({ name: 'x' });
+    expect(rename.status).toBe(404);
+
+    const accepted = await http(app).post(`/v1/plans/${plan.id}/accept`).set('authorization', bearer(user));
+    expect(accepted.status).toBe(200);
+    expect(accepted.headers['cache-control']).toBe('no-store');
+    expect(TrainingPlanDetail.parse(accepted.body)).toMatchObject({ id: plan.id, status: 'active' });
+    expect(accepted.body.sessions).toHaveLength(32);
+    // Accepting again returns the plan as it is.
+    const again = await http(app).post(`/v1/plans/${plan.id}/accept`).set('authorization', bearer(user));
+    expect(again.body).toMatchObject({ id: plan.id, status: 'active' });
+    expect(await draft(user)).toBeUndefined();
+    expect((await plans(user)).items).toMatchObject([{ id: plan.id, status: 'active' }]);
+    expect((await get(user, calendar)).body.items).toHaveLength(32);
+    expect(await planned()).toMatchObject({ planned: 5 });
+  });
+
+  it('discards a draft, replaces it with the next one and serves no stale one', async () => {
+    const user = await newUser('health_data', 'ai_coach');
+    const first = TrainingPlanDetail.parse((await generateDraft(user)).body);
+    const second = TrainingPlanDetail.parse((await generateDraft(user)).body);
+    expect(second.id).not.toBe(first.id);
+    expect((await draft(user))?.id).toBe(second.id);
+    expect((await http(app).post(`/v1/plans/${first.id}/accept`).set('authorization', bearer(user))).status).toBe(404);
+
+    // A week-old draft is stale: not served, and removed by the next generation.
+    await admin.execute(
+      sql`update app.training_plans set created_at = now() - interval '7 days 1 minute' where id = ${second.id}`,
+    );
+    expect(await draft(user)).toBeUndefined();
+    const third = TrainingPlanDetail.parse((await generateDraft(user)).body);
+    const { rows } = await admin.execute<{ id: string }>(
+      sql`select id from app.training_plans where user_id = ${user.userId}`,
+    );
+    expect(rows).toEqual([{ id: third.id }]);
+
+    expect((await http(app).delete(`/v1/plans/${third.id}`).set('authorization', bearer(user))).status).toBe(204);
+    expect(await draft(user)).toBeUndefined();
+    expect((await plans(user)).items).toEqual([]);
+  });
+
+  it('keeps drafts to their owner', async () => {
+    const owner = await newUser('health_data', 'ai_coach');
+    const other = await newUser();
+    const plan = TrainingPlanDetail.parse((await generateDraft(owner)).body);
+    expect(await draft(other)).toBeUndefined();
+    expect((await http(app).post(`/v1/plans/${plan.id}/accept`).set('authorization', bearer(other))).status).toBe(404);
+    expect((await http(app).delete(`/v1/plans/${plan.id}`).set('authorization', bearer(other))).status).toBe(404);
+    expect((await draft(owner))?.status).toBe('draft');
   });
 
   it('saves nothing when the plans break the rules twice, and charges every call', async () => {
@@ -112,13 +200,13 @@ describe.skipIf(auth === undefined)('AI plan generation (e2e, local Supabase)', 
     mode = 'jump';
     try {
       const before = calls;
-      expect((await generate(user)).body).toMatchObject({ code: 'ai_output_invalid' });
+      expect((await generateDraft(user)).body).toMatchObject({ code: 'ai_output_invalid' });
       expect(calls - before).toBe(2);
       expect((await plans(user)).items).toEqual([]);
       // Two of three calls used: the next run gets the last one, and its retry doesn't fit.
-      expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect((await generateDraft(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
       expect(calls - before).toBe(3);
-      expect((await generate(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
+      expect((await generateDraft(user)).body).toMatchObject({ code: 'ai_quota_exceeded' });
       expect(calls - before).toBe(3);
       expect((await plans(user)).items).toEqual([]);
     } finally {

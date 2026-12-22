@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayLabel, isDay, localToday, mondayOf, weekDays } from '../src/plan/week';
+import {
+  calendarStart,
+  addDays,
+  dayLabel,
+  isDay,
+  localToday,
+  mondayOf,
+  neighbourWeek,
+  weekDays,
+} from '../src/plan/week';
 
 describe('plan calendar weeks', () => {
+  it('keeps Sundays in the chosen calendar week', () => {
+    expect(calendarStart('2026-12-06', 7)).toBe('2026-12-06');
+    expect(calendarStart('2026-12-06', 1)).toBe('2026-11-30');
+  });
   it('accepts only real calendar days', () => {
     expect(isDay('2026-12-07')).toBe(true);
     expect(isDay('2024-02-29')).toBe(true);
@@ -15,6 +28,18 @@ describe('plan calendar weeks', () => {
     expect(isDay('1000-01-01')).toBe(true);
     expect(mondayOf('1000-01-01')).toBe('0999-12-30');
     expect(addDays('9998-12-31', 7)).toBe('9999-01-07');
+  });
+
+  it('steps to the neighbouring weeks and stops at the first and last supported week (#604)', () => {
+    expect(neighbourWeek('2026-12-07', 1)).toBe('2026-12-14');
+    expect(neighbourWeek('2026-12-07', -1)).toBe('2026-11-30');
+    // The first week starts in 0999; its days from 1000-01-01 on are linked.
+    expect(neighbourWeek('1000-01-06', -1)).toBe('1000-01-01');
+    expect(mondayOf(neighbourWeek('1000-01-06', -1)!)).toBe('0999-12-30');
+    expect(neighbourWeek('0999-12-30', -1)).toBeUndefined();
+    // The last week ends in 9999; nothing after it.
+    expect(neighbourWeek('9998-12-21', 1)).toBe('9998-12-28');
+    expect(neighbourWeek('9998-12-28', 1)).toBeUndefined();
   });
 
   it('adds days across months, years and DST changes', () => {

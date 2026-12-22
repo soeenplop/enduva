@@ -1,7 +1,7 @@
 # Container images (task 0.12a, deploy/README.md) and, on `main`, the production pipeline (task 0.12c).
 # Pull requests build every image (api, also the worker; web; landing; tiles) without pushing. A push to `main` builds and
 # pushes them to GHCR, verifies exactly those digests in the isolated candidate environment against the applied
-# production migration history, and hands the receipt to the receipt-gated production deploy
+# production migration history (`GET /v1/health/migrations`), and hands the receipt to the receipt-gated production deploy
 # (06-deployment.md, "Pipeline", single-environment phase). The `image (…)` jobs are required checks
 # (.github/rulesets/main.json): renaming one needs the ruleset updated in the same PR.
 name: images
@@ -10,13 +10,21 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The same pipeline for the head of `main` with the production history given by hand, when the API can't report it
+  # (e.g. a failed migration left it down): copy the `ledger` line of db-migrate's log (docs/runbooks/deploy.md).
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: 'Applied migration history: the JSON array of the `ledger` line in the db-migrate log'
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-# Pushes to `main` run one at a time in `main-pipeline` (a later push waits, nothing is cancelled).
+# Pushes to `main` (and dispatched runs) take turns in `main-pipeline` (a later one waits, nothing is cancelled).
 concurrency:
-  group: ${{ github.event_name == 'push' && 'main-pipeline' || format('images-{0}', github.ref) }}
+  group: ${{ github.event_name != 'pull_request' && 'main-pipeline' || format('images-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The builder and the SBOM scanner are pinned as well, not only the actions: Buildx by release, BuildKit and the
@@ -111,7 +119,7 @@ jobs:
 
   publish:
     name: publish (${{ matrix.image }})
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The only job with write access to packages.
@@ -175,14 +183,14 @@ jobs:
           path: ${{ runner.temp }}/${{ matrix.image }}.json
           retention-days: 30
 
-  # The migration history production has applied right now: what the candidate is verified against. Read-only,
-  # but it needs the production database URL, so it runs in the `production` environment.
+  # The migration history production has applied right now: what the candidate is verified against. Public (the
+  # migration files are in this repository), so no production credential: `GET /v1/health/migrations`, or the
+  # dispatched input when the API is down.
   baseline:
     name: baseline (production history)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    environment: production
     outputs:
       applied: ${{ steps.read.outputs.applied }}
     steps:
@@ -192,13 +200,25 @@ jobs:
       - name: Read the applied migration history
         id: read
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DISPATCHED: ${{ inputs.baseline }}
         run: |
-          deploy/scripts/applied-migrations.sh >"$RUNNER_TEMP/applied"
-          { echo 'applied<<EOF'; cat "$RUNNER_TEMP/applied"; echo EOF; } >>"$GITHUB_OUTPUT"
+          set -euo pipefail
+          applied="$RUNNER_TEMP/applied.json"
+          if [ -n "$DISPATCHED" ]; then
+            echo 'Baseline given by hand (workflow_dispatch).'
+            printf '%s' "$DISPATCHED" >"$applied"
+          else
+            curl -fsS --retry 3 --max-time 20 https://api.enduva.de/v1/health/migrations |
+              jq -c '[.applied[] | {version, sha256}]' >"$applied"
+          fi
+          # An unreadable history must never count as an empty one.
+          jq -e 'type == "array" and all(.[]; (.version | type) == "string" and (.sha256 | type) == "string")' \
+            "$applied" >/dev/null
+          jq -c . "$applied"
+          echo "applied=$(jq -c . "$applied")" >>"$GITHUB_OUTPUT"
 
-  # Isolated candidate verifier (deploy/scripts/verify-candidate.sh): a fresh local Supabase stack, no production
-  # credentials. Writes the production receipt only if everything passed.
+  # Isolated candidate verifier (deploy/scripts/verify-candidate.sh): a fresh application database and local Supabase
+  # stack, no production credentials. Writes the production receipt only if everything passed.
   verify:
     name: verify (isolated candidate)
     needs: [publish, baseline]
@@ -239,8 +259,8 @@ jobs:
           SHA: ${{ github.sha }}
           APPLIED: ${{ needs.baseline.outputs.applied }}
         run: |
-          printf '%s\n' "$APPLIED" | sed '/^$/d' >"$RUNNER_TEMP/baseline"
-          SHA="$SHA" DIGESTS="$RUNNER_TEMP/digests.json" BASELINE="$RUNNER_TEMP/baseline" \
+          printf '%s' "$APPLIED" >"$RUNNER_TEMP/baseline.json"
+          SHA="$SHA" DIGESTS="$RUNNER_TEMP/digests.json" BASELINE="$RUNNER_TEMP/baseline.json" \
             RECEIPT="$RUNNER_TEMP/receipt.json" deploy/scripts/verify-candidate.sh
           echo "receipt=$(jq -c . "$RUNNER_TEMP/receipt.json")" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

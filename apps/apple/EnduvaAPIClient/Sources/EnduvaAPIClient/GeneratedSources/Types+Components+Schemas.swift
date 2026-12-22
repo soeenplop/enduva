@@ -101,6 +101,10 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/goals`.
             public var goals: [Components.Schemas.ProfileGoal]?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/preferences`.
+            public var preferences: Components.Schemas.Preferences?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/appleStatus`.
+            public var appleStatus: Components.Schemas.AppleDeviceStatus?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/foodSearch`.
             public var foodSearch: Components.Schemas.FoodSearchPreferences?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/locale`.
@@ -114,6 +118,21 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/MeUpdate/timeZone`.
             public var timeZone: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/hrMaxFormula`.
+            public var hrMaxFormula: Components.Schemas.HrMaxFormula?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/loadModel`.
+            public var loadModel: Components.Schemas.LoadModel?
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFieldsPayload`.
+            @frozen public enum clearFieldsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case displayName = "displayName"
+                case birthDate = "birthDate"
+                case sex = "sex"
+                case heightCm = "heightCm"
+            }
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFields`.
+            public typealias clearFieldsPayload = [Components.Schemas.MeUpdate.clearFieldsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/MeUpdate/clearFields`.
+            public var clearFields: Components.Schemas.MeUpdate.clearFieldsPayload?
             /// - Remark: Generated from `#/components/schemas/MeUpdate/onboardingCompleted`.
             public var onboardingCompleted: Swift.Bool?
             /// Creates a new `MeUpdate`.
@@ -124,9 +143,14 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - preferences:
+            ///   - appleStatus:
             ///   - foodSearch:
             ///   - locale:
             ///   - timeZone: IANA time zone (`Area/Location` in any letter case, or `UTC`); stored as ICU's canonical ID
+            ///   - hrMaxFormula:
+            ///   - loadModel:
+            ///   - clearFields:
             ///   - onboardingCompleted:
             public init(
                 displayName: Swift.String? = nil,
@@ -134,9 +158,14 @@ extension Components {
                 sex: Components.Schemas.MeUpdate.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal]? = nil,
+                preferences: Components.Schemas.Preferences? = nil,
+                appleStatus: Components.Schemas.AppleDeviceStatus? = nil,
                 foodSearch: Components.Schemas.FoodSearchPreferences? = nil,
                 locale: Components.Schemas.MeUpdate.localePayload? = nil,
                 timeZone: Swift.String? = nil,
+                hrMaxFormula: Components.Schemas.HrMaxFormula? = nil,
+                loadModel: Components.Schemas.LoadModel? = nil,
+                clearFields: Components.Schemas.MeUpdate.clearFieldsPayload? = nil,
                 onboardingCompleted: Swift.Bool? = nil
             ) {
                 self.displayName = displayName
@@ -144,9 +173,14 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.preferences = preferences
+                self.appleStatus = appleStatus
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.timeZone = timeZone
+                self.hrMaxFormula = hrMaxFormula
+                self.loadModel = loadModel
+                self.clearFields = clearFields
                 self.onboardingCompleted = onboardingCompleted
             }
             public enum CodingKeys: String, CodingKey {
@@ -155,9 +189,14 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case preferences
+                case appleStatus
                 case foodSearch
                 case locale
                 case timeZone
+                case hrMaxFormula
+                case loadModel
+                case clearFields
                 case onboardingCompleted
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -182,6 +221,14 @@ extension Components {
                     [Components.Schemas.ProfileGoal].self,
                     forKey: .goals
                 )
+                self.preferences = try container.decodeIfPresent(
+                    Components.Schemas.Preferences.self,
+                    forKey: .preferences
+                )
+                self.appleStatus = try container.decodeIfPresent(
+                    Components.Schemas.AppleDeviceStatus.self,
+                    forKey: .appleStatus
+                )
                 self.foodSearch = try container.decodeIfPresent(
                     Components.Schemas.FoodSearchPreferences.self,
                     forKey: .foodSearch
@@ -194,6 +241,18 @@ extension Components {
                     Swift.String.self,
                     forKey: .timeZone
                 )
+                self.hrMaxFormula = try container.decodeIfPresent(
+                    Components.Schemas.HrMaxFormula.self,
+                    forKey: .hrMaxFormula
+                )
+                self.loadModel = try container.decodeIfPresent(
+                    Components.Schemas.LoadModel.self,
+                    forKey: .loadModel
+                )
+                self.clearFields = try container.decodeIfPresent(
+                    Components.Schemas.MeUpdate.clearFieldsPayload.self,
+                    forKey: .clearFields
+                )
                 self.onboardingCompleted = try container.decodeIfPresent(
                     Swift.Bool.self,
                     forKey: .onboardingCompleted
@@ -204,9 +263,14 @@ extension Components {
                     "sex",
                     "heightCm",
                     "goals",
+                    "preferences",
+                    "appleStatus",
                     "foodSearch",
                     "locale",
                     "timeZone",
+                    "hrMaxFormula",
+                    "loadModel",
+                    "clearFields",
                     "onboardingCompleted"
                 ])
             }
@@ -217,6 +281,98 @@ extension Components {
             case strength = "strength"
             case weight_loss = "weight_loss"
             case general_fitness = "general_fitness"
+        }
+        /// - Remark: Generated from `#/components/schemas/Preferences`.
+        public struct Preferences: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Preferences/weekStart`.
+            public var weekStart: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Preferences/units`.
+            @frozen public enum unitsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case metric = "metric"
+                case imperial = "imperial"
+            }
+            /// - Remark: Generated from `#/components/schemas/Preferences/units`.
+            public var units: Components.Schemas.Preferences.unitsPayload
+            /// - Remark: Generated from `#/components/schemas/Preferences/waterMl`.
+            public var waterMl: Swift.Int
+            /// Creates a new `Preferences`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - units:
+            ///   - waterMl:
+            public init(
+                weekStart: Swift.Int,
+                units: Components.Schemas.Preferences.unitsPayload,
+                waterMl: Swift.Int
+            ) {
+                self.weekStart = weekStart
+                self.units = units
+                self.waterMl = waterMl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case units
+                case waterMl
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.weekStart = try container.decode(
+                    Swift.Int.self,
+                    forKey: .weekStart
+                )
+                self.units = try container.decode(
+                    Components.Schemas.Preferences.unitsPayload.self,
+                    forKey: .units
+                )
+                self.waterMl = try container.decode(
+                    Swift.Int.self,
+                    forKey: .waterMl
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "weekStart",
+                    "units",
+                    "waterMl"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus`.
+        public struct AppleDeviceStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus/healthRequested`.
+            public var healthRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatus/workoutEnabled`.
+            public var workoutEnabled: Swift.Bool
+            /// Creates a new `AppleDeviceStatus`.
+            ///
+            /// - Parameters:
+            ///   - healthRequested:
+            ///   - workoutEnabled:
+            public init(
+                healthRequested: Swift.Bool,
+                workoutEnabled: Swift.Bool
+            ) {
+                self.healthRequested = healthRequested
+                self.workoutEnabled = workoutEnabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case healthRequested
+                case workoutEnabled
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.healthRequested = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .healthRequested
+                )
+                self.workoutEnabled = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .workoutEnabled
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "healthRequested",
+                    "workoutEnabled"
+                ])
+            }
         }
         /// - Remark: Generated from `#/components/schemas/FoodSearchPreferences`.
         public struct FoodSearchPreferences: Codable, Hashable, Sendable {
@@ -255,6 +411,22 @@ extension Components {
                     "retailers"
                 ])
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/HrMaxFormula`.
+        @frozen public enum HrMaxFormula: String, Codable, Hashable, Sendable, CaseIterable {
+            case nes = "nes"
+            case tanaka = "tanaka"
+            case robergs = "robergs"
+            case haskell = "haskell"
+            case londeree = "londeree"
+            case miller = "miller"
+            case wohlfart = "wohlfart"
+            case observed = "observed"
+        }
+        /// - Remark: Generated from `#/components/schemas/LoadModel`.
+        @frozen public enum LoadModel: String, Codable, Hashable, Sendable, CaseIterable {
+            case trimp = "trimp"
+            case tss = "tss"
         }
         /// - Remark: Generated from `#/components/schemas/AccountDeletion`.
         public struct AccountDeletion: Codable, Hashable, Sendable {
@@ -454,6 +626,16 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/cssMps`.
             public var cssMps: Swift.Double?
+            /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/hrZoneBoundaries`.
+            public var hrZoneBoundaries: [Swift.Double]?
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/restingDays`.
+            public var restingDays: [Components.Schemas.RestingHeartRateDay]?
+            /// Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverrideUpdate/appleHealth`.
+            public var appleHealth: Swift.Bool?
             /// Creates a new `ThresholdOverrideUpdate`.
             ///
             /// - Parameters:
@@ -462,18 +644,27 @@ extension Components {
             ///   - lthr: Lactate threshold heart rate, bpm
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
+            ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///   - restingDays:
+            ///   - appleHealth: Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides
             public init(
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
                 lthr: Swift.Double? = nil,
                 thresholdSpeedMps: Swift.Double? = nil,
-                cssMps: Swift.Double? = nil
+                cssMps: Swift.Double? = nil,
+                hrZoneBoundaries: [Swift.Double]? = nil,
+                restingDays: [Components.Schemas.RestingHeartRateDay]? = nil,
+                appleHealth: Swift.Bool? = nil
             ) {
                 self.hrMax = hrMax
                 self.hrRest = hrRest
                 self.lthr = lthr
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
+                self.hrZoneBoundaries = hrZoneBoundaries
+                self.restingDays = restingDays
+                self.appleHealth = appleHealth
             }
             public enum CodingKeys: String, CodingKey {
                 case hrMax
@@ -481,6 +672,9 @@ extension Components {
                 case lthr
                 case thresholdSpeedMps
                 case cssMps
+                case hrZoneBoundaries
+                case restingDays
+                case appleHealth
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -504,13 +698,51 @@ extension Components {
                     Swift.Double.self,
                     forKey: .cssMps
                 )
+                self.hrZoneBoundaries = try container.decodeIfPresent(
+                    [Swift.Double].self,
+                    forKey: .hrZoneBoundaries
+                )
+                self.restingDays = try container.decodeIfPresent(
+                    [Components.Schemas.RestingHeartRateDay].self,
+                    forKey: .restingDays
+                )
+                self.appleHealth = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .appleHealth
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "hrMax",
                     "hrRest",
                     "lthr",
                     "thresholdSpeedMps",
-                    "cssMps"
+                    "cssMps",
+                    "hrZoneBoundaries",
+                    "restingDays",
+                    "appleHealth"
                 ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay`.
+        public struct RestingHeartRateDay: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestingHeartRateDay/bpm`.
+            public var bpm: Swift.Double
+            /// Creates a new `RestingHeartRateDay`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - bpm:
+            public init(
+                date: Swift.String,
+                bpm: Swift.Double
+            ) {
+                self.date = date
+                self.bpm = bpm
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case bpm
             }
         }
         /// `weight` in kg, `body_fat` in percent, the circumferences in cm
@@ -2241,6 +2473,33 @@ extension Components {
             case handful = "handful"
             case package = "package"
         }
+        /// - Remark: Generated from `#/components/schemas/DishTitleRequest`.
+        public struct DishTitleRequest: Codable, Hashable, Sendable {
+            /// The foods’ names, the only thing sent to the AI provider
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleRequest/names`.
+            public var names: [Swift.String]
+            /// Creates a new `DishTitleRequest`.
+            ///
+            /// - Parameters:
+            ///   - names: The foods’ names, the only thing sent to the AI provider
+            public init(names: [Swift.String]) {
+                self.names = names
+            }
+            public enum CodingKeys: String, CodingKey {
+                case names
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.names = try container.decode(
+                    [Swift.String].self,
+                    forKey: .names
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "names"
+                ])
+            }
+        }
         /// A catalog dataset, or one of the user’s custom foods
         ///
         /// - Remark: Generated from `#/components/schemas/DiaryFoodSource`.
@@ -2582,6 +2841,107 @@ extension Components {
                     "totalGrams",
                     "cookedOn",
                     "finished"
+                ])
+            }
+        }
+        /// Combine logged foods into a dish that replaces them
+        ///
+        /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest`.
+        public struct CombineEntriesRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload`.
+            public struct entriesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload/id`.
+                public var id: Swift.String
+                /// The version the client has
+                ///
+                /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entriesPayload/version`.
+                public var version: Swift.Int
+                /// Creates a new `entriesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - version: The version the client has
+                public init(
+                    id: Swift.String,
+                    version: Swift.Int
+                ) {
+                    self.id = id
+                    self.version = version
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case id
+                    case version
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.id = try container.decode(
+                        Swift.String.self,
+                        forKey: .id
+                    )
+                    self.version = try container.decode(
+                        Swift.Int.self,
+                        forKey: .version
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "id",
+                        "version"
+                    ])
+                }
+            }
+            /// Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entries`.
+            public typealias entriesPayload = [Components.Schemas.CombineEntriesRequest.entriesPayloadPayload]
+            /// Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/entries`.
+            public var entries: Components.Schemas.CombineEntriesRequest.entriesPayload
+            /// The dish’s name
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/name`.
+            public var name: Swift.String
+            /// The meal of the entry that replaces them
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesRequest/meal`.
+            public var meal: Components.Schemas.DiaryMeal
+            /// Creates a new `CombineEntriesRequest`.
+            ///
+            /// - Parameters:
+            ///   - entries: Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them
+            ///   - name: The dish’s name
+            ///   - meal: The meal of the entry that replaces them
+            public init(
+                entries: Components.Schemas.CombineEntriesRequest.entriesPayload,
+                name: Swift.String,
+                meal: Components.Schemas.DiaryMeal
+            ) {
+                self.entries = entries
+                self.name = name
+                self.meal = meal
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entries
+                case name
+                case meal
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.entries = try container.decode(
+                    Components.Schemas.CombineEntriesRequest.entriesPayload.self,
+                    forKey: .entries
+                )
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.meal = try container.decode(
+                    Components.Schemas.DiaryMeal.self,
+                    forKey: .meal
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "entries",
+                    "name",
+                    "meal"
                 ])
             }
         }
@@ -3993,6 +4353,107 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AdminAiQuotaUpdate`.
+        public struct AdminAiQuotaUpdate: Codable, Hashable, Sendable {
+            /// AI calls in any 24 hours; null: back to the default
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAiQuotaUpdate/dailyQuota`.
+            public var dailyQuota: Swift.Int?
+            /// Creates a new `AdminAiQuotaUpdate`.
+            ///
+            /// - Parameters:
+            ///   - dailyQuota: AI calls in any 24 hours; null: back to the default
+            public init(dailyQuota: Swift.Int? = nil) {
+                self.dailyQuota = dailyQuota
+            }
+            public enum CodingKeys: String, CodingKey {
+                case dailyQuota
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.dailyQuota = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .dailyQuota
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "dailyQuota"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate`.
+        public struct AdminEntitlementUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/tier`.
+            @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case free = "free"
+                case premium = "premium"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/tier`.
+            public var tier: Components.Schemas.AdminEntitlementUpdate.tierPayload
+            /// When it ends, in the future; null: open-ended
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminEntitlementUpdate/validUntil`.
+            public var validUntil: Foundation.Date?
+            /// Creates a new `AdminEntitlementUpdate`.
+            ///
+            /// - Parameters:
+            ///   - tier:
+            ///   - validUntil: When it ends, in the future; null: open-ended
+            public init(
+                tier: Components.Schemas.AdminEntitlementUpdate.tierPayload,
+                validUntil: Foundation.Date? = nil
+            ) {
+                self.tier = tier
+                self.validUntil = validUntil
+            }
+            public enum CodingKeys: String, CodingKey {
+                case tier
+                case validUntil
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.tier = try container.decode(
+                    Components.Schemas.AdminEntitlementUpdate.tierPayload.self,
+                    forKey: .tier
+                )
+                self.validUntil = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .validUntil
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "tier",
+                    "validUntil"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagKey`.
+        @frozen public enum FeatureFlagKey: String, Codable, Hashable, Sendable, CaseIterable {
+            case ai_kill_switch = "ai_kill_switch"
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagUpdate`.
+        public struct FeatureFlagUpdate: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlagUpdate/enabled`.
+            public var enabled: Swift.Bool
+            /// Creates a new `FeatureFlagUpdate`.
+            ///
+            /// - Parameters:
+            ///   - enabled:
+            public init(enabled: Swift.Bool) {
+                self.enabled = enabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case enabled
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.enabled = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .enabled
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "enabled"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivitySource`.
         @frozen public enum ActivitySource: String, Codable, Hashable, Sendable, CaseIterable {
             case healthkit = "healthkit"
@@ -4867,7 +5328,7 @@ extension Components {
             public var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/Problem/status`.
             public var status: Swift.Int
-            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            /// Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, plan_not_active, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///
             /// - Remark: Generated from `#/components/schemas/Problem/code`.
             public var code: Swift.String
@@ -4879,7 +5340,7 @@ extension Components {
             ///   - _type: `about:blank`: `title` is the status phrase and `code` tells errors apart
             ///   - title:
             ///   - status:
-            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
+            ///   - code: Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, plan_not_active, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable
             ///   - detail:
             public init(
                 _type: Swift.String,
@@ -4922,6 +5383,10 @@ extension Components {
             public var heightCm: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/Me/goals`.
             public var goals: [Components.Schemas.ProfileGoal]
+            /// - Remark: Generated from `#/components/schemas/Me/preferences`.
+            public var preferences: Components.Schemas.PreferencesOutput?
+            /// - Remark: Generated from `#/components/schemas/Me/appleStatus`.
+            public var appleStatus: Components.Schemas.AppleDeviceStatusOutput?
             /// - Remark: Generated from `#/components/schemas/Me/foodSearch`.
             public var foodSearch: Components.Schemas.FoodSearchPreferencesOutput?
             /// - Remark: Generated from `#/components/schemas/Me/locale`.
@@ -4939,6 +5404,12 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Me/timeZone`.
             public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Me/hrMaxFormula`.
+            public var hrMaxFormula: Swift.String?
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/Me/loadModel`.
+            public var loadModel: Swift.String
             /// - Remark: Generated from `#/components/schemas/Me/role`.
             @frozen public enum rolePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case user = "user"
@@ -4959,10 +5430,14 @@ extension Components {
             ///   - sex:
             ///   - heightCm:
             ///   - goals:
+            ///   - preferences:
+            ///   - appleStatus:
             ///   - foodSearch:
             ///   - locale:
             ///   - localeChosen: Whether the user chose `locale` (a `PATCH` that set it). False while it is the default every profile starts with, so a client should not apply it as the user’s language
             ///   - timeZone: IANA time zone, as ICU's canonical ID
+            ///   - hrMaxFormula:
+            ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///   - role:
             ///   - onboardingCompletedAt:
             ///   - version:
@@ -4973,10 +5448,14 @@ extension Components {
                 sex: Components.Schemas.Me.sexPayload? = nil,
                 heightCm: Swift.Double? = nil,
                 goals: [Components.Schemas.ProfileGoal],
+                preferences: Components.Schemas.PreferencesOutput? = nil,
+                appleStatus: Components.Schemas.AppleDeviceStatusOutput? = nil,
                 foodSearch: Components.Schemas.FoodSearchPreferencesOutput? = nil,
                 locale: Components.Schemas.Me.localePayload,
                 localeChosen: Swift.Bool,
                 timeZone: Swift.String,
+                hrMaxFormula: Swift.String? = nil,
+                loadModel: Swift.String,
                 role: Components.Schemas.Me.rolePayload,
                 onboardingCompletedAt: Foundation.Date? = nil,
                 version: Swift.Int
@@ -4987,10 +5466,14 @@ extension Components {
                 self.sex = sex
                 self.heightCm = heightCm
                 self.goals = goals
+                self.preferences = preferences
+                self.appleStatus = appleStatus
                 self.foodSearch = foodSearch
                 self.locale = locale
                 self.localeChosen = localeChosen
                 self.timeZone = timeZone
+                self.hrMaxFormula = hrMaxFormula
+                self.loadModel = loadModel
                 self.role = role
                 self.onboardingCompletedAt = onboardingCompletedAt
                 self.version = version
@@ -5002,10 +5485,14 @@ extension Components {
                 case sex
                 case heightCm
                 case goals
+                case preferences
+                case appleStatus
                 case foodSearch
                 case locale
                 case localeChosen
                 case timeZone
+                case hrMaxFormula
+                case loadModel
                 case role
                 case onboardingCompletedAt
                 case version
@@ -5423,6 +5910,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Thresholds/values/cssMps`.
                 public var cssMps: Swift.Double?
+                /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+                ///
+                /// - Remark: Generated from `#/components/schemas/Thresholds/values/hrZoneBoundaries`.
+                public var hrZoneBoundaries: [Swift.Double]?
                 /// Creates a new `valuesPayload`.
                 ///
                 /// - Parameters:
@@ -5431,18 +5922,21 @@ extension Components {
                 ///   - lthr: Lactate threshold heart rate, bpm
                 ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
                 ///   - cssMps: Critical swim speed, m/s
+                ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
                 public init(
                     hrMax: Swift.Double? = nil,
                     hrRest: Swift.Double? = nil,
                     lthr: Swift.Double? = nil,
                     thresholdSpeedMps: Swift.Double? = nil,
-                    cssMps: Swift.Double? = nil
+                    cssMps: Swift.Double? = nil,
+                    hrZoneBoundaries: [Swift.Double]? = nil
                 ) {
                     self.hrMax = hrMax
                     self.hrRest = hrRest
                     self.lthr = lthr
                     self.thresholdSpeedMps = thresholdSpeedMps
                     self.cssMps = cssMps
+                    self.hrZoneBoundaries = hrZoneBoundaries
                 }
                 public enum CodingKeys: String, CodingKey {
                     case hrMax
@@ -5450,6 +5944,7 @@ extension Components {
                     case lthr
                     case thresholdSpeedMps
                     case cssMps
+                    case hrZoneBoundaries
                 }
             }
             /// - Remark: Generated from `#/components/schemas/Thresholds/values`.
@@ -5517,6 +6012,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ThresholdOverride/cssMps`.
             public var cssMps: Swift.Double?
+            /// Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
+            ///
+            /// - Remark: Generated from `#/components/schemas/ThresholdOverride/hrZoneBoundaries`.
+            public var hrZoneBoundaries: [Swift.Double]?
             /// Creates a new `ThresholdOverride`.
             ///
             /// - Parameters:
@@ -5526,13 +6025,15 @@ extension Components {
             ///   - lthr: Lactate threshold heart rate, bpm
             ///   - thresholdSpeedMps: Running threshold pace as a speed, m/s
             ///   - cssMps: Critical swim speed, m/s
+            ///   - hrZoneBoundaries: Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR
             public init(
                 validFrom: Swift.String,
                 hrMax: Swift.Double? = nil,
                 hrRest: Swift.Double? = nil,
                 lthr: Swift.Double? = nil,
                 thresholdSpeedMps: Swift.Double? = nil,
-                cssMps: Swift.Double? = nil
+                cssMps: Swift.Double? = nil,
+                hrZoneBoundaries: [Swift.Double]? = nil
             ) {
                 self.validFrom = validFrom
                 self.hrMax = hrMax
@@ -5540,6 +6041,7 @@ extension Components {
                 self.lthr = lthr
                 self.thresholdSpeedMps = thresholdSpeedMps
                 self.cssMps = cssMps
+                self.hrZoneBoundaries = hrZoneBoundaries
             }
             public enum CodingKeys: String, CodingKey {
                 case validFrom
@@ -5548,6 +6050,7 @@ extension Components {
                 case lthr
                 case thresholdSpeedMps
                 case cssMps
+                case hrZoneBoundaries
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrainingLoad`.
@@ -5558,21 +6061,35 @@ extension Components {
             public var days: [Components.Schemas.TrainingLoadDay]
             /// - Remark: Generated from `#/components/schemas/TrainingLoad/pending`.
             public var pending: Swift.Bool
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/model`.
+            public var model: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/formBands`.
+            public var formBands: Components.Schemas.FormBands
             /// Creates a new `TrainingLoad`.
             ///
             /// - Parameters:
             ///   - days: Oldest first
             ///   - pending:
+            ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///   - formBands:
             public init(
                 days: [Components.Schemas.TrainingLoadDay],
-                pending: Swift.Bool
+                pending: Swift.Bool,
+                model: Swift.String,
+                formBands: Components.Schemas.FormBands
             ) {
                 self.days = days
                 self.pending = pending
+                self.model = model
+                self.formBands = formBands
             }
             public enum CodingKeys: String, CodingKey {
                 case days
                 case pending
+                case model
+                case formBands
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrainingLoadDay`.
@@ -5614,6 +6131,458 @@ extension Components {
                 case ctl
                 case atl
                 case tsb
+            }
+        }
+        /// How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)
+        ///
+        /// - Remark: Generated from `#/components/schemas/FormBands`.
+        public struct FormBands: Codable, Hashable, Sendable {
+            /// TSB above this reads as fresh
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fresh`.
+            public var fresh: Swift.Double
+            /// TSB below this reads as fatigued; balanced in between
+            ///
+            /// - Remark: Generated from `#/components/schemas/FormBands/fatigued`.
+            public var fatigued: Swift.Double
+            /// Creates a new `FormBands`.
+            ///
+            /// - Parameters:
+            ///   - fresh: TSB above this reads as fresh
+            ///   - fatigued: TSB below this reads as fatigued; balanced in between
+            public init(
+                fresh: Swift.Double,
+                fatigued: Swift.Double
+            ) {
+                self.fresh = fresh
+                self.fatigued = fatigued
+            }
+            public enum CodingKeys: String, CodingKey {
+                case fresh
+                case fatigued
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WeeklySummary`.
+        public struct WeeklySummary: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/weekStart`.
+            public var weekStart: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/weekEnd`.
+            public var weekEnd: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/complete`.
+            public var complete: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/training`.
+            public struct trainingPayload: Codable, Hashable, Sendable {
+                /// The week’s planned training sessions of the user’s plans; null without any
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan`.
+                public struct planPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/planned`.
+                    public var planned: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/done`.
+                    public var done: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/skipped`.
+                    public var skipped: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/open`.
+                    public var open: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan/completionPercent`.
+                    public var completionPercent: Swift.Int
+                    /// Creates a new `planPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - planned:
+                    ///   - done:
+                    ///   - skipped:
+                    ///   - open:
+                    ///   - completionPercent:
+                    public init(
+                        planned: Swift.Int,
+                        done: Swift.Int,
+                        skipped: Swift.Int,
+                        open: Swift.Int,
+                        completionPercent: Swift.Int
+                    ) {
+                        self.planned = planned
+                        self.done = done
+                        self.skipped = skipped
+                        self.open = open
+                        self.completionPercent = completionPercent
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case planned
+                        case done
+                        case skipped
+                        case open
+                        case completionPercent
+                    }
+                }
+                /// The week’s planned training sessions of the user’s plans; null without any
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/plan`.
+                public var plan: Components.Schemas.WeeklySummary.trainingPayload.planPayload?
+                /// Endurance activities and strength workouts
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sessions`.
+                public var sessions: Swift.Int
+                /// The week’s days with at least one activity or finished strength workout, ascending
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/trainingDays`.
+                public var trainingDays: [Swift.String]
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/durationS`.
+                public var durationS: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/distanceM`.
+                public var distanceM: Swift.Double
+                /// Sum of the scored sessions’ load, on `loadModel`
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/load`.
+                public var load: Swift.Double?
+                /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/loadModel`.
+                public var loadModel: Swift.String
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/unscoredSessions`.
+                public var unscoredSessions: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/averageRpe`.
+                public var averageRpe: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/rpeRatings`.
+                public var rpeRatings: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload`.
+                public struct sportsPayloadPayload: Codable, Hashable, Sendable {
+                    /// Activity sport: run, ride, hike, swim_pool, swim_open_water, other
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/sport`.
+                    public var sport: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/sessions`.
+                    public var sessions: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/durationS`.
+                    public var durationS: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sportsPayload/distanceM`.
+                    public var distanceM: Swift.Double
+                    /// Creates a new `sportsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - sport: Activity sport: run, ride, hike, swim_pool, swim_open_water, other
+                    ///   - sessions:
+                    ///   - durationS:
+                    ///   - distanceM:
+                    public init(
+                        sport: Swift.String,
+                        sessions: Swift.Int,
+                        durationS: Swift.Double,
+                        distanceM: Swift.Double
+                    ) {
+                        self.sport = sport
+                        self.sessions = sessions
+                        self.durationS = durationS
+                        self.distanceM = distanceM
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case sport
+                        case sessions
+                        case durationS
+                        case distanceM
+                    }
+                }
+                /// Endurance volume per sport, most time first
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sports`.
+                public typealias sportsPayload = [Components.Schemas.WeeklySummary.trainingPayload.sportsPayloadPayload]
+                /// Endurance volume per sport, most time first
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/sports`.
+                public var sports: Components.Schemas.WeeklySummary.trainingPayload.sportsPayload
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength`.
+                public struct strengthPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/workouts`.
+                    public var workouts: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/durationS`.
+                    public var durationS: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/workingSets`.
+                    public var workingSets: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength/volumeKg`.
+                    public var volumeKg: Swift.Double
+                    /// Creates a new `strengthPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - workouts:
+                    ///   - durationS:
+                    ///   - workingSets:
+                    ///   - volumeKg:
+                    public init(
+                        workouts: Swift.Int,
+                        durationS: Swift.Double,
+                        workingSets: Swift.Int,
+                        volumeKg: Swift.Double
+                    ) {
+                        self.workouts = workouts
+                        self.durationS = durationS
+                        self.workingSets = workingSets
+                        self.volumeKg = volumeKg
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case workouts
+                        case durationS
+                        case workingSets
+                        case volumeKg
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/strength`.
+                public var strength: Components.Schemas.WeeklySummary.trainingPayload.strengthPayload
+                /// Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness`.
+                public struct fitnessPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/ctl`.
+                    public var ctl: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/ctlChange`.
+                    public var ctlChange: Swift.Double?
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness/tsb`.
+                    public var tsb: Swift.Double
+                    /// Creates a new `fitnessPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - ctl:
+                    ///   - ctlChange:
+                    ///   - tsb:
+                    public init(
+                        ctl: Swift.Double,
+                        ctlChange: Swift.Double? = nil,
+                        tsb: Swift.Double
+                    ) {
+                        self.ctl = ctl
+                        self.ctlChange = ctlChange
+                        self.tsb = tsb
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case ctl
+                        case ctlChange
+                        case tsb
+                    }
+                }
+                /// Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/training/fitness`.
+                public var fitness: Components.Schemas.WeeklySummary.trainingPayload.fitnessPayload?
+                /// Creates a new `trainingPayload`.
+                ///
+                /// - Parameters:
+                ///   - plan: The week’s planned training sessions of the user’s plans; null without any
+                ///   - sessions: Endurance activities and strength workouts
+                ///   - trainingDays: The week’s days with at least one activity or finished strength workout, ascending
+                ///   - durationS:
+                ///   - distanceM:
+                ///   - load: Sum of the scored sessions’ load, on `loadModel`
+                ///   - loadModel: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+                ///   - unscoredSessions:
+                ///   - averageRpe:
+                ///   - rpeRatings:
+                ///   - sports: Endurance volume per sport, most time first
+                ///   - strength:
+                ///   - fitness: Fitness (CTL) and form (TSB) at the end of the week; the change is over the week
+                public init(
+                    plan: Components.Schemas.WeeklySummary.trainingPayload.planPayload? = nil,
+                    sessions: Swift.Int,
+                    trainingDays: [Swift.String],
+                    durationS: Swift.Double,
+                    distanceM: Swift.Double,
+                    load: Swift.Double? = nil,
+                    loadModel: Swift.String,
+                    unscoredSessions: Swift.Int,
+                    averageRpe: Swift.Double? = nil,
+                    rpeRatings: Swift.Int,
+                    sports: Components.Schemas.WeeklySummary.trainingPayload.sportsPayload,
+                    strength: Components.Schemas.WeeklySummary.trainingPayload.strengthPayload,
+                    fitness: Components.Schemas.WeeklySummary.trainingPayload.fitnessPayload? = nil
+                ) {
+                    self.plan = plan
+                    self.sessions = sessions
+                    self.trainingDays = trainingDays
+                    self.durationS = durationS
+                    self.distanceM = distanceM
+                    self.load = load
+                    self.loadModel = loadModel
+                    self.unscoredSessions = unscoredSessions
+                    self.averageRpe = averageRpe
+                    self.rpeRatings = rpeRatings
+                    self.sports = sports
+                    self.strength = strength
+                    self.fitness = fitness
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case plan
+                    case sessions
+                    case trainingDays
+                    case durationS
+                    case distanceM
+                    case load
+                    case loadModel
+                    case unscoredSessions
+                    case averageRpe
+                    case rpeRatings
+                    case sports
+                    case strength
+                    case fitness
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/training`.
+            public var training: Components.Schemas.WeeklySummary.trainingPayload
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition`.
+            public struct nutritionPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysLogged`.
+                public var daysLogged: Swift.Int
+                /// Mean per logged day
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake`.
+                public struct averageIntakePayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/kcal`.
+                    public var kcal: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/proteinG`.
+                    public var proteinG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/carbsG`.
+                    public var carbsG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake/fatG`.
+                    public var fatG: Swift.Double
+                    /// Creates a new `averageIntakePayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kcal:
+                    ///   - proteinG:
+                    ///   - carbsG:
+                    ///   - fatG:
+                    public init(
+                        kcal: Swift.Double,
+                        proteinG: Swift.Double,
+                        carbsG: Swift.Double,
+                        fatG: Swift.Double
+                    ) {
+                        self.kcal = kcal
+                        self.proteinG = proteinG
+                        self.carbsG = carbsG
+                        self.fatG = fatG
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kcal
+                        case proteinG
+                        case carbsG
+                        case fatG
+                    }
+                }
+                /// Mean per logged day
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageIntake`.
+                public var averageIntake: Components.Schemas.WeeklySummary.nutritionPayload.averageIntakePayload?
+                /// Mean target over the logged days that have one
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget`.
+                public struct averageTargetPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/kcal`.
+                    public var kcal: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/proteinG`.
+                    public var proteinG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/carbsG`.
+                    public var carbsG: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget/fatG`.
+                    public var fatG: Swift.Double
+                    /// Creates a new `averageTargetPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kcal:
+                    ///   - proteinG:
+                    ///   - carbsG:
+                    ///   - fatG:
+                    public init(
+                        kcal: Swift.Double,
+                        proteinG: Swift.Double,
+                        carbsG: Swift.Double,
+                        fatG: Swift.Double
+                    ) {
+                        self.kcal = kcal
+                        self.proteinG = proteinG
+                        self.carbsG = carbsG
+                        self.fatG = fatG
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case kcal
+                        case proteinG
+                        case carbsG
+                        case fatG
+                    }
+                }
+                /// Mean target over the logged days that have one
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/averageTarget`.
+                public var averageTarget: Components.Schemas.WeeklySummary.nutritionPayload.averageTargetPayload?
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysWithTarget`.
+                public var daysWithTarget: Swift.Int
+                /// Logged days with energy within 10 % of the target
+                ///
+                /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition/daysOnTarget`.
+                public var daysOnTarget: Swift.Int
+                /// Creates a new `nutritionPayload`.
+                ///
+                /// - Parameters:
+                ///   - daysLogged:
+                ///   - averageIntake: Mean per logged day
+                ///   - averageTarget: Mean target over the logged days that have one
+                ///   - daysWithTarget:
+                ///   - daysOnTarget: Logged days with energy within 10 % of the target
+                public init(
+                    daysLogged: Swift.Int,
+                    averageIntake: Components.Schemas.WeeklySummary.nutritionPayload.averageIntakePayload? = nil,
+                    averageTarget: Components.Schemas.WeeklySummary.nutritionPayload.averageTargetPayload? = nil,
+                    daysWithTarget: Swift.Int,
+                    daysOnTarget: Swift.Int
+                ) {
+                    self.daysLogged = daysLogged
+                    self.averageIntake = averageIntake
+                    self.averageTarget = averageTarget
+                    self.daysWithTarget = daysWithTarget
+                    self.daysOnTarget = daysOnTarget
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case daysLogged
+                    case averageIntake
+                    case averageTarget
+                    case daysWithTarget
+                    case daysOnTarget
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/nutrition`.
+            public var nutrition: Components.Schemas.WeeklySummary.nutritionPayload
+            /// What stands out, most important first: plan_complete, plan_missed, no_training, high_rpe, kcal_on_target, kcal_above_target, kcal_below_target, protein_low, few_days_logged, no_nutrition
+            ///
+            /// - Remark: Generated from `#/components/schemas/WeeklySummary/highlights`.
+            public var highlights: [Swift.String]
+            /// Creates a new `WeeklySummary`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - weekEnd:
+            ///   - complete:
+            ///   - training:
+            ///   - nutrition:
+            ///   - highlights: What stands out, most important first: plan_complete, plan_missed, no_training, high_rpe, kcal_on_target, kcal_above_target, kcal_below_target, protein_low, few_days_logged, no_nutrition
+            public init(
+                weekStart: Swift.String,
+                weekEnd: Swift.String,
+                complete: Swift.Bool,
+                training: Components.Schemas.WeeklySummary.trainingPayload,
+                nutrition: Components.Schemas.WeeklySummary.nutritionPayload,
+                highlights: [Swift.String]
+            ) {
+                self.weekStart = weekStart
+                self.weekEnd = weekEnd
+                self.complete = complete
+                self.training = training
+                self.nutrition = nutrition
+                self.highlights = highlights
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case weekEnd
+                case complete
+                case training
+                case nutrition
+                case highlights
             }
         }
         /// - Remark: Generated from `#/components/schemas/Vo2maxTrend`.
@@ -6011,7 +6980,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/focus`.
             public var focus: Swift.String
-            /// Known values: `active`, `completed`, `archived`
+            /// Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlan/status`.
             public var status: Swift.String
@@ -6042,7 +7011,7 @@ extension Components {
             ///   - name:
             ///   - goal:
             ///   - focus: Known values: `endurance`, `strength`, `hybrid`
-            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - status: Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
@@ -6104,7 +7073,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/focus`.
             public var focus: Swift.String
-            /// Known values: `active`, `completed`, `archived`
+            /// Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/status`.
             public var status: Swift.String
@@ -6132,6 +7101,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/sessions`.
             public var sessions: [Components.Schemas.PlannedSession]
+            /// The latest weekly adaptation, if any; only with an active `health_data` consent
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDetail/adaptation`.
+            public var adaptation: Components.Schemas.PlanAdaptation?
             /// Creates a new `TrainingPlanDetail`.
             ///
             /// - Parameters:
@@ -6139,7 +7112,7 @@ extension Components {
             ///   - name:
             ///   - goal:
             ///   - focus: Known values: `endurance`, `strength`, `hybrid`
-            ///   - status: Known values: `active`, `completed`, `archived`
+            ///   - status: Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`
             ///   - source: Known values: `manual` (made by the user), `ai` (generated)
             ///   - startDate:
             ///   - endDate:
@@ -6148,6 +7121,7 @@ extension Components {
             ///   - createdAt:
             ///   - updatedAt:
             ///   - sessions: By day, then order
+            ///   - adaptation: The latest weekly adaptation, if any; only with an active `health_data` consent
             public init(
                 id: Swift.String,
                 name: Swift.String,
@@ -6161,7 +7135,8 @@ extension Components {
                 aiModel: Swift.String? = nil,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date,
-                sessions: [Components.Schemas.PlannedSession]
+                sessions: [Components.Schemas.PlannedSession],
+                adaptation: Components.Schemas.PlanAdaptation? = nil
             ) {
                 self.id = id
                 self.name = name
@@ -6176,6 +7151,7 @@ extension Components {
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
                 self.sessions = sessions
+                self.adaptation = adaptation
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -6191,6 +7167,7 @@ extension Components {
                 case createdAt
                 case updatedAt
                 case sessions
+                case adaptation
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlannedSession`.
@@ -6665,6 +7642,175 @@ extension Components {
                 case workout
             }
         }
+        /// - Remark: Generated from `#/components/schemas/PlanAdaptation`.
+        public struct PlanAdaptation: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/planId`.
+            public var planId: Swift.String
+            /// The first day of the plan week it adapts (7-day blocks from the plan’s start)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/weekStart`.
+            public var weekStart: Swift.String
+            /// Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/status`.
+            public var status: Swift.String
+            /// Known values: `scheduled` (the weekly run), `manual` (the user asked)
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/trigger`.
+            public var trigger: Swift.String
+            /// Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/reasons`.
+            public var reasons: [Swift.String]
+            /// The share of the planned volume kept; null until decided
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/volumePercent`.
+            public var volumePercent: Swift.Int?
+            /// The highest heart-rate zone the week targets; null for no cap
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/maxZone`.
+            public var maxZone: Swift.Int?
+            /// A short AI explanation in the user’s language, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/summary`.
+            public var summary: Swift.String?
+            /// The eased sessions, by day
+            ///
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/changes`.
+            public var changes: [Components.Schemas.PlanAdaptationChange]
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/prompt`.
+            public var prompt: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/model`.
+            public var model: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/requestedAt`.
+            public var requestedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptation/completedAt`.
+            public var completedAt: Foundation.Date?
+            /// Creates a new `PlanAdaptation`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - planId:
+            ///   - weekStart: The first day of the plan week it adapts (7-day blocks from the plan’s start)
+            ///   - status: Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`
+            ///   - trigger: Known values: `scheduled` (the weekly run), `manual` (the user asked)
+            ///   - reasons: Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one
+            ///   - volumePercent: The share of the planned volume kept; null until decided
+            ///   - maxZone: The highest heart-rate zone the week targets; null for no cap
+            ///   - summary: A short AI explanation in the user’s language, if any
+            ///   - changes: The eased sessions, by day
+            ///   - prompt:
+            ///   - model:
+            ///   - requestedAt:
+            ///   - completedAt:
+            public init(
+                id: Swift.String,
+                planId: Swift.String,
+                weekStart: Swift.String,
+                status: Swift.String,
+                trigger: Swift.String,
+                reasons: [Swift.String],
+                volumePercent: Swift.Int? = nil,
+                maxZone: Swift.Int? = nil,
+                summary: Swift.String? = nil,
+                changes: [Components.Schemas.PlanAdaptationChange],
+                prompt: Swift.String? = nil,
+                model: Swift.String? = nil,
+                requestedAt: Foundation.Date,
+                completedAt: Foundation.Date? = nil
+            ) {
+                self.id = id
+                self.planId = planId
+                self.weekStart = weekStart
+                self.status = status
+                self.trigger = trigger
+                self.reasons = reasons
+                self.volumePercent = volumePercent
+                self.maxZone = maxZone
+                self.summary = summary
+                self.changes = changes
+                self.prompt = prompt
+                self.model = model
+                self.requestedAt = requestedAt
+                self.completedAt = completedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case planId
+                case weekStart
+                case status
+                case trigger
+                case reasons
+                case volumePercent
+                case maxZone
+                case summary
+                case changes
+                case prompt
+                case model
+                case requestedAt
+                case completedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange`.
+        public struct PlanAdaptationChange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/title`.
+            public var title: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/before`.
+            public var before: Components.Schemas.SessionTargetsView
+            /// - Remark: Generated from `#/components/schemas/PlanAdaptationChange/after`.
+            public var after: Components.Schemas.SessionTargetsView
+            /// Creates a new `PlanAdaptationChange`.
+            ///
+            /// - Parameters:
+            ///   - sessionId:
+            ///   - date:
+            ///   - title:
+            ///   - before:
+            ///   - after:
+            public init(
+                sessionId: Swift.String,
+                date: Swift.String,
+                title: Swift.String? = nil,
+                before: Components.Schemas.SessionTargetsView,
+                after: Components.Schemas.SessionTargetsView
+            ) {
+                self.sessionId = sessionId
+                self.date = date
+                self.title = title
+                self.before = before
+                self.after = after
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sessionId
+                case date
+                case title
+                case before
+                case after
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrainingPlanDraft`.
+        public struct TrainingPlanDraft: Codable, Hashable, Sendable {
+            /// The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingPlanDraft/plan`.
+            public var plan: Components.Schemas.TrainingPlanDetail?
+            /// Creates a new `TrainingPlanDraft`.
+            ///
+            /// - Parameters:
+            ///   - plan: The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation
+            public init(plan: Components.Schemas.TrainingPlanDetail? = nil) {
+                self.plan = plan
+            }
+            public enum CodingKeys: String, CodingKey {
+                case plan
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/PlannedSessionList`.
         public struct PlannedSessionList: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PlannedSessionList/items`.
@@ -6700,11 +7846,6 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/bodyFatPercent`.
             public var bodyFatPercent: Swift.Double?
-            /// Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/NutritionTargets/trainingSessions`.
-            @available(*, deprecated)
-            public var trainingSessions: Swift.Int?
             /// The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///
             /// - Remark: Generated from `#/components/schemas/NutritionTargets/activeEnergy`.
@@ -6721,7 +7862,6 @@ extension Components {
             ///   - target: Left out while anything is `missing`
             ///   - weightKg: The latest weight on or before the day
             ///   - bodyFatPercent: The latest body fat on or before the day; switches BMR to Katch–McArdle
-            ///   - trainingSessions: Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - activeEnergy: The measured active energy when the goal’s activity source is `measure`; left out otherwise
             ///   - medication: The medication period active on the day (the latest start wins, then the most recently changed); left out without one
             public init(
@@ -6730,7 +7870,6 @@ extension Components {
                 target: Components.Schemas.DailyNutritionTarget? = nil,
                 weightKg: Swift.Double? = nil,
                 bodyFatPercent: Swift.Double? = nil,
-                trainingSessions: Swift.Int? = nil,
                 activeEnergy: Components.Schemas.MeasuredActiveEnergy? = nil,
                 medication: Components.Schemas.MedicationPeriod? = nil
             ) {
@@ -6739,7 +7878,6 @@ extension Components {
                 self.target = target
                 self.weightKg = weightKg
                 self.bodyFatPercent = bodyFatPercent
-                self.trainingSessions = trainingSessions
                 self.activeEnergy = activeEnergy
                 self.medication = medication
             }
@@ -6749,7 +7887,6 @@ extension Components {
                 case target
                 case weightKg
                 case bodyFatPercent
-                case trainingSessions
                 case activeEnergy
                 case medication
             }
@@ -6781,21 +7918,6 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/tdeeKcal`.
             public var tdeeKcal: Swift.Int
-            /// Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/baseKcal`.
-            @available(*, deprecated)
-            public var baseKcal: Swift.Int?
-            /// Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcal`.
-            @available(*, deprecated)
-            public var trainingKcal: Swift.Int?
-            /// Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///
-            /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/trainingKcalAdded`.
-            @available(*, deprecated)
-            public var trainingKcalAdded: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/proteinG`.
             public var proteinG: Swift.Int
             /// - Remark: Generated from `#/components/schemas/DailyNutritionTarget/fatG`.
@@ -6816,9 +7938,6 @@ extension Components {
             ///   - bmrKcal:
             ///   - restingKcal: Mean Apple Health resting energy from available complete days in the preceding week, when used instead of BMR.
             ///   - tdeeKcal: Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2.
-            ///   - baseKcal: Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///   - trainingKcal: Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
-            ///   - trainingKcalAdded: Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed
             ///   - proteinG:
             ///   - fatG:
             ///   - carbsG:
@@ -6830,9 +7949,6 @@ extension Components {
                 bmrKcal: Swift.Int,
                 restingKcal: Swift.Int? = nil,
                 tdeeKcal: Swift.Int,
-                baseKcal: Swift.Int? = nil,
-                trainingKcal: Swift.Int? = nil,
-                trainingKcalAdded: Swift.Int? = nil,
                 proteinG: Swift.Int,
                 fatG: Swift.Int,
                 carbsG: Swift.Int,
@@ -6844,9 +7960,6 @@ extension Components {
                 self.bmrKcal = bmrKcal
                 self.restingKcal = restingKcal
                 self.tdeeKcal = tdeeKcal
-                self.baseKcal = baseKcal
-                self.trainingKcal = trainingKcal
-                self.trainingKcalAdded = trainingKcalAdded
                 self.proteinG = proteinG
                 self.fatG = fatG
                 self.carbsG = carbsG
@@ -6859,9 +7972,6 @@ extension Components {
                 case bmrKcal
                 case restingKcal
                 case tdeeKcal
-                case baseKcal
-                case trainingKcal
-                case trainingKcalAdded
                 case proteinG
                 case fatG
                 case carbsG
@@ -7695,6 +8805,8 @@ extension Components {
             public var streams: Components.Schemas.ActivityStreams?
             /// - Remark: Generated from `#/components/schemas/Activity/heartRateZones`.
             public var heartRateZones: Components.Schemas.HeartRateZoneDistribution?
+            /// - Remark: Generated from `#/components/schemas/Activity/trainingLoad`.
+            public var trainingLoad: Components.Schemas.ActivityTrainingLoad?
             /// Creates a new `Activity`.
             ///
             /// - Parameters:
@@ -7727,6 +8839,7 @@ extension Components {
             ///   - laps:
             ///   - streams:
             ///   - heartRateZones:
+            ///   - trainingLoad:
             public init(
                 id: Swift.String,
                 version: Swift.Int,
@@ -7756,7 +8869,8 @@ extension Components {
                 updatedAt: Foundation.Date,
                 laps: Components.Schemas.Activity.lapsPayload,
                 streams: Components.Schemas.ActivityStreams? = nil,
-                heartRateZones: Components.Schemas.HeartRateZoneDistribution? = nil
+                heartRateZones: Components.Schemas.HeartRateZoneDistribution? = nil,
+                trainingLoad: Components.Schemas.ActivityTrainingLoad? = nil
             ) {
                 self.id = id
                 self.version = version
@@ -7787,6 +8901,7 @@ extension Components {
                 self.laps = laps
                 self.streams = streams
                 self.heartRateZones = heartRateZones
+                self.trainingLoad = trainingLoad
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -7818,6 +8933,7 @@ extension Components {
                 case laps
                 case streams
                 case heartRateZones
+                case trainingLoad
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityStreams`.
@@ -8045,6 +9161,7 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/HeartRateZoneBasis`.
         @frozen public enum HeartRateZoneBasis: String, Codable, Hashable, Sendable, CaseIterable {
+            case custom = "custom"
             case hr_reserve = "hr_reserve"
             case max_hr = "max_hr"
             case observed_max_hr = "observed_max_hr"
@@ -8092,6 +9209,98 @@ extension Components {
                 case maxBpm
                 case seconds
                 case share
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad`.
+        public struct ActivityTrainingLoad: Codable, Hashable, Sendable {
+            /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/model`.
+            public var model: Swift.String
+            /// Session load on `model`, or null when unscored
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/value`.
+            public var value: Swift.Double?
+            /// Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/method`.
+            public var method: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/intensityFactor`.
+            public var intensityFactor: Swift.Double?
+            /// True when an estimated threshold, default resting HR or summary average went into `value`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/isEstimate`.
+            public var isEstimate: Swift.Bool
+            /// Thresholds that determined `value` (empty for `srpe_if` or when unscored)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityTrainingLoad/thresholds`.
+            public var thresholds: [Components.Schemas.ActivityLoadThreshold]
+            /// Creates a new `ActivityTrainingLoad`.
+            ///
+            /// - Parameters:
+            ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
+            ///   - value: Session load on `model`, or null when unscored
+            ///   - method: Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored
+            ///   - intensityFactor:
+            ///   - isEstimate: True when an estimated threshold, default resting HR or summary average went into `value`
+            ///   - thresholds: Thresholds that determined `value` (empty for `srpe_if` or when unscored)
+            public init(
+                model: Swift.String,
+                value: Swift.Double? = nil,
+                method: Swift.String? = nil,
+                intensityFactor: Swift.Double? = nil,
+                isEstimate: Swift.Bool,
+                thresholds: [Components.Schemas.ActivityLoadThreshold]
+            ) {
+                self.model = model
+                self.value = value
+                self.method = method
+                self.intensityFactor = intensityFactor
+                self.isEstimate = isEstimate
+                self.thresholds = thresholds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case model
+                case value
+                case method
+                case intensityFactor
+                case isEstimate
+                case thresholds
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold`.
+        public struct ActivityLoadThreshold: Codable, Hashable, Sendable {
+            /// Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/key`.
+            public var key: Swift.String
+            /// Threshold value in SI units (bpm or m/s)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/value`.
+            public var value: Swift.Double
+            /// True when auto-estimated or defaulted rather than user-set
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActivityLoadThreshold/isEstimate`.
+            public var isEstimate: Swift.Bool
+            /// Creates a new `ActivityLoadThreshold`.
+            ///
+            /// - Parameters:
+            ///   - key: Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`
+            ///   - value: Threshold value in SI units (bpm or m/s)
+            ///   - isEstimate: True when auto-estimated or defaulted rather than user-set
+            public init(
+                key: Swift.String,
+                value: Swift.Double,
+                isEstimate: Swift.Bool
+            ) {
+                self.key = key
+                self.value = value
+                self.isEstimate = isEstimate
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case value
+                case isEstimate
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityAnalysis`.
@@ -8813,6 +10022,40 @@ extension Components {
                 case nutrients
                 case servings
                 case origin
+            }
+        }
+        /// A suggested dish name; the user can edit it before saving
+        ///
+        /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion`.
+        public struct DishTitleSuggestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/title`.
+            public var title: Swift.String
+            /// `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/source`.
+            @frozen public enum sourcePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai = "ai"
+                case fallback = "fallback"
+            }
+            /// `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DishTitleSuggestion/source`.
+            public var source: Components.Schemas.DishTitleSuggestion.sourcePayload
+            /// Creates a new `DishTitleSuggestion`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - source: `ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed
+            public init(
+                title: Swift.String,
+                source: Components.Schemas.DishTitleSuggestion.sourcePayload
+            ) {
+                self.title = title
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case title
+                case source
             }
         }
         /// - Remark: Generated from `#/components/schemas/NutritionLabelScanUpload`.
@@ -9605,6 +10848,33 @@ extension Components {
                 case servings
                 case totalGrams
                 case nutrients
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CombineEntriesResult`.
+        public struct CombineEntriesResult: Codable, Hashable, Sendable {
+            /// The new dish, eaten whole
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesResult/dish`.
+            public var dish: Components.Schemas.Dish
+            /// The entry that replaces the combined ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/CombineEntriesResult/entry`.
+            public var entry: Components.Schemas.DiaryEntry
+            /// Creates a new `CombineEntriesResult`.
+            ///
+            /// - Parameters:
+            ///   - dish: The new dish, eaten whole
+            ///   - entry: The entry that replaces the combined ones
+            public init(
+                dish: Components.Schemas.Dish,
+                entry: Components.Schemas.DiaryEntry
+            ) {
+                self.dish = dish
+                self.entry = entry
+            }
+            public enum CodingKeys: String, CodingKey {
+                case dish
+                case entry
             }
         }
         /// - Remark: Generated from `#/components/schemas/DishPortionResult`.
@@ -13665,6 +14935,405 @@ extension Components {
                 case records
                 case nextPage
                 case cursor
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminUserList`.
+        public struct AdminUserList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/users`.
+            public var users: [Components.Schemas.AdminUser]
+            /// Users matching the query
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/total`.
+            public var total: Swift.Int
+            /// AI calls per user in any 24 hours without an override
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUserList/defaultAiQuota`.
+            public var defaultAiQuota: Swift.Int
+            /// Creates a new `AdminUserList`.
+            ///
+            /// - Parameters:
+            ///   - users:
+            ///   - total: Users matching the query
+            ///   - defaultAiQuota: AI calls per user in any 24 hours without an override
+            public init(
+                users: [Components.Schemas.AdminUser],
+                total: Swift.Int,
+                defaultAiQuota: Swift.Int
+            ) {
+                self.users = users
+                self.total = total
+                self.defaultAiQuota = defaultAiQuota
+            }
+            public enum CodingKeys: String, CodingKey {
+                case users
+                case total
+                case defaultAiQuota
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminUser`.
+        public struct AdminUser: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminUser/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminUser/createdAt`.
+            public var createdAt: Foundation.Date
+            /// Approximate: the latest of the profile change, a device’s last request and the last AI call
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/lastActiveAt`.
+            public var lastActiveAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/AdminUser/role`.
+            @frozen public enum rolePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case user = "user"
+                case admin = "admin"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminUser/role`.
+            public var role: Components.Schemas.AdminUser.rolePayload
+            /// - Remark: Generated from `#/components/schemas/AdminUser/locale`.
+            @frozen public enum localePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case de = "de"
+                case en = "en"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminUser/locale`.
+            public var locale: Components.Schemas.AdminUser.localePayload
+            /// - Remark: Generated from `#/components/schemas/AdminUser/deletionRequested`.
+            public var deletionRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AdminUser/suspended`.
+            public var suspended: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consentsPayload`.
+            @frozen public enum consentsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case health_data = "health_data"
+                case ai_nutrition = "ai_nutrition"
+                case ai_coach = "ai_coach"
+            }
+            /// The active consents
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consents`.
+            public typealias consentsPayload = [Components.Schemas.AdminUser.consentsPayloadPayload]
+            /// The active consents
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/consents`.
+            public var consents: Components.Schemas.AdminUser.consentsPayload
+            /// AI calls in the last 24 hours (what the quota counts)
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiCalls24h`.
+            public var aiCalls24h: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiCalls30d`.
+            public var aiCalls30d: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiTokens30d`.
+            public var aiTokens30d: Swift.Int
+            /// The AI calls the user may make in any 24 hours
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiQuota`.
+            public var aiQuota: Swift.Int
+            /// Set by an admin; null: the default applies
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/aiQuotaOverride`.
+            public var aiQuotaOverride: Swift.Int?
+            /// The best active entitlement; `free` without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/tier`.
+            @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case free = "free"
+                case premium = "premium"
+            }
+            /// The best active entitlement; `free` without one
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/tier`.
+            public var tier: Components.Schemas.AdminUser.tierPayload
+            /// The entitlement set by an admin, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement`.
+            public struct manualEntitlementPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/tier`.
+                @frozen public enum tierPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case free = "free"
+                    case premium = "premium"
+                }
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/tier`.
+                public var tier: Components.Schemas.AdminUser.manualEntitlementPayload.tierPayload
+                /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement/validUntil`.
+                public var validUntil: Foundation.Date?
+                /// Creates a new `manualEntitlementPayload`.
+                ///
+                /// - Parameters:
+                ///   - tier:
+                ///   - validUntil:
+                public init(
+                    tier: Components.Schemas.AdminUser.manualEntitlementPayload.tierPayload,
+                    validUntil: Foundation.Date? = nil
+                ) {
+                    self.tier = tier
+                    self.validUntil = validUntil
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case tier
+                    case validUntil
+                }
+            }
+            /// The entitlement set by an admin, if any
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminUser/manualEntitlement`.
+            public var manualEntitlement: Components.Schemas.AdminUser.manualEntitlementPayload?
+            /// Creates a new `AdminUser`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - lastActiveAt: Approximate: the latest of the profile change, a device’s last request and the last AI call
+            ///   - role:
+            ///   - locale:
+            ///   - deletionRequested:
+            ///   - suspended:
+            ///   - consents: The active consents
+            ///   - aiCalls24h: AI calls in the last 24 hours (what the quota counts)
+            ///   - aiCalls30d:
+            ///   - aiTokens30d:
+            ///   - aiQuota: The AI calls the user may make in any 24 hours
+            ///   - aiQuotaOverride: Set by an admin; null: the default applies
+            ///   - tier: The best active entitlement; `free` without one
+            ///   - manualEntitlement: The entitlement set by an admin, if any
+            public init(
+                id: Swift.String,
+                createdAt: Foundation.Date,
+                lastActiveAt: Foundation.Date,
+                role: Components.Schemas.AdminUser.rolePayload,
+                locale: Components.Schemas.AdminUser.localePayload,
+                deletionRequested: Swift.Bool,
+                suspended: Swift.Bool,
+                consents: Components.Schemas.AdminUser.consentsPayload,
+                aiCalls24h: Swift.Int,
+                aiCalls30d: Swift.Int,
+                aiTokens30d: Swift.Int,
+                aiQuota: Swift.Int,
+                aiQuotaOverride: Swift.Int? = nil,
+                tier: Components.Schemas.AdminUser.tierPayload,
+                manualEntitlement: Components.Schemas.AdminUser.manualEntitlementPayload? = nil
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.lastActiveAt = lastActiveAt
+                self.role = role
+                self.locale = locale
+                self.deletionRequested = deletionRequested
+                self.suspended = suspended
+                self.consents = consents
+                self.aiCalls24h = aiCalls24h
+                self.aiCalls30d = aiCalls30d
+                self.aiTokens30d = aiTokens30d
+                self.aiQuota = aiQuota
+                self.aiQuotaOverride = aiQuotaOverride
+                self.tier = tier
+                self.manualEntitlement = manualEntitlement
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt
+                case lastActiveAt
+                case role
+                case locale
+                case deletionRequested
+                case suspended
+                case consents
+                case aiCalls24h
+                case aiCalls30d
+                case aiTokens30d
+                case aiQuota
+                case aiQuotaOverride
+                case tier
+                case manualEntitlement
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlagList`.
+        public struct FeatureFlagList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlagList/flags`.
+            public var flags: [Components.Schemas.FeatureFlag]
+            /// Creates a new `FeatureFlagList`.
+            ///
+            /// - Parameters:
+            ///   - flags:
+            public init(flags: [Components.Schemas.FeatureFlag]) {
+                self.flags = flags
+            }
+            public enum CodingKeys: String, CodingKey {
+                case flags
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FeatureFlag`.
+        public struct FeatureFlag: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/key`.
+            public var key: Components.Schemas.FeatureFlagKey
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/enabled`.
+            public var enabled: Swift.Bool
+            /// Null: never set, so off
+            ///
+            /// - Remark: Generated from `#/components/schemas/FeatureFlag/updatedAt`.
+            public var updatedAt: Foundation.Date?
+            /// Creates a new `FeatureFlag`.
+            ///
+            /// - Parameters:
+            ///   - key:
+            ///   - enabled:
+            ///   - updatedAt: Null: never set, so off
+            public init(
+                key: Components.Schemas.FeatureFlagKey,
+                enabled: Swift.Bool,
+                updatedAt: Foundation.Date? = nil
+            ) {
+                self.key = key
+                self.enabled = enabled
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case enabled
+                case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminAuditLog`.
+        public struct AdminAuditLog: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminAuditLog/entries`.
+            public var entries: [Components.Schemas.AdminAuditEntry]
+            /// Creates a new `AdminAuditLog`.
+            ///
+            /// - Parameters:
+            ///   - entries:
+            public init(entries: [Components.Schemas.AdminAuditEntry]) {
+                self.entries = entries
+            }
+            public enum CodingKeys: String, CodingKey {
+                case entries
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AdminAuditEntry`.
+        public struct AdminAuditEntry: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/actorId`.
+            public var actorId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/action`.
+            @frozen public enum actionPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case ai_quota_set = "ai_quota_set"
+                case ai_quota_cleared = "ai_quota_cleared"
+                case entitlement_set = "entitlement_set"
+                case feature_flag_set = "feature_flag_set"
+            }
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/action`.
+            public var action: Components.Schemas.AdminAuditEntry.actionPayload
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/targetUserId`.
+            public var targetUserId: Swift.String?
+            /// The new values, and the previous ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/details`.
+            public struct detailsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `detailsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The new values, and the previous ones
+            ///
+            /// - Remark: Generated from `#/components/schemas/AdminAuditEntry/details`.
+            public var details: Components.Schemas.AdminAuditEntry.detailsPayload
+            /// Creates a new `AdminAuditEntry`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - createdAt:
+            ///   - actorId:
+            ///   - action:
+            ///   - targetUserId:
+            ///   - details: The new values, and the previous ones
+            public init(
+                id: Swift.String,
+                createdAt: Foundation.Date,
+                actorId: Swift.String,
+                action: Components.Schemas.AdminAuditEntry.actionPayload,
+                targetUserId: Swift.String? = nil,
+                details: Components.Schemas.AdminAuditEntry.detailsPayload
+            ) {
+                self.id = id
+                self.createdAt = createdAt
+                self.actorId = actorId
+                self.action = action
+                self.targetUserId = targetUserId
+                self.details = details
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case createdAt
+                case actorId
+                case action
+                case targetUserId
+                case details
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PreferencesOutput`.
+        public struct PreferencesOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/weekStart`.
+            public var weekStart: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/units`.
+            @frozen public enum unitsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case metric = "metric"
+                case imperial = "imperial"
+            }
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/units`.
+            public var units: Components.Schemas.PreferencesOutput.unitsPayload
+            /// - Remark: Generated from `#/components/schemas/PreferencesOutput/waterMl`.
+            public var waterMl: Swift.Int
+            /// Creates a new `PreferencesOutput`.
+            ///
+            /// - Parameters:
+            ///   - weekStart:
+            ///   - units:
+            ///   - waterMl:
+            public init(
+                weekStart: Swift.Int,
+                units: Components.Schemas.PreferencesOutput.unitsPayload,
+                waterMl: Swift.Int
+            ) {
+                self.weekStart = weekStart
+                self.units = units
+                self.waterMl = waterMl
+            }
+            public enum CodingKeys: String, CodingKey {
+                case weekStart
+                case units
+                case waterMl
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput`.
+        public struct AppleDeviceStatusOutput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput/healthRequested`.
+            public var healthRequested: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/AppleDeviceStatusOutput/workoutEnabled`.
+            public var workoutEnabled: Swift.Bool
+            /// Creates a new `AppleDeviceStatusOutput`.
+            ///
+            /// - Parameters:
+            ///   - healthRequested:
+            ///   - workoutEnabled:
+            public init(
+                healthRequested: Swift.Bool,
+                workoutEnabled: Swift.Bool
+            ) {
+                self.healthRequested = healthRequested
+                self.workoutEnabled = workoutEnabled
+            }
+            public enum CodingKeys: String, CodingKey {
+                case healthRequested
+                case workoutEnabled
             }
         }
         /// - Remark: Generated from `#/components/schemas/FoodSearchPreferencesOutput`.

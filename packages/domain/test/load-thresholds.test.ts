@@ -10,6 +10,8 @@ import {
   restingHrFromSamples,
   riegelOneHourSpeed,
   tanakaHrMax,
+  predictedHrMax,
+  hrMaxFormulas,
   type ActivityStream,
 } from '../src/index.js';
 
@@ -41,12 +43,13 @@ test('HRmax: highest 5 s mean, spikes ignored; Tanaka as fallback', () => {
   expect(observedHrMax([sprint, stream(60, () => null)])).toBe(188);
   expect(observedHrMax([])).toBeNull();
   // Tanaka et al. (2001): age 40 → 180.
+  expect(hrMaxFormulas.map((f) => Math.round(predictedHrMax(33, f)))).toEqual([190, 185, 183, 187, 183, 189, 186, 190]);
   expect(tanakaHrMax(40)).toBe(180);
 });
 
-test('resting HR is the median of the samples', () => {
-  expect(restingHrFromSamples([52, 48, 60])).toBe(52);
-  expect(restingHrFromSamples([50, 52, 54, 70])).toBe(53);
+test('resting HR is the mean of daily averages', () => {
+  expect(restingHrFromSamples([52, 48, 60])).toBeCloseTo(160 / 3);
+  expect(restingHrFromSamples([50, 52, 54, 70])).toBe(56.5);
   expect(restingHrFromSamples([])).toBeNull();
 });
 
@@ -61,8 +64,8 @@ test('LTHR: 95 % of the best 20 minutes if hard against the reference HRmax, els
 
 test('an easy-only history cannot pass its own LTHR gate', () => {
   const easy = [{ sport: 'run', stream: stream(1200, () => 130) }] as const;
-  // Observed HRmax 130 alone would let 130 pass the 80 % gate; the age reference (180) does not.
-  expect(estimateThresholds({ ageYears: 40, sessions: easy }).lthr).toBeCloseTo(0.89 * 180, 10);
+  // Observed HRmax 130 alone would let 130 pass the 80 % gate; the age reference (185.4) does not.
+  expect(estimateThresholds({ ageYears: 40, sessions: easy }).lthr).toBeCloseTo(0.89 * 185.4, 10);
   expect(estimateThresholds({ sessions: easy }).lthr).toBeUndefined();
   expect(estimateThresholds({ sessions: easy }, { hrMax: 150 }).lthr).toBeCloseTo(0.95 * 130, 10);
 });
@@ -88,7 +91,8 @@ test('estimateThresholds: user values win, auto values are labelled', () => {
     { sport: 'strength', stream: stream(60, () => 120) },
   ] as const;
   const auto = estimateThresholds({ ageYears: 40, restingHrSamples: [50, 52, 54], sessions });
-  expect(auto.hrMax).toBe(185);
+  expect(auto.hrMax).toBe(185.4);
+  expect(estimateThresholds({ ageYears: 40, formula: 'observed', sessions }).hrMax).toBe(185);
   expect(auto.hrRest).toBe(52);
   expect(auto.lthr).toBeGreaterThan(161.5);
   expect(auto.thresholdSpeedMps).toBeCloseTo(riegelOneHourSpeed(4, 1800), 6);
@@ -96,6 +100,6 @@ test('estimateThresholds: user values win, auto values are labelled', () => {
   expect(auto.estimated).toEqual(['hrMax', 'hrRest', 'lthr', 'thresholdSpeedMps']);
 
   const withUser = estimateThresholds({ ageYears: 40 }, { lthr: 165, cssMps: 1.1 });
-  expect(withUser).toEqual({ hrMax: 180, lthr: 165, cssMps: 1.1, estimated: ['hrMax'] });
+  expect(withUser).toEqual({ hrMax: 185.4, lthr: 165, cssMps: 1.1, estimated: ['hrMax'] });
   expect(estimateThresholds({})).toEqual({});
 });

@@ -1,4 +1,4 @@
-export { app } from './app.js';
+export { app, catalog, privacyLog } from './app.js';
 export {
   ACTIVITY_MAX_LAPS,
   activities,
@@ -24,7 +24,6 @@ export {
   endedSessions,
   entitlements,
   healthDataPurges,
-  privacyLogBinding,
   profileGoals,
   profiles,
   userSettings,
@@ -34,7 +33,9 @@ export {
   activityLoad,
   dailyTrainingLoad,
   loadMethods,
+  loadModels,
   thresholdSources,
+  trainingLoadRebuild,
   trainingLoadRecompute,
   userThresholds,
   workoutLoad,
@@ -83,6 +84,7 @@ export {
   blsQualifiers,
   blsServings,
   blsTranslations,
+  catalogSyncState,
   foodLocales,
   foodSources,
   offBases,
@@ -122,6 +124,9 @@ export {
   medicationSubstances,
 } from './medication.js';
 export {
+  planAdaptations,
+  planAdaptationStatuses,
+  planAdaptationTriggers,
   plannedSessionCompletionSources,
   plannedSessionKinds,
   plannedSessions,
@@ -132,3 +137,5 @@ export {
   trainingPlanStatuses,
 } from './plan.js';
 export { coachChanges, coachMessageSenders, coachMessages } from './coach.js';
+export { privacyEvents, privacyEventTypes } from './privacy-log.js';
+export { adminActions, adminAuditLog, aiQuotaOverrides, featureFlagKeys, featureFlags } from './admin.js';

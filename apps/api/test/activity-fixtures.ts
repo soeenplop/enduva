@@ -49,6 +49,11 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
       sql`insert into app.ai_usage (user_id, feature, prompt, model_id, input_tokens, output_tokens)
           values (${userId}, 'activity_analysis', 'activity-analysis@1', 'fixture-model', 100, 20)`,
     );
+    // An AI quota an admin set (task 5.3).
+    await tx.execute(
+      sql`insert into app.ai_quota_overrides (user_id, daily_quota, updated_by) values (${userId}, 30, gen_random_uuid())
+          on conflict (user_id) do nothing`,
+    );
     // AI food recognition (task 3.8a): a recognised description.
     await tx.execute(
       sql`insert into app.ai_recognitions (user_id, status, photo, input_text, items, questions, prompt, model_id, locale)
@@ -74,7 +79,8 @@ export async function seedActivity(admin: Database, userId: string): Promise<str
 
 /**
  * Inserts a threshold override and a day of the load series (task 1.12b), a nutrition goal (task 3.5), a day of
- * active energy (#496), a medication period (#488) and a training plan with a session (task 4.1) for `userId` as the
+ * active energy (#496), a medication period (#488) and a training plan with a session (task 4.1) and an adaptation
+ * (task 4.5) for `userId` as the
  * migration role.
  */
 export async function seedThresholds(admin: Database, userId: string): Promise<void> {
@@ -101,8 +107,11 @@ export async function seedThresholds(admin: Database, userId: string): Promise<v
     sql`with plan as (
           insert into app.training_plans (user_id, name, focus, source, start_date, end_date)
           values (${userId}, 'Base', 'endurance', 'manual', '2026-11-01', '2026-11-28') returning id)
-        insert into app.planned_sessions (user_id, plan_id, date, kind, sport)
-        select ${userId}, id, '2026-11-03', 'endurance', 'run' from plan`,
+        , session as (
+          insert into app.planned_sessions (user_id, plan_id, date, kind, sport)
+          select ${userId}, id, '2026-11-03', 'endurance', 'run' from plan)
+        insert into app.plan_adaptations (user_id, plan_id, week_start, trigger, status, reasons, volume_percent, max_zone)
+        select ${userId}, id, '2026-11-08', 'scheduled', 'applied', '{missed_week}', 60, 2 from plan`,
   );
 }
 

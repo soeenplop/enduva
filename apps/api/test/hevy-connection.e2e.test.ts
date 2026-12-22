@@ -12,15 +12,13 @@ import { decryptApiKey, hevyConfig, webhookTokenHash } from '../src/hevy/hevy-co
 import { HEVY_WEBHOOK_LIMIT, HEVY_WEBHOOK_MAX_BYTES } from '../src/hevy/hevy-webhook.controller.js';
 import { handleHevySyncJob, type HevySyncJobData, queueDueHevySyncs } from '../src/hevy/sync.js';
 import { type FakeHevy, startFakeHevy } from './hevy-fake.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
+import { ADMIN_URL, API_URL, localAuth, newUser, removeTestUser, type Session, WORKER_URL } from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: Hevy e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
 const KEY = 'fake';
 
@@ -36,7 +34,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
     if (auth === undefined) return;
     hevy = await startFakeHevy();
     hevy.keys.add(KEY);
-    const base = { DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer };
+    const base = { DATABASE_URL: API_URL, AUTH_ISSUER: auth.issuer };
     app = await createTestApp(
       testEnv({
         ...base,
@@ -56,7 +54,7 @@ describe.skipIf(auth === undefined)('Hevy connection (e2e, local Supabase, fake 
       await admin.execute(
         sql`delete from pgboss.job where name = 'hevy-sync' and data ->> 'userId' = any(${`{${users.join(',')}}`})`,
       );
-      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+      await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     }
     await Promise.all([admin?.$client.end(), worker?.$client.end()]);
   });

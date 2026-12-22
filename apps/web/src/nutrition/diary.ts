@@ -113,6 +113,22 @@ export function portionAmount(food: Pick<LoggableFood, 'servings'>, portion: Por
   return serving === undefined ? undefined : Math.round(serving.grams * portion.count * 10) / 10;
 }
 
+/**
+ * The whole package, can or jar (issue #676): 1 × the food's `package` serving, with the g or ml it stands for.
+ * Undefined unless the food knows its package size.
+ */
+export function wholePackage(
+  food: Pick<LoggableFood, 'servings'>,
+): { readonly portion: Portion; readonly amount: number } | undefined {
+  const portion: Portion = { unit: 'package', count: 1 };
+  const amount = portionAmount(food, portion);
+  return amount === undefined || !(amount > 0) ? undefined : { portion, amount };
+}
+
+/** Whether the chosen unit and count are exactly one whole package. */
+export const isWholePackage = (unit: Portion['unit'], count: number | undefined) =>
+  unit === 'package' && count !== undefined && Math.abs(count - 1) < 1e-6;
+
 /** Quick-pick serving counts shown alongside the quantity field whenever a serving unit is active. */
 export const QUICK_SERVING_COUNTS = [
   { label: '¼', value: 0.25 },

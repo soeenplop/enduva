@@ -69,8 +69,12 @@ import Testing
     @MainActor final class FakeServer {
         var generated: [PlanChoices] = []
         var discarded: [UUID] = []
+        var accepted: [UUID] = []
         var generateError: (any Error)?
         var discardError: (any Error)?
+        var acceptError: (any Error)?
+        /// The draft left behind on an earlier visit.
+        var draft: GeneratedPlan?
 
         var requests: PlanGenerationModel.Requests {
             PlanGenerationModel.Requests(
@@ -85,8 +89,86 @@ import Testing
                 discard: { [unowned self] id in
                     if let discardError { throw discardError }
                     discarded.append(id)
+                },
+                draft: { [unowned self] in draft },
+                accept: { [unowned self] id in
+                    if let acceptError { throw acceptError }
+                    accepted.append(id)
                 })
         }
+    }
+
+    static func earlier() -> GeneratedPlan {
+        GeneratedPlan(id: UUID(), name: "Earlier", startDate: "2030-01-14", endDate: "2030-01-20", sessions: [])
+    }
+
+    @Test func keepsTheGeneratedPlan() async throws {
+        let server = FakeServer()
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.generate()
+        let plan = try #require(model.plan)
+        server.acceptError = PlanGenerationProblem.unavailable
+        #expect(await model.keep() == nil)
+        #expect(model.phase == .preview(plan) && model.keepFailed && server.accepted.isEmpty)
+        server.acceptError = nil
+        #expect(await model.keep() == plan)
+        #expect(server.accepted == [plan.id] && !model.keepFailed && model.phase == .editing)
+    }
+
+    @Test func offersTheDraftLeftBehind() async throws {
+        let server = FakeServer()
+        let draft = Self.earlier()
+        server.draft = draft
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.load()
+        #expect(model.phase == .resume(draft) && model.plan == nil && !model.canGenerate && !model.isBusy)
+        model.continueDraft()
+        #expect(model.phase == .preview(draft))
+        #expect(await model.keep() == draft && server.accepted == [draft.id])
+        // Looked for once per visit.
+        await model.load()
+        #expect(model.phase == .editing)
+    }
+
+    @Test func discardsTheDraftLeftBehind() async throws {
+        let server = FakeServer()
+        let draft = Self.earlier()
+        server.draft = draft
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.load()
+        server.discardError = PlanGenerationProblem.unavailable
+        await model.discard()
+        #expect(model.phase == .resume(draft) && model.discardFailed)
+        server.discardError = nil
+        await model.discard()
+        #expect(server.discarded == [draft.id] && model.phase == .editing && model.canGenerate)
+    }
+
+    @Test func continuingClearsAnEarlierDiscardFailure() async {
+        let server = FakeServer()
+        let draft = Self.earlier()
+        server.draft = draft
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.load()
+        server.discardError = PlanGenerationProblem.unavailable
+        await model.discard()
+        #expect(model.phase == .resume(draft) && model.discardFailed)
+        model.continueDraft()
+        #expect(model.phase == .preview(draft) && !model.discardFailed)
+    }
+
+    @Test func startsAsOnAFirstVisitWithoutADraft() async {
+        let server = FakeServer()
+        let model = PlanGenerationModel(today: "2030-01-07", requests: server.requests)
+        await model.load()
+        #expect(model.phase == .editing)
+        let failing = PlanGenerationModel(
+            today: "2030-01-07",
+            requests: .init(
+                generate: { _ in throw PlanGenerationProblem.unavailable }, discard: { _ in },
+                draft: { throw PlanGenerationProblem.unavailable }, accept: { _ in }))
+        await failing.load()
+        #expect(failing.phase == .editing && failing.problem == nil)
     }
 
     @Test func generatesAndPreviewsAPlan() async throws {
@@ -194,11 +276,41 @@ import Testing
                         id: UUID(), name: "Plan", startDate: choices.startDate, endDate: choices.startDate,
                         sessions: [])
                 },
-                discard: { _ in record() }))
+                discard: { _ in record() }, draft: { nil }, accept: { _ in }))
         let generation = try #require(model)
         await generation.generate()
         await generation.retry()
         await generation.discard()
         #expect(phases == ["generating", "discarding retry=true", "generating", "discarding retry=false"])
+    }
+
+    @Test func keepsTheResumeOfferOnScreenWhileDiscardingIt() async throws {
+        struct DiscardSnapshot {
+            let phase: PlanGenerationModel.Phase
+            let plan: GeneratedPlan?
+            let busy: Bool
+        }
+        let draft = PlanGenerationModelTests.earlier()
+        var duringDiscard: DiscardSnapshot?
+        var model: PlanGenerationModel?
+        model = PlanGenerationModel(
+            today: "2030-01-07",
+            requests: .init(
+                generate: { _ in throw PlanGenerationProblem.unavailable },
+                discard: { _ in
+                    let current = try #require(model)
+                    // Continuing while discarding is in flight does not switch to the preview.
+                    current.continueDraft()
+                    duringDiscard = DiscardSnapshot(phase: current.phase, plan: current.plan, busy: current.isBusy)
+                },
+                draft: { draft },
+                accept: { _ in }))
+        let generation = try #require(model)
+        await generation.load()
+        await generation.discard()
+        let recorded = try #require(duringDiscard)
+        #expect(recorded.phase == .resume(draft, discarding: true))
+        #expect(recorded.plan == nil && recorded.busy)
+        #expect(generation.phase == .editing && generation.plan == nil && !generation.isBusy)
     }
 }

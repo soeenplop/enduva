@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ActivityEditPanel } from '../activities/ActivityEditPanel';
+import { ActivityLoadCard } from '../activities/ActivityLoadCard';
 import { AnalysisCard } from '../activities/AnalysisCard';
 import { requestActivityAnalysis } from '../activities/analysis.functions';
 import { DeleteActivityCard } from '../activities/DeleteActivityCard';
@@ -374,6 +375,8 @@ function ActivityDetailPage() {
 
         <KeyMetrics activity={activity} />
 
+        <ActivityLoadCard load={activity.trainingLoad} />
+
         <AnalysisCard
           query={activityAnalysisQuery(profile.me.id, activity.id)}
           request={() => requestActivityAnalysis({ data: { userId: profile.me.id, activityId: activity.id } })}
@@ -382,7 +385,7 @@ function ActivityDetailPage() {
 
         <RouteMap routePolyline={activity.streams?.routePolyline} styleUrl={styleUrl} />
 
-        <StreamCharts preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
+        <StreamCharts key={activity.id} preview={activity.streams?.preview} sport={activity.sport} summary={activity} />
 
         <HeartRateZonesCard zones={activity.heartRateZones} />
 

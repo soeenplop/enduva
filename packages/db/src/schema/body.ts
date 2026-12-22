@@ -6,7 +6,7 @@ import { app } from './app.js';
 
 // Body metrics (task 3.3b): weight, body fat and body measurements, a synced entity (ADR-0004), entered by hand or
 // imported from HealthKit by the iPhone. VO2max has its own table (task 1.13). Row-level security, grants and triggers
-// are hand-written SQL in supabase/migrations.
+// are hand-written SQL in db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

@@ -19,6 +19,7 @@ export type ActivityRow = Pick<
   | 'rpe'
   | 'source'
   | 'device'
+  | 'createdAt'
 >;
 
 export const toRow = (a: ActivitySummary): ActivityRow => ({
@@ -37,6 +38,7 @@ export const toRow = (a: ActivitySummary): ActivityRow => ({
   rpe: a.rpe,
   source: a.source,
   device: a.device,
+  createdAt: a.createdAt,
 });
 
 export interface Totals {

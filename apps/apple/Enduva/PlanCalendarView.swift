@@ -103,6 +103,11 @@ struct PlanCalendarView: View {
             if model.changeFailed {
                 NoteBox(text: "plan.changeFailed").accessibilityIdentifier("plan.changeFailed")
             }
+            if case .loaded(let week) = model.state {
+                ForEach(week.adaptations) { adaptation in
+                    PlanAdaptationNote(adaptation: adaptation)
+                }
+            }
             ForEach(model.days, id: \.day) { day in
                 dayCard(day.day, sessions: day.sessions)
             }
@@ -128,6 +133,44 @@ struct PlanCalendarView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plan.day.\(day)")
+    }
+}
+
+/// Why and how the week was eased (task 4.5): the AI explanation, else the reasons, and the bounds.
+private struct PlanAdaptationNote: View {
+    let adaptation: PlanWeekAdaptation
+
+    var body: some View {
+        FjordCard(spacing: 8) {
+            Label("plan.adaptation.title", systemImage: "info.circle").font(.headline).foregroundStyle(Palette.text)
+            if let summary = adaptation.summary {
+                Text(verbatim: summary).font(.subheadline).foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(Array(adaptation.reasons.enumerated()), id: \.offset) { _, reason in
+                    Text(Self.text(reason)).font(.subheadline).foregroundStyle(Palette.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let zone = adaptation.maxZone {
+                Text("plan.adaptation.boundsZone \(adaptation.volumePercent) \(zone)").font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            } else {
+                Text("plan.adaptation.bounds \(adaptation.volumePercent)").font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("plan.adaptation")
+    }
+
+    private static func text(_ reason: PlanWeekAdaptation.Reason) -> LocalizedStringKey {
+        switch reason {
+        case .missedWeek: "plan.adaptation.reason.missedWeek"
+        case .lowCompletion: "plan.adaptation.reason.lowCompletion"
+        case .highRPE: "plan.adaptation.reason.highRPE"
+        case .highFatigue: "plan.adaptation.reason.highFatigue"
+        }
     }
 }
 

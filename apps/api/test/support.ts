@@ -12,12 +12,11 @@ import { OFF_PRODUCTS, type OffProducts } from '../src/foods/off-api.js';
 import { AppModule, configureApp } from '../src/app.module.js';
 import { SESSION_CHECK, SUPABASE_AUTH } from '../src/auth/auth.guard.js';
 import { SessionCheck } from '../src/auth/session-check.js';
-import type { SupabaseAuth } from '../src/auth/supabase-auth.js';
+import { SupabaseAuth } from '../src/auth/supabase-auth.js';
+import { authSecretKey } from '../src/auth/auth.module.js';
 import { type Env, loadEnv } from '../src/config/env.js';
 import { SESSION_SECRET_KEY } from '../src/devices/session-secret.js';
 import { STORAGE } from '../src/data-export/data-export.controller.js';
-import type { PrivacyLog } from '../src/privacy-log/log.js';
-import { PRIVACY_LOG } from '../src/privacy-log/privacy-log.module.js';
 import type { Storage } from '../src/storage/storage.js';
 import type { SyncEntity } from '../src/sync/entity.js';
 import { localAuth } from './local-supabase.js';
@@ -53,8 +52,6 @@ export interface TestAppOptions {
   /** Extra controllers and providers, e.g. a stand-in for the 0.8b auth guard. */
   readonly controllers?: Type[];
   readonly providers?: Provider[];
-  /** Replaces the privacy event log the env would configure. */
-  readonly privacyLog?: PrivacyLog;
   readonly syncEntities?: readonly SyncEntity[];
   /** Replaces the AI models the env would configure (recorded fixtures). */
   readonly models?: ModelRegistry;
@@ -69,6 +66,8 @@ export interface TestAppOptions {
   readonly sessionCheckTtlMs?: number;
   /** The key Watch session refresh tokens are stored with (`APPLE_TOKEN_ENCRYPTION_KEY` otherwise). */
   readonly sessionSecretKey?: Buffer;
+  /** Wraps the Supabase Auth client the env configures, e.g. to make one of its calls fail. */
+  readonly wrapAuth?: (auth: SupabaseAuth) => SupabaseAuth;
 }
 
 /** Boots the real AppModule, compiled by SWC through the Vitest preset, with the same HTTP setup as `main.ts`. */
@@ -77,13 +76,13 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     logDestination,
     controllers = [],
     providers = [],
-    privacyLog,
     syncEntities,
     models,
     offProducts,
     storage,
     sessionCheckTtlMs = 0,
     sessionSecretKey,
+    wrapAuth,
   } = options;
   const builder = Test.createTestingModule({
     imports: [
@@ -95,11 +94,15 @@ export async function createTestApp(env: Env, options: TestAppOptions = {}): Pro
     controllers,
     providers,
   });
-  if (privacyLog !== undefined) builder.overrideProvider(PRIVACY_LOG).useValue(privacyLog);
   if (models !== undefined) builder.overrideProvider(AI_MODELS).useValue(models);
   if (offProducts !== undefined) builder.overrideProvider(OFF_PRODUCTS).useValue(offProducts);
   if (storage !== undefined) builder.overrideProvider(STORAGE).useValue(storage);
   if (sessionSecretKey !== undefined) builder.overrideProvider(SESSION_SECRET_KEY).useValue(sessionSecretKey);
+  if (wrapAuth !== undefined) {
+    const key = authSecretKey(env);
+    if (key === undefined) throw new Error('wrapAuth needs an Auth secret key in the env');
+    builder.overrideProvider(SUPABASE_AUTH).useValue(wrapAuth(new SupabaseAuth(env.AUTH_ISSUER, key)));
+  }
   builder.overrideProvider(SESSION_CHECK).useFactory({
     factory: (auth: SupabaseAuth | undefined) => new SessionCheck(auth, { ttlMs: sessionCheckTtlMs }),
     inject: [SUPABASE_AUTH],

@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797210749428,
+      "tag": "20261214020000_baseline_app_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797356903734,
+      "tag": "20261215174823_plan_adaptations",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797401549044,
+      "tag": "20261216061229_admin_area",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797408058510,
+      "tag": "20261216080058_plan_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797412166452,
+      "tag": "20261216090926_trimp_load_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797412449606,
+      "tag": "20261216091409_hr_zone_boundaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797450781024,
+      "tag": "20261216195301_apple_health_hr_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797678000000,
+      "tag": "20261219110000_settings_parity",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797685802716,
+      "tag": "20261219131002_heart_rate_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797899111610,
+      "tag": "20261222002511_activity_best_efforts",
+      "breakpoints": true
+    }
+  ]
+}

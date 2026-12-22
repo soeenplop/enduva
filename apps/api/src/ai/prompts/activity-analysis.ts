@@ -2,6 +2,7 @@
 // current state, with 2–3 concrete recommendations, in the user's language. Input is data-minimised
 // (docs/privacy/ai-data-flows.md): aggregates only, no title, notes, route, time of day, food names or account data. Its blocks come from the shared
 // context builders (src/ai/context) and fit a hard size cap (`fitToBudget`).
+import { LOAD_GUIDANCE } from './load-guidance.js';
 import * as z from 'zod';
 
 import type { BodyContext } from '../context/body.js';
@@ -71,7 +72,7 @@ their sums with the total. Only point out a mismatch or an inconsistency if the 
 nutrition only with the targets given in it, and not for days with few meals logged: the diary may be incomplete. If a block is
 missing, don't mention it and don't guess its content. Medication is context only, e.g. for a lower energy intake:
 never comment on the medication, its dose or its effect setting and never suggest changing them. No medical advice
-or diagnoses.`,
+or diagnoses. State a pace as given, e.g. 6:16 min/km (swims 1:55 min/100 m), and a ride's speed in km/h; never use m/s.`,
   de: `Du bist Ausdauertrainer. Analysiere eine Trainingseinheit für die Sportlerin oder den Sportler, auf Deutsch,
 anhand der Daten unten. Die Gesamtwerte der Einheit (Dauer, Distanz, Pace, Herzfrequenz, Höhenmeter, Energie) stehen
 schon auf der Aktivitätskarte: wiederhole sie nicht. Nutze sie nur zum Vergleich.
@@ -87,7 +88,8 @@ Daten sie eindeutig zeigen. Vergleiche Ernährung nur mit den Zielen, die in den
 wenigen erfassten Mahlzeiten: das Tagebuch kann unvollständig sein. Fehlt ein Block, erwähne ihn nicht und rate seinen
 Inhalt nicht. Medikamente sind nur Kontext, etwa für eine geringere Energiezufuhr: bewerte und kommentiere weder das
 Medikament noch seine Dosis oder die eingestellte Wirkung und schlage nie vor, sie zu ändern. Keine medizinischen
-Ratschläge oder Diagnosen.`,
+Ratschläge oder Diagnosen. Gib eine Pace wie in den Daten an, z. B. 6:16 min/km (Schwimmen 1:55 min/100 m), und das
+Tempo einer Radfahrt in km/h; verwende nie m/s.`,
 } as const;
 
 /** The legend lines of the medication and body blocks, shared with the strength analysis. */
@@ -98,13 +100,14 @@ export const BODY_LEGEND = `- body: mean weight per week (weightWeeks, weeksAgo 
   daysAgo; goal is the weight goal with its pace in kg per week.`;
 
 /** What the blocks and units mean; the same for both languages, like the data. */
-const LEGEND = `Data (JSON). Units: seconds, metres, m/s, bpm, kg, kcal, grams; load on the TSS scale.
+const LEGEND = `Data (JSON). Units: seconds, metres, bpm, kg, kcal, grams; load on the scale trainingLoad.scale names (TRIMP^exp: Banister, about 1.75 times TSS; TSS: one hour at threshold is 100; TRIMP^exp when absent). pace is m:ss min/km
+  (swims min/100 m); rides and other sports have speedKmh instead.
 - session: this session. deviceLaps, kmSplits and swimSets are separate views of it (never add them up);
-  secPer100m is swim pace; heartRateZones.percent is the time share of zones 1-5; drift compares the first and second
+  heartRateZones.percent is the time share of zones 1-5; drift compares the first and second
   half, decouplingPercent > 5 means heart rate rose relative to speed; bestEfforts are its best times by distance.
 - comparableSessions: the latest earlier sessions of the same sport within 20 % of its distance.
 - trainingLoad: ctl (fitness), atl (fatigue), tsb (form) by daysBefore this session; vo2max now and 8 weeks earlier;
-  thresholds (hrMax, hrRest, lthr, thresholdSpeedMps, cssMps).
+  thresholds (hrMax, hrRest, lthr, thresholdPace, css as a pace per 100 m).
 - strength: strength workouts of the 14 days before, hoursBefore this session, muscles by working sets.
 - weeklyHistory: same-sport volume per week, weeksAgo 0 = the 7 days before; metresPerBeat is efficiency.
 - nutrition: logged daily totals, possibly incomplete (mealsLogged, entries); daysBefore 0 = the session's day,
@@ -115,11 +118,11 @@ ${BODY_LEGEND}
 
 export const activityAnalysisPrompt = definePrompt({
   id: 'activity-analysis',
-  version: 4,
+  version: 7,
   feature: 'activity_analysis',
   output: z.object({ analysis: z.string().min(1).max(2000) }),
   render: (input: AnalysisInput, locale) => ({
-    system: SYSTEM[locale],
+    system: SYSTEM[locale] + '\n' + LOAD_GUIDANCE[locale],
     prompt: `${LEGEND}\n${JSON.stringify(input)}`,
   }),
 });

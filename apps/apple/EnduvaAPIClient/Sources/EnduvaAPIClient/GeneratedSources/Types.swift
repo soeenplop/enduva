@@ -158,6 +158,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/training-load`.
     /// - Remark: Generated from `#/paths//v1/training-load/get(getTrainingLoad)`.
     func getTrainingLoad(_ input: Operations.getTrainingLoad.Input) async throws -> Operations.getTrainingLoad.Output
+    /// Training and nutrition of a calendar week
+    ///
+    /// Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/summaries/weekly`.
+    /// - Remark: Generated from `#/paths//v1/summaries/weekly/get(getWeeklySummary)`.
+    func getWeeklySummary(_ input: Operations.getWeeklySummary.Input) async throws -> Operations.getWeeklySummary.Output
     /// Daily VO2max: device values, else the server’s estimates
     ///
     /// Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.
@@ -248,6 +255,8 @@ public protocol APIProtocol: Sendable {
     func deleteMedicationPeriod(_ input: Operations.deleteMedicationPeriod.Input) async throws -> Operations.deleteMedicationPeriod.Output
     /// The user’s training plans, newest start first
     ///
+    /// Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.
+    ///
     /// - Remark: HTTP `GET /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
     func listPlans(_ input: Operations.listPlans.Input) async throws -> Operations.listPlans.Output
@@ -258,7 +267,23 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/post(createPlan)`.
     func createPlan(_ input: Operations.createPlan.Input) async throws -> Operations.createPlan.Output
+    /// The generated plan waiting to be accepted or discarded
+    ///
+    /// An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.
+    ///
+    /// - Remark: HTTP `GET /v1/plans/draft`.
+    /// - Remark: Generated from `#/paths//v1/plans/draft/get(getPlanDraft)`.
+    func getPlanDraft(_ input: Operations.getPlanDraft.Input) async throws -> Operations.getPlanDraft.Output
+    /// Accept a generated plan: the draft becomes `active`
+    ///
+    /// Idempotent: a plan already accepted is returned as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/accept`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/accept/post(acceptPlan)`.
+    func acceptPlan(_ input: Operations.acceptPlan.Input) async throws -> Operations.acceptPlan.Output
     /// A training plan with all its sessions
+    ///
+    /// A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.
     ///
     /// - Remark: HTTP `GET /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
@@ -272,7 +297,7 @@ public protocol APIProtocol: Sendable {
     func updatePlan(_ input: Operations.updatePlan.Input) async throws -> Operations.updatePlan.Output
     /// Delete a training plan with its sessions
     ///
-    /// The activities and workouts that completed its sessions stay.
+    /// The activities and workouts that completed its sessions stay. Also discards a draft.
     ///
     /// - Remark: HTTP `DELETE /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
@@ -282,6 +307,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/plans/{id}/sessions`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/sessions/post(createPlannedSession)`.
     func createPlannedSession(_ input: Operations.createPlannedSession.Input) async throws -> Operations.createPlannedSession.Output
+    /// Adapt the current week of a training plan now
+    ///
+    /// Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/adaptations`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/adaptations/post(adaptPlan)`.
+    func adaptPlan(_ input: Operations.adaptPlan.Input) async throws -> Operations.adaptPlan.Output
     /// Planned sessions in a date range (the calendar)
     ///
     /// Sessions of the user’s `active` plans by day, then order; with `planId`, that plan’s sessions whatever its status.
@@ -469,6 +501,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/custom-foods/{id}`.
     /// - Remark: Generated from `#/paths//v1/custom-foods/{id}/delete(deleteCustomFood)`.
     func deleteCustomFood(_ input: Operations.deleteCustomFood.Input) async throws -> Operations.deleteCustomFood.Output
+    /// Suggest a name for a dish of the given foods
+    ///
+    /// One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/dish-titles`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/dish-titles/post(suggestDishTitle)`.
+    func suggestDishTitle(_ input: Operations.suggestDishTitle.Input) async throws -> Operations.suggestDishTitle.Output
     /// Start reading a nutrition label from a photo
     ///
     /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
@@ -616,6 +655,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/dishes/{id}`.
     /// - Remark: Generated from `#/paths//v1/dishes/{id}/delete(deleteDish)`.
     func deleteDish(_ input: Operations.deleteDish.Input) async throws -> Operations.deleteDish.Output
+    /// Combine logged foods into a dish
+    ///
+    /// In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/from-entries`.
+    /// - Remark: Generated from `#/paths//v1/dishes/from-entries/post(combineDiaryEntries)`.
+    func combineDiaryEntries(_ input: Operations.combineDiaryEntries.Input) async throws -> Operations.combineDiaryEntries.Output
     /// Eat a portion of a dish: a diary entry in a meal
     ///
     /// The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.
@@ -743,9 +789,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/ai/routine-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/routine-generations/post(generateRoutines)`.
     func generateRoutines(_ input: Operations.generateRoutines.Input) async throws -> Operations.generateRoutines.Output
-    /// Generate and save a training plan with AI
+    /// Generate a training plan with AI, saved as a draft
     ///
-    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/plan-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
@@ -990,6 +1036,48 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/sync/snapshot`.
     /// - Remark: Generated from `#/paths//v1/sync/snapshot/get(syncSnapshot)`.
     func syncSnapshot(_ input: Operations.syncSnapshot.Input) async throws -> Operations.syncSnapshot.Output
+    /// Admin: the users, newest first
+    ///
+    /// Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/users`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/get(listAdminUsers)`.
+    func listAdminUsers(_ input: Operations.listAdminUsers.Input) async throws -> Operations.listAdminUsers.Output
+    /// Admin: set a user’s daily AI quota, or go back to the default
+    ///
+    /// Admins only. Applies to the user’s next AI request. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/ai-quota`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/ai-quota/put(setAdminUserAiQuota)`.
+    func setAdminUserAiQuota(_ input: Operations.setAdminUserAiQuota.Input) async throws -> Operations.setAdminUserAiQuota.Output
+    /// Admin: set a user’s manual entitlement
+    ///
+    /// Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/entitlement`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/entitlement/put(setAdminUserEntitlement)`.
+    func setAdminUserEntitlement(_ input: Operations.setAdminUserEntitlement.Input) async throws -> Operations.setAdminUserEntitlement.Output
+    /// Admin: the feature flags
+    ///
+    /// Admins only. Every known flag; one that was never set is off.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/feature-flags`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/get(listFeatureFlags)`.
+    func listFeatureFlags(_ input: Operations.listFeatureFlags.Input) async throws -> Operations.listFeatureFlags.Output
+    /// Admin: switch a feature flag
+    ///
+    /// Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/feature-flags/{key}`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/{key}/put(setFeatureFlag)`.
+    func setFeatureFlag(_ input: Operations.setFeatureFlag.Input) async throws -> Operations.setFeatureFlag.Output
+    /// Admin: the latest admin actions
+    ///
+    /// Admins only. Who changed what and when, newest first.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/audit-log`.
+    /// - Remark: Generated from `#/paths//v1/admin/audit-log/get(getAdminAuditLog)`.
+    func getAdminAuditLog(_ input: Operations.getAdminAuditLog.Input) async throws -> Operations.getAdminAuditLog.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -1259,6 +1347,21 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Training and nutrition of a calendar week
+    ///
+    /// Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.
+    ///
+    /// - Remark: HTTP `GET /v1/summaries/weekly`.
+    /// - Remark: Generated from `#/paths//v1/summaries/weekly/get(getWeeklySummary)`.
+    public func getWeeklySummary(
+        query: Operations.getWeeklySummary.Input.Query = .init(),
+        headers: Operations.getWeeklySummary.Input.Headers = .init()
+    ) async throws -> Operations.getWeeklySummary.Output {
+        try await getWeeklySummary(Operations.getWeeklySummary.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Daily VO2max: device values, else the server’s estimates
     ///
     /// Each day shows its device value (Apple Health) if it has one; an estimate from a run fills only days without one and never replaces a device value.
@@ -1447,6 +1550,8 @@ extension APIProtocol {
     }
     /// The user’s training plans, newest start first
     ///
+    /// Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.
+    ///
     /// - Remark: HTTP `GET /v1/plans`.
     /// - Remark: Generated from `#/paths//v1/plans/get(listPlans)`.
     public func listPlans(headers: Operations.listPlans.Input.Headers = .init()) async throws -> Operations.listPlans.Output {
@@ -1467,7 +1572,33 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// The generated plan waiting to be accepted or discarded
+    ///
+    /// An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.
+    ///
+    /// - Remark: HTTP `GET /v1/plans/draft`.
+    /// - Remark: Generated from `#/paths//v1/plans/draft/get(getPlanDraft)`.
+    public func getPlanDraft(headers: Operations.getPlanDraft.Input.Headers = .init()) async throws -> Operations.getPlanDraft.Output {
+        try await getPlanDraft(Operations.getPlanDraft.Input(headers: headers))
+    }
+    /// Accept a generated plan: the draft becomes `active`
+    ///
+    /// Idempotent: a plan already accepted is returned as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/accept`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/accept/post(acceptPlan)`.
+    public func acceptPlan(
+        path: Operations.acceptPlan.Input.Path,
+        headers: Operations.acceptPlan.Input.Headers = .init()
+    ) async throws -> Operations.acceptPlan.Output {
+        try await acceptPlan(Operations.acceptPlan.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// A training plan with all its sessions
+    ///
+    /// A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.
     ///
     /// - Remark: HTTP `GET /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/get(getPlan)`.
@@ -1499,7 +1630,7 @@ extension APIProtocol {
     }
     /// Delete a training plan with its sessions
     ///
-    /// The activities and workouts that completed its sessions stay.
+    /// The activities and workouts that completed its sessions stay. Also discards a draft.
     ///
     /// - Remark: HTTP `DELETE /v1/plans/{id}`.
     /// - Remark: Generated from `#/paths//v1/plans/{id}/delete(deletePlan)`.
@@ -1525,6 +1656,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Adapt the current week of a training plan now
+    ///
+    /// Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).
+    ///
+    /// - Remark: HTTP `POST /v1/plans/{id}/adaptations`.
+    /// - Remark: Generated from `#/paths//v1/plans/{id}/adaptations/post(adaptPlan)`.
+    public func adaptPlan(
+        path: Operations.adaptPlan.Input.Path,
+        headers: Operations.adaptPlan.Input.Headers = .init()
+    ) async throws -> Operations.adaptPlan.Output {
+        try await adaptPlan(Operations.adaptPlan.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Planned sessions in a date range (the calendar)
@@ -1956,6 +2102,21 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Suggest a name for a dish of the given foods
+    ///
+    /// One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.
+    ///
+    /// - Remark: HTTP `POST /v1/ai/nutrition/dish-titles`.
+    /// - Remark: Generated from `#/paths//v1/ai/nutrition/dish-titles/post(suggestDishTitle)`.
+    public func suggestDishTitle(
+        headers: Operations.suggestDishTitle.Input.Headers = .init(),
+        body: Operations.suggestDishTitle.Input.Body
+    ) async throws -> Operations.suggestDishTitle.Output {
+        try await suggestDishTitle(Operations.suggestDishTitle.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Start reading a nutrition label from a photo
     ///
     /// `PUT` the JPEG, PNG or WebP photo of the nutrition facts table (at most 8 MiB) to `upload.url`, then read it. Checks the consents and the quota before the upload. Needs the `health_data` and the AI nutrition consent.
@@ -2301,6 +2462,21 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Combine logged foods into a dish
+    ///
+    /// In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.
+    ///
+    /// - Remark: HTTP `POST /v1/dishes/from-entries`.
+    /// - Remark: Generated from `#/paths//v1/dishes/from-entries/post(combineDiaryEntries)`.
+    public func combineDiaryEntries(
+        headers: Operations.combineDiaryEntries.Input.Headers = .init(),
+        body: Operations.combineDiaryEntries.Input.Body
+    ) async throws -> Operations.combineDiaryEntries.Output {
+        try await combineDiaryEntries(Operations.combineDiaryEntries.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Eat a portion of a dish: a diary entry in a meal
     ///
     /// The portion is a fraction, servings or grams; the entry stores its share of the dish and the nutrient snapshot of that share.
@@ -2614,9 +2790,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Generate and save a training plan with AI
+    /// Generate a training plan with AI, saved as a draft
     ///
-    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/plan-generations`.
     /// - Remark: Generated from `#/paths//v1/ai/plan-generations/post(generatePlan)`.
@@ -3107,6 +3283,96 @@ extension APIProtocol {
         headers: Operations.syncSnapshot.Input.Headers = .init()
     ) async throws -> Operations.syncSnapshot.Output {
         try await syncSnapshot(Operations.syncSnapshot.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Admin: the users, newest first
+    ///
+    /// Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/users`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/get(listAdminUsers)`.
+    public func listAdminUsers(
+        query: Operations.listAdminUsers.Input.Query = .init(),
+        headers: Operations.listAdminUsers.Input.Headers = .init()
+    ) async throws -> Operations.listAdminUsers.Output {
+        try await listAdminUsers(Operations.listAdminUsers.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Admin: set a user’s daily AI quota, or go back to the default
+    ///
+    /// Admins only. Applies to the user’s next AI request. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/ai-quota`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/ai-quota/put(setAdminUserAiQuota)`.
+    public func setAdminUserAiQuota(
+        path: Operations.setAdminUserAiQuota.Input.Path,
+        headers: Operations.setAdminUserAiQuota.Input.Headers = .init(),
+        body: Operations.setAdminUserAiQuota.Input.Body
+    ) async throws -> Operations.setAdminUserAiQuota.Output {
+        try await setAdminUserAiQuota(Operations.setAdminUserAiQuota.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: set a user’s manual entitlement
+    ///
+    /// Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/users/{id}/entitlement`.
+    /// - Remark: Generated from `#/paths//v1/admin/users/{id}/entitlement/put(setAdminUserEntitlement)`.
+    public func setAdminUserEntitlement(
+        path: Operations.setAdminUserEntitlement.Input.Path,
+        headers: Operations.setAdminUserEntitlement.Input.Headers = .init(),
+        body: Operations.setAdminUserEntitlement.Input.Body
+    ) async throws -> Operations.setAdminUserEntitlement.Output {
+        try await setAdminUserEntitlement(Operations.setAdminUserEntitlement.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: the feature flags
+    ///
+    /// Admins only. Every known flag; one that was never set is off.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/feature-flags`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/get(listFeatureFlags)`.
+    public func listFeatureFlags(headers: Operations.listFeatureFlags.Input.Headers = .init()) async throws -> Operations.listFeatureFlags.Output {
+        try await listFeatureFlags(Operations.listFeatureFlags.Input(headers: headers))
+    }
+    /// Admin: switch a feature flag
+    ///
+    /// Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.
+    ///
+    /// - Remark: HTTP `PUT /v1/admin/feature-flags/{key}`.
+    /// - Remark: Generated from `#/paths//v1/admin/feature-flags/{key}/put(setFeatureFlag)`.
+    public func setFeatureFlag(
+        path: Operations.setFeatureFlag.Input.Path,
+        headers: Operations.setFeatureFlag.Input.Headers = .init(),
+        body: Operations.setFeatureFlag.Input.Body
+    ) async throws -> Operations.setFeatureFlag.Output {
+        try await setFeatureFlag(Operations.setFeatureFlag.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Admin: the latest admin actions
+    ///
+    /// Admins only. Who changed what and when, newest first.
+    ///
+    /// - Remark: HTTP `GET /v1/admin/audit-log`.
+    /// - Remark: Generated from `#/paths//v1/admin/audit-log/get(getAdminAuditLog)`.
+    public func getAdminAuditLog(
+        query: Operations.getAdminAuditLog.Input.Query = .init(),
+        headers: Operations.getAdminAuditLog.Input.Headers = .init()
+    ) async throws -> Operations.getAdminAuditLog.Output {
+        try await getAdminAuditLog(Operations.getAdminAuditLog.Input(
             query: query,
             headers: headers
         ))

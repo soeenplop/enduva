@@ -45,10 +45,13 @@ erDiagram
 | Entity | Key fields |
 | --- | --- |
 | `profiles` | `user_id` (PK), display_name, avatar_path, birth_date, sex, height_cm, locale (`de`/`en`), locale_set_at (null until the user chose the locale), time_zone, role (`user`/`admin`), onboarding_completed_at |
-| `user_settings` | theme, week_start, notification prefs, health_sync settings |
+| `user_settings` | theme, week_start, weight units, daily water target, last Apple device report, notification prefs, health_sync settings ([settings parity](settings-parity.md)) |
 | `consents` | user_id, purpose (`health_data`/`ai_nutrition`/`ai_coach`), consent_version, granted_at, revoked_at. One active row per purpose (ADR-0002) |
 | `entitlements` | user_id, tier (`free`/`premium`), source (`manual`/`app_store`/`web`), valid_until |
 | `ai_usage` | user_id, feature, model, input/output tokens, cost_estimate, created_at |
+| `ai_quota_overrides` | user_id (PK), daily_quota, updated_by, updated_at. A user's AI quota when an admin set one (ADR-0012) |
+| `feature_flags` | key (PK, `ai_kill_switch`), enabled, updated_by, updated_at. Global; a missing row is off (ADR-0012) |
+| `admin_audit_log` | actor_id, action, target_user_id (null once that account is deleted), details, created_at. Append-only (ADR-0012) |
 | `data_exports` | user_id, status (`pending`/`ready`/`failed`/`expired`), requested_at, completed_at, expires_at. The ZIP is at `exports/<user_id>/<id>.zip` |
 
 ## Endurance
@@ -96,7 +99,7 @@ and a routine or folder purged while the workouts and routines that name them st
 | Food reference (type) | **Source-qualified reference** `(food_source, food_ref)` with `food_source ∈ {bls, off, custom}`, used by diary entries, recipe ingredients and favourites instead of a shared `food_id` |
 | Search | `search_foods(query, locale, user)` composes per-dataset queries (no shared table) |
 | `recipes` (synced) | private, reusable (3.9): name, ingredients (jsonb, ≤ 50: `(food_source, food_ref)` or a free ingredient, name, amount + unit, **nutrient snapshot** of the amount), yield: servings and/or total cooked grams. Totals are the ingredients' sums, computed (packages/domain → `dish.ts`), and stay within one diary entry's nutrient caps, so the whole batch can always be logged |
-| `dishes` (synced, health data) | a cooked batch (3.9), from a recipe (`recipe_id`, no FK) or ad hoc: name, its own **ingredient snapshot** (later recipe edits don't change it), yield, `cooked_on`, `finished` (off the leftovers without logging the rest). Remainder = 1 − the shares of its live diary entries; a dish with a remainder is a leftover. A portion is never more than the remainder; within rounding of it (four-decimal shares) it logs exactly the remainder. `recipe_id` must name a recipe of the same account when set or changed |
+| `dishes` (synced, health data) | a cooked batch (3.9), from a recipe (`recipe_id`, no FK) or ad hoc: name, its own **ingredient snapshot** (later recipe edits don't change it), yield, `cooked_on`, `finished` (off the leftovers without logging the rest). Remainder = 1 − the shares of its live diary entries; a dish with a remainder is a leftover. A portion is never more than the remainder; within rounding of it (four-decimal shares) it logs exactly the remainder. `recipe_id` must name a recipe of the same account when set or changed. Logged foods of one day can be **combined into a dish** afterwards (#675): their foods, amounts and snapshots become the ingredients of a new ad hoc dish, and one entry eating the whole dish replaces them, so the day's totals stay the same |
 | `diary_entries` (synced) | date (local), meal (`breakfast`/`lunch`/`dinner`/`snack`), `(food_source, food_ref)` or quick-add (both null), name, amount + unit (`g`/`ml`), serving unit + count, **nutrient snapshot** of the logged amount, source (`manual`/`barcode`/`ai_photo`/`ai_text`). A portion of a dish: `dish_id` + `dish_fraction` (share eaten, 0–1; no food then; a dish of the same account; set through the dish operations or the sync push, not the generic entry endpoints; synced only to clients naming the `dishes` sync feature; 3.9). Later: ai_recognition_id (3.8), healthkit_sample_ids (3.7b) |
 | `water_entries` (synced) | date, amount_ml |
 | `favourite_foods` (synced) | user_id, `(food_source, food_ref)`, name when marked; one live row per food. Recents are derived from the entries |
@@ -118,7 +121,7 @@ Diary entries store a **nutrient snapshot**, so later changes to food data don't
 
 | Entity | Key fields |
 | --- | --- |
-| `training_plans` | name, goal (text), focus (`endurance`/`strength`/`hybrid`), status (`active`/`completed`/`archived`), source (`manual`/`ai`), start/end date. `ai_prompt`, `ai_model`: the prompt version and model of an `ai` plan (4.2, [ADR-0009](../adr/0009-training-plans.md)) |
+| `training_plans` | name, goal (text), focus (`endurance`/`strength`/`hybrid`), status (`draft`/`active`/`completed`/`archived`; `draft`: a generated plan not accepted yet, #695), source (`manual`/`ai`), start/end date. `ai_prompt`, `ai_model`: the prompt version and model of an `ai` plan (4.2, [ADR-0009](../adr/0009-training-plans.md)) |
 | `planned_sessions` | plan_id, date, original_date, sort_order, kind (`endurance`/`strength`/`rest`), sport, title, notes, targets (JSON: duration, distance, zone, structured workout of warm-up, interval blocks and cool-down) or routine_id, status (`planned`/`done`/`skipped`/`moved`), completed_activity_id / completed_workout_id, completion_source (`auto`/`manual`); workoutkit_scheduled_id comes with 4.4. Completion matching: ADR-0009 |
 | `coach_messages`, `coach_changes` | one user-deletable chat thread, tool calls logged; each change a tool made with its card and the rows' state before it, for undo ([ADR-0011](../adr/0011-coach-chat-tools-and-undo.md)) |
 

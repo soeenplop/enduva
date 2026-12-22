@@ -2,11 +2,12 @@
 // chat's own, but a session's energy is active energy, so it needs `ai_nutrition`. The title is sent, so the user recognises the activity; never its notes, route, places, start time,
 // device or source (docs/privacy/ai-data-flows.md).
 import { ActivitySport } from '@enduva/contracts';
-import { HUNDRED_METRES_M, KILOMETRE_M, speedMps, speedToPace } from '@enduva/domain';
+import { speedMps } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 import * as z from 'zod';
 
 import { comparableSessions } from '../context/history.js';
+import { paceOrSpeed } from '../context/pace.js';
 import { round } from '../context/round.js';
 import {
   SESSION_COLUMNS,
@@ -14,7 +15,6 @@ import {
   SESSION_MAX_ENTRIES,
   SESSION_SUB_TYPES,
   sessionContext,
-  type SessionLap,
   type StoredSession,
   streamFacts,
   swimSets,
@@ -26,21 +26,10 @@ export const ACTIVITY_RESULTS = 30;
 
 type N = number | null;
 
-/** The speed as athletes read it: a pace per km or 100 m, or km/h for a ride. Models get the conversion wrong. */
-function speed(sport: string, mps: N): { pace: string | null } | { speedKmh: N } {
-  if (sport === 'ride') return { speedKmh: round(mps === null ? null : mps * 3.6, 1) };
-  if (sport === 'other') return { pace: null };
-  const swim = sport === 'swim_pool' || sport === 'swim_open_water';
-  const paceS = mps === null ? null : speedToPace(mps, swim ? HUNDRED_METRES_M : KILOMETRE_M);
-  if (paceS === null) return { pace: null };
-  const total = Math.round(paceS);
-  return { pace: `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} min/${swim ? '100 m' : 'km'}` };
-}
-
 const listActivities = defineTool({
   name: 'list_activities',
   description:
-    'The user’s endurance activities (runs, rides, hikes, swims), newest first: id, date, title, distance in metres, duration in seconds, pace or speed, heart rate in bpm, load on the TSS scale. For the latest activity, leave out the dates. Give the id to get_activity.',
+    'The user’s endurance activities (runs, rides, hikes, swims), newest first: id, date, title, distance in metres, duration in seconds, pace or speed, heart rate in bpm, load on the user’s load scale (TRIMP^exp unless get_overview’s trainingLoad.scale says TSS). For the latest activity, leave out the dates. Give the id to get_activity.',
   input: z.object({
     from: date.optional(),
     to: date.optional(),
@@ -84,7 +73,7 @@ const listActivities = defineTool({
         durationS: round(row.duration_s, 0),
         movingTimeS: round(row.moving_time_s, 0),
         distanceM: round(row.distance_m, 0),
-        ...speed(
+        ...paceOrSpeed(
           row.sport,
           row.avg_speed_mps ??
             (row.distance_m === null ? null : speedMps(row.distance_m, row.moving_time_s ?? row.duration_s)),
@@ -104,7 +93,7 @@ const listActivities = defineTool({
 const getActivity = defineTool({
   name: 'get_activity',
   description:
-    'One activity in detail: totals, device laps, kilometre splits and swim sets (separate views of the same session, never add them up), time share per heart-rate zone 1–5 in percent, drift between the halves (decouplingPercent > 5: heart rate rose relative to speed), best times in seconds by distance, load, and comparable earlier sessions (same sport, within 20 % of the distance; daysAgo counts back from this activity). Seconds, metres, m/s, bpm, kcal.',
+    'One activity in detail: totals, device laps, kilometre splits and swim sets (separate views of the same session, never add them up), time share per heart-rate zone 1–5 in percent, drift between the halves (decouplingPercent > 5: heart rate rose relative to speed), best times in seconds by distance, load, and comparable earlier sessions (same sport, within 20 % of the distance; daysAgo counts back from this activity). Seconds, metres, bpm, kcal; pace as m:ss min/km (swims min/100 m), rides as speedKmh.',
   input: z.object({ id }),
   run: async (ctx, input) => {
     const { rows } = await ctx.tx.execute<
@@ -121,9 +110,7 @@ const getActivity = defineTool({
       localDate: row.local_date,
       maxHeartRate: row.max_heart_rate,
     });
-    const { avgSpeedMps, deviceLaps, kmSplits, energyKcal, ...session } = sessionContext(row, facts);
-    const laps = (list: readonly SessionLap[]) =>
-      list.map(({ avgSpeedMps: mps, ...lap }) => ({ ...lap, ...speed(row.sport, mps) }));
+    const { energyKcal, ...session } = sessionContext(row, facts);
     const kinds = (kind: string) => row.laps.filter((l) => l.kind === kind).length;
     const comparable =
       row.distance_m === null
@@ -135,18 +122,11 @@ const getActivity = defineTool({
       title: row.title,
       ...session,
       ...(ctx.nutrition ? { energyKcal } : {}),
-      ...speed(row.sport, avgSpeedMps),
-      ...(deviceLaps === undefined ? {} : { deviceLaps: laps(deviceLaps) }),
-      ...(kmSplits === undefined ? {} : { kmSplits: laps(kmSplits) }),
-      ...(comparable === undefined
-        ? {}
-        : {
-            comparableSessions: comparable.map(({ avgSpeedMps: mps, ...c }) => ({ ...c, ...speed(row.sport, mps) })),
-          }),
+      ...(comparable === undefined ? {} : { comparableSessions: comparable }),
       truncated:
         Math.max(
           kinds('device_lap'),
-          kinds('auto_km') || (kmSplits === undefined ? 0 : (row.splits?.length ?? 0)),
+          kinds('auto_km') || (session.kmSplits === undefined ? 0 : (row.splits?.length ?? 0)),
           swimSets(row.laps).length,
         ) > SESSION_MAX_ENTRIES,
     };

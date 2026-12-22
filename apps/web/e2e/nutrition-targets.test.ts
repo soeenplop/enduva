@@ -37,6 +37,7 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await page.getByRole('heading', { level: 1, name: 'Goal' }).waitFor();
     await page.getByLabel(/^Goal/).selectOption('lose');
     await page.getByLabel('Pace (kg per week)').fill('0.5');
+    await page.getByText('Advanced settings', { exact: true }).click();
     await page.getByLabel('Activity energy').selectOption('estimate');
     await page.getByLabel('Activity level').selectOption('moderate');
     await page.getByLabel('Protein (g per kg body weight, optional)').fill('2');
@@ -103,11 +104,16 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
     await app.call(user, 'PUT', '/nutrition/goal', stored);
     const { page, errors, close } = await app.open(user);
     await page.goto(`${app.origin()}/nutrition/goal`);
+    await page.getByText('Advanced settings', { exact: true }).click();
     await page.getByLabel('Fat (% of calories, optional)').and(page.locator('[value="32.5"]')).waitFor();
     await page.getByLabel('Activity level').selectOption('active');
     await page.getByRole('button', { name: 'Save goal' }).click();
     await page.getByText('Goal saved.').waitFor();
     expect(await app.call(user, 'GET', '/nutrition/goal')).toMatchObject({ ...stored, activityLevel: 'active' });
+    await page.getByRole('button', { name: 'Delete nutrition goal' }).click();
+    await page.getByRole('heading', { name: 'Set your goal' }).waitFor();
+    expect(await page.getByText('Goal saved.').count()).toBe(0);
+    expect(await page.getByLabel(/^Goal/).inputValue()).toBe('maintain');
     expect(errors).toEqual([]);
     await close();
   });
@@ -218,6 +224,7 @@ describe.skipIf(stack === undefined)(`diary targets (local Supabase${stack ? '' 
 
     await page.goto(`${app.origin()}/nutrition/goal`);
     await page.getByLabel(/^Goal/).selectOption('maintain');
+    await page.getByText('Advanced settings', { exact: true }).click();
     await page.getByLabel('Activity energy').selectOption('measure');
     expect(await page.getByLabel('Activity level').count()).toBe(0);
     await page.getByLabel('Active calories counted: 70 %').fill('50');

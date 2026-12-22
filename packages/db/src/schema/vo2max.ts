@@ -17,7 +17,7 @@ import { app } from './app.js';
 
 // VO2max (task 1.13). Device values and the server's estimates live in separate tables, so an estimate can never
 // overwrite or replace a device value. Row-level security, grants and triggers are hand-written SQL in
-// supabase/migrations.
+// db/migrations.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '));

@@ -9,6 +9,7 @@ import { ProblemException } from '../../problem/problem.js';
 import type { ModelRegistry } from '../models.js';
 import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { tryLockAiQuota, withinQuota } from '../usage.js';
+import { assertAiSwitchedOn } from '../egress.js';
 import { analysisConsented } from './analysis.js';
 import { queueWorkoutAnalysis } from './workout-analysis.js';
 
@@ -75,6 +76,7 @@ export class WorkoutAnalysisController {
   ): Promise<WorkoutAnalysis> {
     await this.finishedWorkout(tx, id, true);
     if (this.models === undefined) throw new ProblemException('ai_unavailable');
+    await assertAiSwitchedOn(tx);
     if (!(await analysisConsented(tx))) throw new ProblemException('ai_consent_required');
     const current = await storedWorkoutAnalysis(tx, id);
     if (current?.status === 'pending') return current;

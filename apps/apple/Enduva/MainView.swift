@@ -1,4 +1,5 @@
 import EnduvaKit
+import HealthKit
 import SwiftUI
 
 /// The signed-in app: the design's four tabs. Training lists the activities, Nutrition is the diary and the profile
@@ -18,12 +19,12 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             SwiftUI.Tab("tab.today", systemImage: "calendar", value: Tab.today) {
-                HomeView(name: profile?.displayName, email: email) { tab = .profile }
+                homeTab { tab = $0 }
             }
             SwiftUI.Tab("tab.training", systemImage: "figure.run", value: Tab.training) {
                 NavigationStack {
                     ActivityListView(
-                        activities: healthSync.activities, refresh: refreshActivities, loadPreview: loadPreview,
+                        activities: healthSync.activities, refresh: refreshActivities, loadDetail: loadDetail,
                         save: { await healthSync.updateActivity(id: $0, $1, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: $0, auth: auth) },
                         loadTrainingLoad: loadTrainingLoad, activitySyncs: healthSync.activitySyncs,
@@ -38,6 +39,7 @@ struct MainView: View {
                         },
                         consents: consents,
                         plan: { planCalendar(day: nil) },
+                        weeklySummary: weeklySummaryScreen,
                         strength: healthSync.strength.map { model in
                             { AnyView(StrengthView(model: model, analysis: workoutAnalysisRequests)) }
                         },
@@ -49,6 +51,8 @@ struct MainView: View {
                 NavigationStack {
                     if let nutrition = healthSync.nutrition {
                         NutritionView(
+                            waterTarget: profile?.preferences?.waterMl ?? 0,
+                            imperial: profile?.preferences?.units == .imperial,
                             model: nutrition, recognition: healthSync.recognition,
                             consentScreen: { AnyView(ConsentsView(model: consents)) },
                             coach: {
@@ -78,7 +82,15 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
-        .task { await load() }
+        .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
+        .environment(
+            \.locale, profile?.localeChosen == true ? Locale(identifier: profile?.locale.rawValue ?? "en") : .current
+        )
+        .task(id: deviceReport) { await reportDevice() }
+        .task {
+            await healthSync.bindWorkoutSchedule(auth: auth)
+            await load()
+        }
         // A withdrawn consent deletes the meal recognitions not sent yet, with their photos; once the consents are
         // confirmed, the ones waiting are sent.
         .onChange(of: consents.recognitionAccess(sessionActive: true)) { _, _ in
@@ -90,14 +102,27 @@ struct MainView: View {
             Task { await reloadProfile() }
         }
         .onChange(of: auth.sessionId) { _, _ in
+            // Another account's widget snapshot goes at once, before the next account's setup, which may fail.
+            healthSync.nutritionWidget.prepare(for: auth.accountId)
             Task { await healthSync.invalidate() }
+            Task { await healthSync.bindWorkoutSchedule(auth: auth) }
         }
         .onDisappear {
             Task { await healthSync.invalidate() }
         }
+        // The nutrition widgets open the diary on today.
+        .onOpenURL { url in
+            guard url == NutritionWidgetSnapshot.diaryURL else { return }
+            tab = .nutrition
+            guard let nutrition = healthSync.nutrition else { return }
+            Task { await nutrition.show(nutrition.diary.today) }
+        }
+        .task { await observeHealthPreferences() }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background { Task { await healthSync.nutrition?.publishWidget() } }
             guard newPhase == .active else { return }
             Task { await healthSync.catchUpIfEligible(auth: auth, consents: consents) }
+            Task { await healthSync.syncWorkoutSchedule(auth: auth) }
         }
         .fullScreenCover(isPresented: .constant(onboarding != nil)) {
             if let (profile, etag) = onboarding {
@@ -120,9 +145,9 @@ struct MainView: View {
         return (profile, etag)
     }
 
-    /// An activity's stream preview from the server, read on the signed-in session.
-    private func loadPreview(_ id: UUID) async throws -> ActivityStreamPreview? {
-        try await APIActivityDetailSource(client: auth.sessionClient()).preview(activityId: id)
+    /// An activity's server detail (stream preview and training load), read on the signed-in session.
+    private func loadDetail(_ id: UUID) async throws -> ActivityServerDetail? {
+        try await APIActivityDetailSource(client: auth.sessionClient()).detail(activityId: id)
     }
 
     /// The training load from the server, read on the session current at the start; a stale result is dropped.
@@ -199,6 +224,7 @@ struct MainView: View {
             PlanCalendarView(
                 model: PlanCalendarModel(
                     today: PlanDays.localDay(.now, calendar: .current), day: day,
+                    weekStart: profile?.preferences?.weekStart ?? 1,
                     requests: planRequests(forSession: session)),
                 generation: {
                     PlanGenerationModel(
@@ -209,16 +235,6 @@ struct MainView: View {
             ).id(session))
     }
 
-    /// AI plan generation, bound to `session` like the calendar. Its client waits as long as a generation may take.
-    private func planGenerationRequests(forSession session: UUID) -> PlanGenerationModel.Requests {
-        let source = APIPlanGenerationSource(
-            client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
-        return PlanGenerationModel.Requests(
-            generate: { choices in try await source.generate(choices) },
-            discard: { id in try await source.discard(id: id) }
-        ).bound(to: session, isActive: { auth.isSessionActive($0) })
-    }
-
     /// The training screens the coach's cards open.
     private var coachTraining: CoachTrainingLinks {
         CoachTrainingLinks(
@@ -227,7 +243,7 @@ struct MainView: View {
                 guard let item = healthSync.activities.first(where: { $0.id == id }) else { return nil }
                 return AnyView(
                     ActivitySummaryView(
-                        activity: item.payload, loadPreview: { try await loadPreview(id) },
+                        activity: item.payload, loadDetail: { try await loadDetail(id) },
                         save: { await healthSync.updateActivity(id: id, $0, auth: auth) },
                         delete: { await healthSync.deleteActivity(id: id, auth: auth) },
                         analysis: analysisRequests.model(id: id), consents: consents))
@@ -239,7 +255,7 @@ struct MainView: View {
         let source = APIPlanSource(client: auth.sessionClient(forSession: session))
         return PlanCalendarModel.Requests(
             week: { from, to in try await source.week(from: from, to: to) },
-            update: { id, change in try await source.update(id: id, change) }
+            update: { id, change in try await planChanged(source.update(id: id, change)) }
         ).bound(to: session, isActive: { auth.isSessionActive($0) })
     }
 
@@ -280,4 +296,105 @@ struct MainView: View {
             await healthSync.loadActivities(auth: auth, consents: consents)
         }
     }
+}
+
+extension MainView {
+    private func observeHealthPreferences() async {
+        if #available(iOS 27, *) {
+            for await _ in NotificationCenter.default.notifications(
+                named: HKHealthStore.HKUserPreferencesDidChangeMessage.name)
+            {
+                guard scenePhase == .active else { continue }
+                await healthSync.preferencesDidChange()
+            }
+        }
+    }
+
+    /// The Today tab (#674) on the current session: the training load, the plan week and today's nutrition, read like
+    /// the other tabs; a stale result is dropped.
+    fileprivate func homeTab(open: @escaping (Tab) -> Void) -> some View {
+        let session = auth.sessionId
+        let plan = APIPlanSource(client: auth.sessionClient(forSession: session))
+        return HomeView(
+            name: profile?.displayName, email: email, openProfile: { open(.profile) },
+            sources: HomeView.Sources(
+                trainingLoad: loadTrainingLoad,
+                planWeek: { monday in
+                    let week = try await plan.week(from: monday, to: PlanDays.add(6, to: monday))
+                    guard auth.isSessionActive(session) else { throw CancellationError() }
+                    return week
+                },
+                nutrition: { await healthSync.nutrition?.today() }),
+            links: HomeView.Links(
+                training: { open(.training) }, nutrition: { open(.nutrition) },
+                planCalendar: { planCalendar(day: nil) }),
+            consents: consents, activities: healthSync.activities, workouts: healthSync.strength?.history ?? [],
+            lastSync: healthSync.lastCatchUpAt,
+            nutritionReady: healthSync.nutrition != nil
+        )
+        .id(session)
+    }
+
+    /// The weekly summary screen on the current session.
+    fileprivate func weeklySummaryScreen() -> AnyView {
+        AnyView(WeeklySummaryView(fetch: loadWeeklySummary, consents: consents).id(auth.sessionId))
+    }
+
+    /// The weekly summary of `week` from the server, read on the session current at the start; a stale result is dropped.
+    fileprivate func loadWeeklySummary(week: String?) async throws -> WeeklySummaryReport {
+        let session = auth.sessionId
+        let summary = try await APIWeeklySummarySource(client: auth.sessionClient(forSession: session))
+            .summary(week: week)
+        guard auth.isSessionActive(session) else { throw CancellationError() }
+        return summary
+    }
+
+    /// AI plan generation, bound to `session` like the calendar. Its client waits as long as a generation may take. Only
+    /// keeping a draft changes the active plans (#695), so only that sends the schedule to the Watch.
+    fileprivate func planGenerationRequests(forSession session: UUID) -> PlanGenerationModel.Requests {
+        let source = APIPlanGenerationSource(
+            client: auth.sessionClient(forSession: session, timeout: APIPlanGenerationSource.timeout))
+        return PlanGenerationModel.Requests(
+            generate: { choices in try await source.generate(choices) },
+            discard: { id in try await source.discard(id: id) },
+            draft: { try await source.draft() },
+            accept: { id in try await planChanged(source.accept(id: id)) }
+        ).bound(to: session, isActive: { auth.isSessionActive($0) })
+    }
+
+    /// Passes `value` through and sends the changed plan to the Watch.
+    fileprivate func planChanged<Value>(_ value: Value) -> Value {
+        Task { await healthSync.syncWorkoutSchedule(auth: auth) }
+        return value
+    }
+
+    // Device permissions remain local. The web profile shows only the latest report.
+    private var settledHealthConsent: Bool? {
+        if consents.allowsUse(.health_data) { return true }
+        if consents.isWithdrawn(.health_data) { return false }
+        return nil
+    }
+
+    private var deviceReport: String {
+        "\(auth.sessionId)-\(healthSync.workoutSchedule.account == auth.accountId)-\(profile?.version ?? 0)-\(healthSync.authorizationState == .requested)-\(healthSync.workoutSchedule.isEnabled)-\(String(describing: settledHealthConsent))"
+    }
+
+    private func reportDevice() async {
+        guard case .loaded(let profile, let tag) = result, profile.onboardingCompletedAt != nil,
+            let account = auth.accountId, UUID(uuidString: profile.id) == account,
+            healthSync.workoutSchedule.account == account, let granted = settledHealthConsent
+        else { return }
+        let session = auth.sessionId
+        let requested = granted && healthSync.authorizationState == .requested
+        let enabled = healthSync.workoutSchedule.isEnabled
+        guard profile.appleStatus?.healthRequested != requested || profile.appleStatus?.workoutEnabled != enabled else {
+            return
+        }
+        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+        guard auth.isSessionActive(session), settledHealthConsent == granted else { return }
+        let outcome = await auth.updateProfile(
+            .init(appleStatus: .init(healthRequested: requested, workoutEnabled: enabled)), etag: tag)
+        if auth.isSessionActive(session), outcome == .saved || outcome == .conflict { await reloadProfile() }
+    }
+
 }

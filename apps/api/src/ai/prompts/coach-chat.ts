@@ -3,7 +3,7 @@
 // its tools, not from this text (docs/privacy/ai-data-flows.md).
 import type { AiLocale } from './prompt.js';
 
-export const COACH_CHAT_PROMPT = { id: 'coach-chat', version: 4 } as const;
+export const COACH_CHAT_PROMPT = { id: 'coach-chat', version: 6 } as const;
 export const coachChatPromptRef = `${COACH_CHAT_PROMPT.id}@${COACH_CHAT_PROMPT.version}`;
 
 const LANGUAGE: Record<AiLocale, string> = { de: 'German', en: 'English' };
@@ -54,6 +54,8 @@ tables. Today is ${scope.weekday}, ${scope.today}, in the user's time zone.`,
       nutrition ? ', the grams left' : ''
     }. Then
   say clearly what you recommend.
+- State a pace as m:ss min/km (swims m:ss min/100 m) and a ride's speed in km/h, as the tools give them; never use
+  m/s. Speed targets you write into a plan are in m/s: convert them (5:00 min/km = 1000 / 300 = 3.33 m/s).
 - Say which data is missing, and advise on what is there. A result with truncated true is only a part: narrow the
   dates if you need the rest.
 - Ask back only for what the data can't tell, e.g. how they feel, pain, or how much time they have.

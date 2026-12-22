@@ -34,21 +34,44 @@ export async function lockPlan(tx: Transaction, id: string): Promise<TrainingPla
   return plan;
 }
 
-/** Inserts an active plan with its sessions and returns its id. `ai`: the prompt and model that wrote it. */
+/**
+ * Inserts a plan with its sessions and returns its id. `ai`: the prompt and model that wrote it; with `draft`, the plan
+ * generation's draft (#695) for the user to accept or discard; otherwise it is `active` (the coach's plans).
+ */
 export async function insertPlan(
   tx: Transaction,
   plan: PlanCreate,
-  ai?: { readonly prompt: string; readonly modelId: string },
+  ai?: { readonly prompt: string; readonly modelId: string; readonly draft?: boolean },
 ): Promise<string> {
   const { rows } = await tx.execute<{ id: string }>(
-    sql`insert into app.training_plans (user_id, name, goal, focus, source, start_date, end_date, ai_prompt, ai_model)
+    sql`insert into app.training_plans (user_id, name, goal, focus, source, status, start_date, end_date, ai_prompt,
+                                        ai_model)
         values (app.current_user_id(), ${plan.name}, ${plan.goal}, ${plan.focus}, ${ai === undefined ? 'manual' : 'ai'},
-                ${plan.startDate}, ${plan.endDate}, ${ai?.prompt ?? null}, ${ai?.modelId.slice(0, 200) ?? null})
+                ${ai?.draft === true ? 'draft' : 'active'}, ${plan.startDate}, ${plan.endDate}, ${ai?.prompt ?? null},
+                ${ai?.modelId.slice(0, 200) ?? null})
         returning id`,
   );
   const id = rows[0]!.id;
   await insertSessions(tx, id, plan.sessions);
   return id;
+}
+
+/** How long a draft waits to be accepted; an older one is stale: not served, and removed by the next generation. */
+export const DRAFT_DAYS = 7;
+
+/** Deletes all of the user's drafts: a new generation replaces the earlier one, stale or not. */
+export async function deleteDrafts(tx: Transaction): Promise<void> {
+  // The feed lock first, like `deletePlan`.
+  await tx.execute(sql`select app.sync_begin()`);
+  await tx.execute(sql`delete from app.training_plans where user_id = app.current_user_id() and status = 'draft'`);
+}
+
+/** Turns the user's draft into an `active` plan. A plan that isn't a draft (any more) stays as it is. */
+export async function acceptDraft(tx: Transaction, id: string): Promise<void> {
+  await tx.execute(
+    sql`update app.training_plans set status = 'active'
+        where id = ${id} and user_id = app.current_user_id() and status = 'draft'`,
+  );
 }
 
 /** Changes the fields given. */
@@ -119,13 +142,16 @@ export async function updateSession(
   )
     throw new ProblemException('planned_session_completed');
   const targets = sameKind ? current.targets : kind === 'rest' ? {} : { ...current.targets, workout: null };
+  // Targets the update leaves alone are stored as they are, unchecked: a row written outside the API may hold some that
+  // no longer parse, and a title change shouldn't fail on them (#605). The checks against the kind can't change then.
+  const keepTargets = u.targets === undefined && sameKind;
   // The merged session follows the rules of a new one (kind, sport, routine, targets).
   const merged = PlannedSessionData.safeParse({
     date,
     sortOrder: u.sortOrder ?? current.sortOrder,
     title: u.title === undefined ? current.title : u.title,
     notes: u.notes === undefined ? current.notes : u.notes,
-    targets: u.targets ?? targets,
+    targets: keepTargets ? undefined : (u.targets ?? targets),
     routineId: u.routineId === undefined ? (sameKind ? current.routineId : null) : u.routineId,
     kind,
     sport,
@@ -142,10 +168,12 @@ export async function updateSession(
   const status = open ? (originalDate === null ? 'planned' : 'moved') : requested;
 
   const s = merged.data;
+  // Kept targets aren't written: the session read serves a readable projection of what may be stored (#605).
+  const targetsSet = keepTargets ? sql`targets` : sql`${JSON.stringify(s.targets)}::jsonb`;
   await tx.execute(
     sql`update app.planned_sessions
         set date = ${s.date}, original_date = ${originalDate}, sort_order = ${s.sortOrder}, title = ${s.title},
-            notes = ${s.notes}, targets = ${JSON.stringify(s.targets)}::jsonb, kind = ${s.kind}, sport = ${s.sport},
+            notes = ${s.notes}, targets = ${targetsSet}, kind = ${s.kind}, sport = ${s.sport},
             routine_id = ${s.routineId}, status = ${status}
         where id = ${id}`,
   );
@@ -154,7 +182,8 @@ export async function updateSession(
 
 export async function deleteSession(tx: Transaction, id: string): Promise<void> {
   const { rowCount } = await tx.execute(
-    sql`delete from app.planned_sessions where id = ${id} and user_id = app.current_user_id()`,
+    sql`delete from app.planned_sessions s using app.training_plans p
+        where s.id = ${id} and s.user_id = app.current_user_id() and p.id = s.plan_id and p.status <> 'draft'`,
   );
   if ((rowCount ?? 0) === 0) throw new ProblemException('not_found');
 }

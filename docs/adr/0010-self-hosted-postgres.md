@@ -364,7 +364,7 @@ for what must survive a restore, because a restore of our database doesn't touch
   **Owner decision (2026-12-13, #608):** no privacy-state mirror in Auth. A restore relies on the runbook and the
   backups below, which keep the window small but not empty.
 
-**Restore procedure** (`docs/runbooks/privacy-restore.md`, delivered in PR 4; G1.4 drills it):
+**Restore procedure** ([`docs/runbooks/database.md`](../runbooks/database.md#restore), delivered in PR 4; G1.4 drills it):
 
 1. Maintenance mode: API and worker stopped (the compose profile is switched off), nothing else writes.
 2. Restore the database dump into a fresh volume; run `db-migrate` (it only bootstraps roles and checks the history).
@@ -400,6 +400,11 @@ pointed at the wrong project.
   `enduva_migrations.applied`, so the ledger never disagrees with the schema. It refuses an unapplied file older than
   the newest applied one (re-stamp instead) and an applied file whose checksum changed. drizzle-kit still only
   generates SQL; `drizzle-kit migrate` and `push` stay unused.
+- **Online preparation for [AI personal records](../personal-records.md) (#525).** Under the same gate and run
+  lock, the migrator builds a unique index concurrently before the table migration and refreshes 64 streams per
+  transaction before the readiness migration. Both steps are retryable. An interrupted run can leave a preparatory
+  index or partially populated derived rows outside the ledger. The two migration files still commit atomically
+  with their respective ledger entries. No new reader starts before readiness.
 - **Production gate.** The runner is a one-shot compose service `db-migrate` (API image) that the API and the worker
   depend on (`service_completed_successfully`), like `food-catalog-migrate` today. The database is no longer reachable
   from GitHub Actions, so the receipt check is split:
@@ -519,6 +524,82 @@ The steps, with the **point of no return** marked:
    TestFlight flows are checked again on the switched stack in step 3 of the cutover. PR 4 lands through PR 3 as
    described under Cutover: the combined, main-targeting head is reviewed again and its required checks pass before
    the single merge.
+
+### Amendments from delivery step 3 (2026-12-15)
+
+Step 3 ([#608](https://github.com/soeenplop/enduva/issues/608)) kept the security model above and chose the simpler
+variant where this ADR describes a more elaborate one (owner: a running product over rare edge cases):
+
+- **Baseline layout:** the rewritten history is one baseline split into topic files (`db/migrations/2026121402xxxx_baseline_*.sql`:
+  tables, account, job queue, sync, activities, strength, plans, nutrition, coach, health-data purge, catalog,
+  privacy log, exercise library), not the old files edited one by one. Data-only steps of the old history (backfills,
+  one-off cleanups) are left out: a fresh database has no data. Every file runs as `enduva_owner` unless it switches
+  role itself (`set role catalog_owner`, `privacy_log_owner`, `enduva_definer`).
+- **Runner:** the ledger `enduva_migrations.applied` keeps each file's SHA-256 and the runner refuses an applied file
+  whose content changed. The receipt gate on the expected baseline and `GET /v1/health/migrations` are step 4.
+- **Passwords:** the runner computes each login's SCRAM-SHA-256 verifier and passes it in a transaction-local
+  setting (`enduva.verifier.<role>`), not a psql variable, so no shell or psql is needed in the image and no plaintext
+  password reaches the server or its log; bootstrap refuses anything but a verifier. Server logging (including
+  `auto_explain`) is off for that transaction as well.
+- **Transaction control in migrations:** the runner splits each file the way PostgreSQL's lexer does and refuses
+  transaction control and `BEGIN ATOMIC` bodies before running it. At run time, the ledger row is written first with a
+  deferred check that fails any commit before the runner marks the file complete, and the statements run one by one
+  with a transaction ID check after each.
+- **Catalog access:** the API and the worker read the catalog in their normal request or job transaction (their roles
+  have `SELECT` on `catalog`). `food_catalog_app` is the login of the import jobs and the scheduled catalog sync only;
+  it may replace the BLS rows, write OFF products through `catalog.off_import_products()`, prune OFF products and keep
+  the sync cursor in `catalog.sync_state`.
+- **Temporary objects:** `TEMP` on the database is revoked from `PUBLIC`, so no role can shadow a function's objects
+  with temporary ones.
+- **Privacy log:** `privacy_log.events` has no row-level security (only the replay reads across users; the log holds no
+  health data). A `DELETE /v1/me` whose Auth mark fails answers `503 auth_unavailable` and stores nothing, its event
+  included.
+- **JIT** is off for the application database (bootstrap): on our short RLS-filtered queries it cost more than it
+  saved.
+- **Local development:** `db:new <name>` creates an empty migration for hand-written SQL (instead of `db:custom`);
+  the local Supabase stack also excludes PostgREST and Supavisor (`db:start`), since nothing uses the Data API or the
+  pooler any more.
+
+### Amendments from delivery step 4 (2026-12-15)
+
+Step 4 ([#608](https://github.com/soeenplop/enduva/issues/608)) builds the stack and the deploy as above, with these
+changes:
+
+- **Loopback port:** `postgres` publishes its port on the host's loopback interface only
+  (`127.0.0.1:${POSTGRES_HOST_PORT:-5433}`), never on the network and never with a domain. The catalog sync's host
+  cron job and an operator's restore connect through it; everything in the stack still uses the internal network.
+- **Split receipt check:** the deploy job checks the receipt's kind, SHA, image digests and migration set, and that
+  its baseline is a prefix of that set with matching checksums. It no longer compares the applied history: it can't
+  reach the database. `db-migrate` does, under its lock (above). The baseline therefore carries each file's SHA-256,
+  and the receipt records it.
+- **Smoke test:** the deploy's smoke test checks the public hosts only. The worker's `smoke` job (enqueued and
+  consumed after the start) is checked by the verifier, against the candidate's own database.
+- **Backups:** `db-backup` keeps 14 days of unencrypted dumps on the host volume `db-backups`; `age` and the
+  off-host copy stay with G1.4 (#32), as decided above. `BACKUP_ONCE=1` runs it once (the verifier reads such a
+  dump back).
+- **Cutover guard:** the owner sets `AUTH_USERS_CREATED_AFTER` in Dokploy while preparing (step 1), not the deploy:
+  the stored compose stays the same for a redeploy and a rollback. Old containers whose service left the compose
+  file (`food-catalog`, `privacy-log`) may keep running as orphans until the cleanup; nothing connects to them.
+- **Bucket check:** `tools/supabase-auth-bootstrap.mjs` creates (`--apply`) and verifies (`--verify`) the Storage
+  buckets through the Storage API, so the deploy job needs a `SUPABASE_SECRET_KEY` secret instead of
+  `SUPABASE_DB_URL`. `--buckets` does the buckets alone, without the Management API, so preparing the cutover can't
+  change Auth.
+- **Storage sweeps during the cutover:** while `AUTH_USERS_CREATED_AFTER` is set, the worker pauses the sweeps that
+  delete objects no row names (stream revisions, import originals, meal photos, export ZIPs). The old stack's objects share the
+  buckets and the new database names none of them, so they survive until the point of no return.
+- **Gate before any write:** `db-migrate` checks the whole ledger against the files (not only the baseline) before
+  bootstrap, and under the gate never creates a missing database.
+- **A migration that fails in production** never committed, so a PR may fix or remove it in place if it lists the file
+  in `db/migrations/replaced.txt` (the immutability check allows exactly that); `db-migrate` refuses the changed
+  checksum should production have applied it after all.
+- **Local image stack:** the API, the worker, `db-migrate` and `db-backup` of `deploy/compose.yaml` (and so the
+  verifier) join the local database's compose network instead of going through the host, whose loopback-published
+  port a Linux container can't reach.
+- **Restore without psql in the API image:** the issued-at cutoff is written as `postgres` through `psql` in the
+  database container (`app.auth_cutoff` forces row-level security and has no write policy, so the migrator can't).
+- **Runbooks:** [`database.md`](../runbooks/database.md) (access, backups, restore including the privacy replay, the
+  catalog sync) and [`cutover.md`](../runbooks/cutover.md) (the one-time switch) instead of separate restore and
+  privacy-restore runbooks.
 
 ## Consequences
 

@@ -28,6 +28,7 @@ import {
   type ActivitySport,
   type ActivityStreams,
   type ActivitySummary,
+  type ActivityTrainingLoad,
   ActivityUpdate,
   type HeartRateZoneDistribution,
   type PersonalRecordList,
@@ -50,7 +51,7 @@ import type { Storage } from '../storage/storage.js';
 import { refreshCompletion } from '../plans/completion.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
-import { listPersonalRecords, loadHeartRateZones } from './records.js';
+import { type ActivityLoadDetailInput, listPersonalRecords, loadActivityDetailDerivations } from './records.js';
 import {
   openCurrentStream,
   parseStream,
@@ -130,11 +131,30 @@ const streamsOf = (row: StreamRow, sport?: ActivitySport): ActivityStreams => ({
   updatedAt: row.updated_at,
 });
 
-const detail = (row: Row, streams?: StreamRow | null, heartRateZones?: HeartRateZoneDistribution): Activity => ({
+const detail = (
+  row: Row,
+  streams?: StreamRow | null,
+  heartRateZones?: HeartRateZoneDistribution,
+  trainingLoad?: ActivityTrainingLoad,
+): Activity => ({
   ...summary(row),
   laps: row['laps'] as Activity['laps'],
   ...(streams ? { streams: streamsOf(streams, row['sport'] as ActivitySport) } : {}),
   ...(heartRateZones ? { heartRateZones } : {}),
+  ...(trainingLoad ? { trainingLoad } : {}),
+});
+
+const loadDetailInput = (row: Row, localDate: string): ActivityLoadDetailInput => ({
+  id: row.id,
+  version: row.version,
+  sport: row['sport'] as ActivitySport,
+  localDate,
+  durationS: row['duration_s'] as number,
+  movingTimeS: (row['moving_time_s'] as number | null) ?? null,
+  distanceM: (row['distance_m'] as number | null) ?? null,
+  avgHeartRate: (row['avg_heart_rate'] as number | null) ?? null,
+  maxHeartRate: (row['max_heart_rate'] as number | null) ?? null,
+  rpe: (row['rpe'] as number | null) ?? null,
 });
 
 async function streamRow(tx: Transaction, id: string): Promise<StreamRow | undefined> {
@@ -259,14 +279,14 @@ export class ActivitiesController {
     if (found === undefined) throw new ProblemException('not_found');
     const { row, localDate } = found;
     const streams = await streamRow(tx, row.id);
-    const heartRateZones = await loadHeartRateZones(
+    const { heartRateZones, trainingLoad } = await loadActivityDetailDerivations(
       tx,
       this.storage,
-      { id: row.id, localDate, maxHeartRate: (row['max_heart_rate'] as number | null) ?? null },
+      loadDetailInput(row, localDate),
       streams,
     );
     response.setHeader('ETag', detailEtag(row, streams));
-    return detail(row, streams, heartRateZones);
+    return detail(row, streams, heartRateZones, trainingLoad);
   }
 
   /**
@@ -374,14 +394,20 @@ export class ActivitiesController {
       await refreshActivityLoad(tx, row.id);
       await refreshCompletion(tx, { kind: 'activity', id: row.id }, false);
     }
-    const heartRateZones = await loadHeartRateZones(
+    const effectiveDate =
+      (
+        await tx.execute<{ local_date: string }>(
+          sql`select app.local_date(${row.started_at}::timestamptz, ${row['time_zone'] as string})::text as local_date`,
+        )
+      ).rows[0]?.local_date ?? localDate;
+    const { heartRateZones, trainingLoad } = await loadActivityDetailDerivations(
       tx,
       this.storage,
-      { id: row.id, localDate, maxHeartRate: (row['max_heart_rate'] as number | null) ?? null },
+      loadDetailInput(row, effectiveDate),
       streams,
     );
     response.setHeader('ETag', detailEtag(row, streams));
-    return detail(row, streams, heartRateZones);
+    return detail(row, streams, heartRateZones, trainingLoad);
   }
 
   /**

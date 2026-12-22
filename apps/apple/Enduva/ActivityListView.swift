@@ -7,8 +7,8 @@ import SwiftUI
 struct ActivityListView<HealthImport: View>: View {
     let activities: [SyncItem<ActivityData>]
     let refresh: () async -> Void
-    /// The stream preview of the activity with this id, for its detail.
-    let loadPreview: (UUID) async throws -> ActivityStreamPreview?
+    /// The server detail (streams and training load) of the activity with this id.
+    let loadDetail: (UUID) async throws -> ActivityServerDetail?
     /// Saves an edit of the activity with this id.
     let save: (UUID, ActivityEdit) async -> ActivityChange
     /// Deletes the activity with this id.
@@ -27,6 +27,8 @@ struct ActivityListView<HealthImport: View>: View {
     var consents: ConsentsModel?
     /// The plan calendar; without it the list has no card for it.
     var plan: (() -> AnyView)?
+    /// The weekly summary; without it the list has no card for it.
+    var weeklySummary: (() -> AnyView)?
     /// The strength screens; without them the header has no workout button.
     var strength: (() -> AnyView)?
     @ViewBuilder let healthImport: () -> HealthImport
@@ -41,6 +43,7 @@ struct ActivityListView<HealthImport: View>: View {
             TrainingLoadCard(model: trainingLoad, fetch: loadTrainingLoad, consents: consents)
             Vo2maxCard(fetch: loadVo2max, activitySyncs: activitySyncs, consents: consents)
             if let plan { PlanLinkCard(destination: plan) }
+            if let weeklySummary { WeeklySummaryLinkCard(destination: weeklySummary) }
             if let overallAnalysis { OverallAnalysisLinkCard(destination: overallAnalysis) }
             SportChips(selection: $sport)
             if visible.isEmpty {
@@ -56,12 +59,12 @@ struct ActivityListView<HealthImport: View>: View {
             await refresh()
             await trainingLoad.load(loadTrainingLoad)
         }
-        .task(id: activitySyncs) { await trainingLoad.run(activitySyncs: activitySyncs, loadTrainingLoad) }
+        .refreshingTrainingLoad(trainingLoad, fetch: loadTrainingLoad)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: UUID.self) { id in
             if let item = activities.first(where: { $0.id == id }) {
                 ActivitySummaryView(
-                    activity: item.payload, loadPreview: { try await loadPreview(id) },
+                    activity: item.payload, loadDetail: { try await loadDetail(id) },
                     save: { await save(id, $0) }, delete: { await delete(id) },
                     analysis: analysis?.model(id: id), consents: consents ?? analysis?.consents)
             }
@@ -224,7 +227,7 @@ extension ActivitySource {
     #Preview {
         NavigationStack {
             ActivityListView(
-                activities: ActivityFixtures.items, refresh: {}, loadPreview: ActivityFixtures.preview(for:),
+                activities: ActivityFixtures.items, refresh: {}, loadDetail: ActivityFixtures.detail(for:),
                 save: { _, _ in .synced }, delete: { _ in .synced },
                 loadTrainingLoad: { TrainingLoadFixtures.snapshot }, healthImport: { Text(verbatim: "Health") })
         }

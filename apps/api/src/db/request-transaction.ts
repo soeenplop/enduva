@@ -65,7 +65,7 @@ export function afterCommit(request: IdentifiedRequest, fn: () => Promise<unknow
 
 /**
  * Transaction per request (ADR-0002): a request with verified claims runs its handler inside one `withUserTx`
- * transaction as `enduva_api`, with the claims set transaction-locally, so it is safe for the transaction pooler.
+ * transaction as `enduva_api`, with the claims set transaction-locally, so nothing of it stays on the pooled connection.
  * The session and account check runs first in that transaction and fails the request (401) before the handler runs.
  * The transaction commits before the response is sent and rolls back if the handler throws. Requests without
  * claims (health, public routes) get no transaction.

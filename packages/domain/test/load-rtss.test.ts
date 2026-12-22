@@ -91,7 +91,9 @@ const heartRate = (stream: ActivityStream) => ({ ...stream, heartRate: stream.ti
 
 test('sessionLoad: picks the method by sport and records it', () => {
   const stream = heartRate(steady(3600, 4));
-  expect(sessionLoad({ sport: 'run', durationS: 3600, stream }, all)?.method).toBe('rtss');
+  // Runs with heart rate use hrTSS (#699); rTSS only without it.
+  expect(sessionLoad({ sport: 'run', durationS: 3600, stream }, all)?.method).toBe('hrtss');
+  expect(sessionLoad({ sport: 'run', durationS: 3600, stream: steady(3600, 4) }, all)?.method).toBe('rtss');
   expect(sessionLoad({ sport: 'hike', durationS: 3600, stream }, all)?.method).toBe('hrtss');
   expect(sessionLoad({ sport: 'ride', durationS: 3600, stream }, all)?.method).toBe('hrtss');
   expect(sessionLoad({ sport: 'swim_pool', durationS: 3600, distanceM: 3600 }, all)?.method).toBe('stss');
@@ -128,7 +130,7 @@ test('sessionLoad: other sports (padel, HIIT …) use hrTSS, then sRPE, never a 
 test('one hour at threshold is about 100 by every method', () => {
   const stream = heartRate(steady(3600, 4));
   const loads = [
-    sessionLoad({ sport: 'run', durationS: 3600, stream }, all),
+    sessionLoad({ sport: 'run', durationS: 3600, stream: steady(3600, 4) }, all),
     sessionLoad({ sport: 'ride', durationS: 3600, stream }, all),
     sessionLoad({ sport: 'swim_pool', durationS: 3600, distanceM: 3600 }, all),
     sessionLoad({ sport: 'strength', durationS: 3600, rpe: 8 }, all),

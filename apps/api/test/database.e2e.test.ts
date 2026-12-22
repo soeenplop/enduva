@@ -1,24 +1,27 @@
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
 import { Controller, Get, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createDatabase, type Database, profiles, type Transaction } from '@enduva/db';
+import { readMigrations } from '@enduva/db/migrate';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { Public } from '../src/auth/auth.guard.js';
 import { DATABASE } from '../src/db/database.js';
 import { RequestTx } from '../src/db/request-transaction.js';
-import { LOCAL_POOLER_URL, localAuth, signIn } from './local-supabase.js';
+import { API_URL, localAuth, signIn } from './local-supabase.js';
 import { createTestApp, http, logCapture, testEnv } from './support.js';
 
-// Local Supabase only (`pnpm --filter @enduva/db db:start` + `db:reset`): the transaction pooler and the API login
-// with its local development password from supabase/seed.sql, and real sign-ins through the local Auth server.
+// The local stack only (`pnpm --filter @enduva/db db:start` + `db:reset`): the application database as the API login
+// with its local development password (db/bootstrap.sql), and real sign-ins through the local Auth server.
 // Never a hosted project.
 const USER_A = '0000000a-0000-4000-8000-00000000000a';
 
 async function localSupabaseRunning(): Promise<boolean> {
-  const db = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 1 });
+  const db = createDatabase({ connectionString: API_URL, max: 1 });
   try {
     await db.execute(sql`select 1`);
     return true;
@@ -81,7 +84,7 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    app = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: LOCAL_POOLER_URL, LOG_LEVEL: 'info' }), {
+    app = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: API_URL, LOG_LEVEL: 'info' }), {
       logDestination: logs,
       controllers: [ProbeController],
     });
@@ -91,19 +94,29 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
     await app?.close();
   });
 
-  it('is ready when the database answers through the transaction pooler', async () => {
+  it('is ready when the database answers', async () => {
     const res = await http(app).get('/v1/health/ready');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', privacyLog: 'unconfigured' });
+    expect(res.body).toEqual({ status: 'ok', privacyLog: 'enabled' });
+  });
+
+  it('reports the applied migration history without a token, matching the migration files', async () => {
+    const res = await http(app).get('/v1/health/migrations');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const files = await readMigrations(join(fileURLToPath(new URL('../../..', import.meta.url)), 'db'));
+    expect(res.body).toEqual({
+      applied: files.map(({ version, name, sha256 }) => ({ version, name, sha256 })),
+    });
   });
 
   it('is not ready when the pool logs in as another role', async () => {
-    // The env check refuses such a URL; this stands in for a login node-postgres or the pooler changed anyway.
-    const other = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: LOCAL_POOLER_URL }));
+    // The env check refuses such a URL; this stands in for a login node-postgres changed anyway.
+    const other = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: API_URL }));
     try {
-      other.get<Database>(DATABASE).$client.options.connectionString = LOCAL_POOLER_URL.replace(
-        'enduva_api_login.pooler-dev:enduva-local-api',
-        'enduva_worker_login.pooler-dev:enduva-local-worker',
+      other.get<Database>(DATABASE).$client.options.connectionString = API_URL.replace(
+        'enduva_api_login:enduva-local-api',
+        'enduva_worker_login:enduva-local-worker',
       );
       const res = await http(other).get('/v1/health/ready');
       expect(res.status).toBe(503);
@@ -147,11 +160,10 @@ describe.skipIf(!available)(`database (e2e, local Supabase${available ? '' : ': 
   });
 });
 
-// Straight to Postgres, where terminating a backend closes the API's connection (the pooler would keep it open).
-const LOCAL_DIRECT_URL = 'postgresql://enduva_api_login:enduva-local-api@127.0.0.1:54322/postgres';
+// Straight to Postgres, where terminating a backend closes the API's connection.
 
 /** Same login, outside any transaction: allowed to terminate its own role's backends. */
-const killer = available ? createDatabase({ connectionString: LOCAL_DIRECT_URL, max: 1 }) : undefined;
+const killer = available ? createDatabase({ connectionString: API_URL, max: 1 }) : undefined;
 
 @Controller('lose')
 class LoseConnectionController {
@@ -170,7 +182,7 @@ describe.skipIf(!available)('a request whose connection is lost (e2e, local Post
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    app = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: LOCAL_DIRECT_URL, DATABASE_POOL_MAX: '1' }), {
+    app = await createTestApp(testEnv({ ...authEnv, DATABASE_URL: API_URL, DATABASE_POOL_MAX: '1' }), {
       controllers: [LoseConnectionController, ProbeController],
     });
   });

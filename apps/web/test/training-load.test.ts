@@ -2,12 +2,23 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LoadPanel } from '../src/training-load/LoadPanel';
-import { type LoadDay, loadLines, type LoadView, rangeOf, weeklyLoad } from '../src/training-load/model';
+import {
+  type LoadDay,
+  formAxis,
+  restForecast,
+  loadLines,
+  type LoadView,
+  rangeOf,
+  weeklyLoad,
+} from '../src/training-load/model';
 
 const day = (date: string, load: number, ctl = 0, atl = 0, tsb = 0): LoadDay => ({ date, load, ctl, atl, tsb });
 
 describe('rangeOf', () => {
   it('ends today and spans the range, both ends inclusive', () => {
+    expect(rangeOf('7d', '2026-12-03').from).toBe('2026-11-27');
+    expect(rangeOf('30d', '2026-12-03').from).toBe('2026-11-04');
+    expect(rangeOf('90d', '2026-12-03').from).toBe('2026-09-05');
     expect(rangeOf('6w', '2026-12-03')).toEqual({ from: '2026-10-23', to: '2026-12-03' });
     expect(rangeOf('1y', '2026-12-03')).toEqual({ from: '2025-12-04', to: '2026-12-03' });
   });
@@ -58,6 +69,8 @@ describe('loadLines', () => {
 const view = (overrides: Partial<LoadView> = {}): LoadView => ({
   days: [day('2026-11-30', 80, 40.4, 55.2, -9.6), day('2026-12-02', 60, 42, 50, -14.8)],
   pending: false,
+  model: 'tss',
+  formBands: { fresh: 5, fatigued: -10 },
   estimated: [],
   ...overrides,
 });
@@ -71,11 +84,18 @@ describe('LoadPanel (fixture data)', () => {
     expect(html).toMatch(/Fatigue \(ATL\)<\/dt><dd[^>]*>50</);
     expect(html).toMatch(/Form \(TSB\)<\/dt><dd[^>]*>-15</);
     expect(html).toContain('role="img"');
-    expect(html).toContain('Weekly load');
+    expect(html).toContain('Weekly load (TSS)');
     expect(html).toContain('Week of Nov 30: 140');
     expect(html).toContain('hrTSS (heart rate), rTSS (running pace), sTSS (swim pace) or sRPE');
     expect(html).toContain('The load uses thresholds you set.');
     expect(html).not.toContain('role="status"');
+  });
+
+  it('labels the unit and the methods of the TRIMP^exp model (#699)', () => {
+    const html = render(view({ model: 'trimp', formBands: { fresh: 8.75, fatigued: -17.5 } }));
+    expect(html).toContain('Weekly load (TRIMP)');
+    expect(html).toContain('Load is in TRIMP (Banister’s TRIMP^exp)'.replace('’', '&#x27;'));
+    expect(html).not.toContain('Load is in TSS points');
   });
 
   it('labels estimated thresholds', () => {
@@ -93,4 +113,31 @@ describe('LoadPanel (fixture data)', () => {
     expect(html).toContain('No training load yet.');
     expect(html).not.toContain('role="img"');
   });
+});
+
+it('forecasts 14 unloaded days without changing history and skips pending or stale data', () => {
+  const today = '2026-12-31';
+  const v = view({ days: [day(today, 90, 43, 80, 3)] });
+  const future = restForecast(v, today);
+  expect(future).toHaveLength(14);
+  expect(future[0]).toEqual(day('2027-01-01', 0, 41, 60, -37));
+  expect(future[1]?.tsb).toBe(-19);
+  expect(future.at(-1)?.date).toBe('2027-01-14');
+  expect(v.days).toEqual([day(today, 90, 43, 80, 3)]);
+  expect(restForecast({ ...v, pending: true }, today)).toEqual([]);
+  expect(restForecast(v, '2027-01-01')).toEqual([]);
+});
+
+it('keeps the recorded day selected and weekly totals unchanged across the forecast', () => {
+  const html = render(view({ days: [day('2026-12-03', 90, 43, 80, 3)] }));
+  expect(html).toContain('14 days without further training');
+  expect(html).toContain('Week of Nov 30: 90');
+  expect(html).toMatch(/datetime="2026-12-03"/i);
+  expect(html).toContain('Dec 17');
+  expect(html).not.toContain('Week of Dec 7');
+});
+
+it('spaces distinct whole labels across the form bands on low-load days', () => {
+  const axis = formAxis([day('2026-12-03', 1, 1, 1, 0)], 5, -10);
+  expect(axis).toEqual({ min: -15, max: 10, ticks: [-15, -10, -5, 0, 5, 10] });
 });

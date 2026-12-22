@@ -1,11 +1,11 @@
 import EnduvaKit
 import SwiftUI
 
-/// The public site's pages and the version the in-app "About" (G1.2) shows. The legal texts live on the site
-/// (G1.1); the app only links them, in the app's language: German, else English.
+/// The public site's pages and the version the in-app "About" (G1.2) shows. The legal texts (G1.1) and the help
+/// (task 5.5) live on the site; the app only links them, in the app's language: German, else English.
 enum AboutLinks {
     enum SitePage: String, CaseIterable {
-        case privacy, terms, disclaimer, imprint
+        case privacy, terms, disclaimer, imprint, help
         case dataSources = "data-sources"
     }
 

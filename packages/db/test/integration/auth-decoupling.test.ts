@@ -1,4 +1,4 @@
-// Decoupling from Supabase's `auth` schema (supabase/migrations/…_auth_decoupling_security.sql, ADR-0010): revoking a
+// Decoupling from Supabase's `auth` schema (db/migrations/…_auth_decoupling_security.sql, ADR-0010): revoking a
 // device asks the worker to end its Watch session at Auth, the API can't read a stored refresh token, the worker finds
 // pending ends across users but nothing else, the issued-at cutoff is read-only for the API, suspensions are written by
 // the worker only, the share-owner lookup answers a token's owner, and the account ID list covers profiles and
@@ -45,8 +45,8 @@ describe('auth decoupling (ADR-0010)', () => {
   let worker: Database;
   let admin: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('direct'));
-    worker = openDatabase(workerUrl('direct'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
     admin = openDatabase(adminUrl());
   });
   afterAll(async () => {
@@ -142,7 +142,8 @@ describe('auth decoupling (ADR-0010)', () => {
     const token = 'owner-lookup-test-token-0000000000000000000';
     await admin.execute(
       sql`insert into app.activity_shares (user_id, activity_id, token)
-          select user_id, id, ${token} from app.activities where user_id = ${USER_A} and deleted_at is null limit 1`,
+          select user_id, id, ${token} from app.activities where user_id = ${USER_A} and deleted_at is null
+            and id not in (select activity_id from app.activity_shares) limit 1`,
     );
     try {
       const owners = await withPublicApiTx(api, async (tx) => {

@@ -1,5 +1,5 @@
 // Open Food Facts dataset (task 3.2): readable by every runtime role, never written directly by them. The API writes it
-// only through app.off_upsert_products(), which normalises OFF product JSON (missing nutrients stay missing).
+// only through catalog.off_upsert_products(), which normalises OFF product JSON (missing nutrients stay missing).
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 
@@ -18,7 +18,6 @@ import {
   openDatabase,
   pgCode,
   rolledBack,
-  ROUTES,
   USER_A,
   workerUrl,
 } from './support.js';
@@ -49,7 +48,7 @@ let admin: Database;
 /** Writes products; a string is passed as raw JSON (for numbers JavaScript cannot hold, such as 1e400). */
 const upsert = (tx: Executor, products: unknown) =>
   tx.execute<{ n: number }>(
-    sql`select app.off_upsert_products(${typeof products === 'string' ? products : JSON.stringify(products)}::jsonb) as n`,
+    sql`select catalog.off_upsert_products(${typeof products === 'string' ? products : JSON.stringify(products)}::jsonb) as n`,
   );
 const stored = async (tx: Executor, barcode: string) =>
   (
@@ -64,24 +63,24 @@ const stored = async (tx: Executor, barcode: string) =>
       servings: string[];
     }>(
       sql`select p.brand, p.quantity, p.basis, p.completeness, n.values,
-                 (select jsonb_object_agg(t.locale, t.name) from app.off_translations t where t.barcode = p.barcode) as names,
-                 array(select t.search_key from app.off_translations t where t.barcode = p.barcode order by t.locale) as keys,
-                 array(select s.unit || ' ' || s.grams from app.off_servings s where s.barcode = p.barcode order by s.grams, s.unit) as servings
-          from app.off_products p join app.off_nutrients n using (barcode) where p.barcode = ${barcode}`,
+                 (select jsonb_object_agg(t.locale, t.name) from catalog.off_translations t where t.barcode = p.barcode) as names,
+                 array(select t.search_key from catalog.off_translations t where t.barcode = p.barcode order by t.locale) as keys,
+                 array(select s.unit || ' ' || s.grams from catalog.off_servings s where s.barcode = p.barcode order by s.grams, s.unit) as servings
+          from catalog.off_products p join catalog.off_nutrients n using (barcode) where p.barcode = ${barcode}`,
     )
   ).rows[0];
 
 beforeAll(async () => {
   admin = openDatabase(adminUrl());
-  await admin.execute(sql`delete from app.off_products where barcode like '2999%'`);
-  await admin.execute(sql`select app.off_upsert_products(${JSON.stringify([CHOCOLATE])}::jsonb)`);
+  await admin.execute(sql`delete from catalog.off_products where barcode like '2999%'`);
+  await admin.execute(sql`select catalog.off_upsert_products(${JSON.stringify([CHOCOLATE])}::jsonb)`);
 });
 afterAll(async () => {
-  await admin.execute(sql`delete from app.off_products where barcode like '2999%'`);
+  await admin.execute(sql`delete from catalog.off_products where barcode like '2999%'`);
   await admin.$client.end();
 });
 
-describe('OFF normalisation (app.off_upsert_products)', () => {
+describe('OFF normalisation (catalog.off_upsert_products)', () => {
   it('keeps valid values, drops invalid ones as missing and derives energy', async () => {
     expect(await stored(admin, BARCODE)).toEqual({
       brand: 'Testmarke',
@@ -659,7 +658,7 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
       other = openDatabase(adminUrl());
     });
     afterAll(async () => {
-      await admin.execute(sql`delete from app.off_products where barcode = ${CONCURRENT}`);
+      await admin.execute(sql`delete from catalog.off_products where barcode = ${CONCURRENT}`);
       await other.$client.end();
     });
 
@@ -696,20 +695,22 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
 
     it('checks the version against the committed product, not the one seen before the lock', async () => {
       await race(
-        `select app.off_upsert_products(${product('newer', 2100000000)})`,
-        `select app.off_import_products(${product('older', 1900000000)}, false)`,
+        `select catalog.off_upsert_products(${product('newer', 2100000000)})`,
+        `select catalog.off_import_products(${product('older', 1900000000)}, false)`,
       );
       expect((await stored(admin, CONCURRENT))?.names).toEqual({ de: 'newer' });
     });
 
     it('lets a delta not re-add a product deleted while it waits', async () => {
-      await admin.$client.query(`select app.off_upsert_products(${product('stored', 2000000000)})`);
+      await admin.$client.query(`select catalog.off_upsert_products(${product('stored', 2000000000)})`);
       await race(
-        `delete from app.off_products where barcode = '${CONCURRENT}'`,
-        `select app.off_import_products(${product('delta', 2200000000)}, true)`,
+        `delete from catalog.off_products where barcode = '${CONCURRENT}'`,
+        `select catalog.off_import_products(${product('delta', 2200000000)}, true)`,
       );
       expect(await stored(admin, CONCURRENT)).toBeUndefined();
-      const translations = await admin.execute(sql`select 1 from app.off_translations where barcode = ${CONCURRENT}`);
+      const translations = await admin.execute(
+        sql`select 1 from catalog.off_translations where barcode = ${CONCURRENT}`,
+      );
       expect(translations.rows).toEqual([]);
     });
   });
@@ -721,13 +722,13 @@ describe('OFF normalisation (app.off_upsert_products)', () => {
         const write = async (products: unknown[], delta: boolean) =>
           (
             await tx.execute<{ n: number }>(
-              sql`select app.off_import_products(${JSON.stringify(products)}::jsonb, ${delta}) as n`,
+              sql`select catalog.off_import_products(${JSON.stringify(products)}::jsonb, ${delta}) as n`,
             )
           ).rows[0]?.n;
         const imported = async () =>
           (
             await tx.execute<{ barcode: string }>(
-              sql`select barcode from app.off_products where barcode like '2999%' and imported_at = now() order by 1`,
+              sql`select barcode from catalog.off_products where barcode like '2999%' and imported_at = now() order by 1`,
             )
           ).rows.map((row) => row.barcode);
         const full = await write(
@@ -792,21 +793,21 @@ describe('OFF dataset constraints', () => {
     );
 
   it.each([
-    ['a malformed barcode', sql`insert into app.off_products (barcode, basis) values ('12ab5678', 'g')`],
-    ['an unknown basis', sql`update app.off_products set basis = 'kg' where barcode = ${BARCODE}`],
-    ['a completeness above 1', sql`update app.off_products set completeness = 2 where barcode = ${BARCODE}`],
-    ['a blank name', sql`update app.off_translations set name = ' ' where barcode = ${BARCODE}`],
-    ['nutrients that are no object', sql`update app.off_nutrients set values = '[]' where barcode = ${BARCODE}`],
+    ['a malformed barcode', sql`insert into catalog.off_products (barcode, basis) values ('12ab5678', 'g')`],
+    ['an unknown basis', sql`update catalog.off_products set basis = 'kg' where barcode = ${BARCODE}`],
+    ['a completeness above 1', sql`update catalog.off_products set completeness = 2 where barcode = ${BARCODE}`],
+    ['a blank name', sql`update catalog.off_translations set name = ' ' where barcode = ${BARCODE}`],
+    ['nutrients that are no object', sql`update catalog.off_nutrients set values = '[]' where barcode = ${BARCODE}`],
   ])('rejects %s', async (_, statement) => {
     expect(await failure(statement)).toBe('23514');
   });
 });
 
-describe.each(ROUTES)('OFF dataset via %s', (route) => {
+describe('OFF dataset', () => {
   describe.each(ACTORS)('as $role', (actor) => {
     let db: Database;
     beforeAll(() => {
-      db = openDatabase(actor.url(route));
+      db = openDatabase(actor.url());
     });
     afterAll(async () => {
       await db.$client.end();
@@ -825,8 +826,8 @@ describe.each(ROUTES)('OFF dataset via %s', (route) => {
         )(async (tx) => {
           const { rows } = await tx.execute<{ brand: string | null; names: Record<string, string> | null }>(
             sql`select p.brand,
-                       (select jsonb_object_agg(t.locale, t.name) from app.off_translations t where t.barcode = p.barcode) as names
-                from app.off_products p join app.off_nutrients n using (barcode) where p.barcode = ${BARCODE}`,
+                       (select jsonb_object_agg(t.locale, t.name) from catalog.off_translations t where t.barcode = p.barcode) as names
+                from catalog.off_products p join catalog.off_nutrients n using (barcode) where p.barcode = ${BARCODE}`,
           );
           return rows[0];
         });
@@ -837,7 +838,7 @@ describe.each(ROUTES)('OFF dataset via %s', (route) => {
             rolledBack(
               (fn) => actor.open(db, USER_A)(fn),
               async (tx) =>
-                (await tx.execute(sql`select 1 from app.off_servings where barcode = ${BARCODE}`)).rowCount ?? 0,
+                (await tx.execute(sql`select 1 from catalog.off_servings where barcode = ${BARCODE}`)).rowCount ?? 0,
             ),
           ),
         ).toEqual({ denied: true });
@@ -851,12 +852,12 @@ describe.each(ROUTES)('OFF dataset via %s', (route) => {
       );
 
     it.each([
-      ['add a product', sql`insert into app.off_products (barcode, basis) values ('2999000000048', 'g')`],
-      ['change a product', sql`update app.off_products set brand = 'x' where barcode = ${BARCODE}`],
-      ['delete a product', sql`delete from app.off_products where barcode = ${BARCODE}`],
-      ['change nutrients', sql`update app.off_nutrients set values = '{}' where barcode = ${BARCODE}`],
-      ['rename a product', sql`update app.off_translations set name = 'x' where barcode = ${BARCODE}`],
-      ['delete a serving', sql`delete from app.off_servings where barcode = ${BARCODE}`],
+      ['add a product', sql`insert into catalog.off_products (barcode, basis) values ('2999000000048', 'g')`],
+      ['change a product', sql`update catalog.off_products set brand = 'x' where barcode = ${BARCODE}`],
+      ['delete a product', sql`delete from catalog.off_products where barcode = ${BARCODE}`],
+      ['change nutrients', sql`update catalog.off_nutrients set values = '{}' where barcode = ${BARCODE}`],
+      ['rename a product', sql`update catalog.off_translations set name = 'x' where barcode = ${BARCODE}`],
+      ['delete a serving', sql`delete from catalog.off_servings where barcode = ${BARCODE}`],
     ])('cannot %s', async (_, statement) => {
       expect(isBlocked(await tryAsA(statement))).toBe(true);
     });
@@ -865,7 +866,7 @@ describe.each(ROUTES)('OFF dataset via %s', (route) => {
 
 describe('OFF writes by the runtime roles', () => {
   it('lets enduva_api cache a product through the function only', async () => {
-    const api = openDatabase(apiUrl('direct'));
+    const api = openDatabase(apiUrl());
     try {
       const name = await rolledBack(
         (fn) => withUserTx(api, claimsFor(USER_A), fn),
@@ -881,7 +882,7 @@ describe('OFF writes by the runtime roles', () => {
   });
 
   it('keeps the importer and the shared writer from enduva_api', async () => {
-    const api = openDatabase(apiUrl('direct'));
+    const api = openDatabase(apiUrl());
     try {
       const tryAsApi = (statement: SQL) =>
         rolledBack(
@@ -889,15 +890,15 @@ describe('OFF writes by the runtime roles', () => {
           async (tx) => attempt(async () => (await tx.execute(statement)).rowCount ?? 0),
         );
       const products = JSON.stringify([{ code: '2999000000130', product_name: 'x' }]);
-      expect(isBlocked(await tryAsApi(sql`select app.off_import_products(${products}::jsonb, false)`))).toBe(true);
-      expect(isBlocked(await tryAsApi(sql`select app.off_write(${products}::jsonb, 'import')`))).toBe(true);
+      expect(isBlocked(await tryAsApi(sql`select catalog.off_import_products(${products}::jsonb, false)`))).toBe(true);
+      expect(isBlocked(await tryAsApi(sql`select catalog.off_write(${products}::jsonb, 'import')`))).toBe(true);
     } finally {
       await api.$client.end();
     }
   });
 
   it('gives enduva_worker no way to write it', async () => {
-    const worker = openDatabase(workerUrl('direct'));
+    const worker = openDatabase(workerUrl());
     try {
       const result = await rolledBack(
         (fn) => withWorkerTx(worker, USER_A, fn),
@@ -923,10 +924,10 @@ describe('OFF importer', () => {
   const count = async (tx: Transaction) =>
     (
       await tx.execute<{ products: number; imported: number; names: number; nutella: string | null }>(
-        sql`select (select count(*)::int from app.off_products where barcode not like '2999%') as products,
-                   (select count(*)::int from app.off_products where imported_at is not null) as imported,
-                   (select count(*)::int from app.off_translations where barcode not like '2999%') as names,
-                   (select name from app.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
+        sql`select (select count(*)::int from catalog.off_products where barcode not like '2999%') as products,
+                   (select count(*)::int from catalog.off_products where imported_at is not null) as imported,
+                   (select count(*)::int from catalog.off_translations where barcode not like '2999%') as names,
+                   (select name from catalog.off_translations where barcode = '3017620422003' and locale = 'de') as nutella`,
       )
     ).rows[0]!;
 
@@ -958,7 +959,7 @@ describe('OFF importer', () => {
         const delta = await count(tx);
         const unselected = (
           await tx.execute<{ n: number }>(
-            sql`select count(*)::int as n from app.off_products
+            sql`select count(*)::int as n from catalog.off_products
                 where barcode in (select jsonb_array_elements(${JSON.stringify(dropped)}::jsonb) ->> 'code')`,
           )
         ).rows[0]!.n;
@@ -975,15 +976,15 @@ describe('OFF importer', () => {
       (fn) => admin.transaction(fn),
       async (tx) => {
         await tx.execute(sql.raw(toSql(products)));
-        await tx.execute(sql`select app.off_upsert_products(${JSON.stringify([a])}::jsonb)`);
+        await tx.execute(sql`select catalog.off_upsert_products(${JSON.stringify([a])}::jsonb)`);
         // A later import: a new transaction would have a later now(); move the earlier stamps back instead.
-        await tx.execute(sql`update app.off_products set imported_at = imported_at - interval '1 day'
+        await tx.execute(sql`update catalog.off_products set imported_at = imported_at - interval '1 day'
                              where imported_at is not null`);
         await tx.execute(sql.raw(toSql(others)));
         const row = (
           await tx.execute<{ imported: boolean; looked_up: boolean }>(
             sql`select imported_at is not null as imported, looked_up_at is not null as looked_up
-                from app.off_products where barcode = ${a.code}`,
+                from catalog.off_products where barcode = ${a.code}`,
           )
         ).rows;
         return { row, ...(await count(tx)) };

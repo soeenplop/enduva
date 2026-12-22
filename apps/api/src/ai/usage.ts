@@ -1,5 +1,6 @@
 // AI usage and quotas (02-architecture → Cost control): every provider call that was sent is recorded in
-// `app.ai_usage`; a user's calls in any 24 hours are limited by `AI_DAILY_QUOTA` (P20). Tiers come with entitlements.
+// `app.ai_usage`; a user's calls in any 24 hours are limited by `AI_DAILY_QUOTA` (P20), or by the quota an admin set
+// for them (`app.ai_quota_overrides`, ADR-0012). Tiers come with entitlements.
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -25,16 +26,24 @@ export async function recordUsage(tx: Transaction, usage: AiUsageRecord): Promis
 
 /**
  * Whether the transaction's user may queue one more call: their calls of the last 24 hours plus the activity, workout
- * and overall analyses and food recognitions still queued (or a recent one still awaiting its photo) stay below `quota`.
+ * and overall analyses and food recognitions still queued (or a recent one still awaiting its photo) stay below their
+ * quota: the admin's override if there is one, else `quota` (the default, `AI_DAILY_QUOTA`). `slack` extra calls are
+ * allowed on top (a worker retry, whose own queued row is counted).
  */
-export async function withinQuota(tx: Transaction, quota: number): Promise<boolean> {
-  return (await aiCallsLeft(tx, quota)) > 0;
+export async function withinQuota(tx: Transaction, quota: number, slack = 0): Promise<boolean> {
+  return (await aiCallsLeft(tx, quota, slack)) > 0;
 }
 
-/** How many more calls the transaction's user may make now (`withinQuota`'s count); 0 or less: none. */
-export async function aiCallsLeft(tx: Transaction, quota: number): Promise<number> {
-  const { rows } = await tx.execute<{ used: number }>(
-    sql`select (select count(*) from app.ai_usage
+/**
+ * How many more calls the transaction's user may make now (`withinQuota`'s count); 0 or less: none. Calls reserved in
+ * the transaction but not recorded yet (`reserveAiCalls`) count as made.
+ */
+export async function aiCallsLeft(tx: Transaction, quota: number, slack = 0): Promise<number> {
+  const { rows } = await tx.execute<{ quota: number; used: number }>(
+    sql`select coalesce((select daily_quota from app.ai_quota_overrides where user_id = app.current_user_id()),
+                        ${quota}::int) as quota,
+               coalesce(nullif(current_setting(${RESERVED_SETTING}, true), ''), '0')::int
+             + (select count(*) from app.ai_usage
                 where user_id = app.current_user_id() and created_at > now() - interval '24 hours')
              + (select count(*) from app.activity_analyses
                 where user_id = app.current_user_id() and status = 'pending')
@@ -47,7 +56,17 @@ export async function aiCallsLeft(tx: Transaction, quota: number): Promise<numbe
                   or status = 'awaiting_upload'
                     and created_at > now() - make_interval(mins => ${RECOGNITION_SUBMIT_DEADLINE_MINUTES}))) as used`,
   );
-  return quota - Number(rows[0]!.used);
+  return Number(rows[0]!.quota) + slack - Number(rows[0]!.used);
+}
+
+const RESERVED_SETTING = 'enduva.ai_reserved_calls';
+
+/**
+ * Counts `calls` as made for the rest of the transaction, before they are recorded: a coach turn records its model
+ * calls only at its end, so an analysis it queues meanwhile leaves room for them.
+ */
+export async function reserveAiCalls(tx: Transaction, calls: number): Promise<void> {
+  await tx.execute(sql`select set_config(${RESERVED_SETTING}, ${String(calls)}, true)`);
 }
 
 /**
@@ -78,5 +97,5 @@ const quotaLockKey = sql`hashtextextended('ai_quota:' || app.current_user_id()::
  * are counted. Never waits for the quota lock: while a synchronous generation holds it, the retry is skipped.
  */
 export function workerRetryWithinQuota(quota: number): (tx: Transaction) => Promise<boolean> {
-  return async (tx) => (await tryLockAiQuota(tx)) && (await withinQuota(tx, quota + 1));
+  return async (tx) => (await tryLockAiQuota(tx)) && (await withinQuota(tx, quota, 1));
 }

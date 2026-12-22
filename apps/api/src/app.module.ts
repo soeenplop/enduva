@@ -9,6 +9,7 @@ import type { DestinationStream } from 'pino';
 import type { HttpLogger } from 'pino-http';
 
 import { ActivitiesModule } from './activities/activities.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { mealPhotoUploadCors } from './ai/nutrition/upload-token.js';
 import { AppleModule } from './apple/apple.module.js';
@@ -33,9 +34,9 @@ import { createHttpLogger, loggerParams } from './logging/logging.js';
 import { MeModule } from './me/me.module.js';
 import { NutritionModule } from './nutrition/nutrition.controller.js';
 import { PlansModule } from './plans/plans.controller.js';
-import { PrivacyLogModule } from './privacy-log/privacy-log.module.js';
 import { ProblemFilter } from './problem/problem.filter.js';
 import { SharesModule } from './shares/shares.module.js';
+import { SummariesModule } from './summaries/summaries.controller.js';
 import { openAiModels } from './ai/models.js';
 import { type SyncEntity, syncEntities } from './sync/entity.js';
 import { SyncModule } from './sync/sync.module.js';
@@ -68,7 +69,6 @@ export class AppModule {
         DatabaseModule.register(env),
         // After the throttler, so its guard runs first and unauthenticated floods are limited before verification.
         AuthModule.register(env),
-        PrivacyLogModule.register(env),
         HealthModule,
         MeModule,
         ConsentModule.register(env),
@@ -86,6 +86,7 @@ export class AppModule {
         StrengthModule,
         DiaryModule,
         HevyModule.register(env),
+        SummariesModule,
         TrainingLoadModule,
         Vo2maxModule,
         BodyMetricsModule,
@@ -93,6 +94,7 @@ export class AppModule {
         PlansModule,
         AiModule.register(env),
         ContactModule.register(env),
+        AdminModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemFilter },

@@ -9,6 +9,7 @@ import {
   TrainingLoadQuery,
 } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
+import { formBands } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 import * as z from 'zod';
 
@@ -16,7 +17,7 @@ import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
 import { requestRecompute } from './activity-load.js';
-import { thresholdsOn } from './thresholds.js';
+import { loadSettings, thresholdsOn } from './thresholds.js';
 
 const Day = z.iso.date();
 
@@ -32,7 +33,8 @@ async function thresholdsView(tx: Transaction, date: string): Promise<Thresholds
   const resolved = await thresholdsOn(tx, date);
   const { rows } = await tx.execute<ThresholdOverride>(
     sql`select valid_from::text as "validFrom", hr_max as "hrMax", hr_rest as "hrRest", lthr,
-               threshold_speed_mps as "thresholdSpeedMps", css_mps as "cssMps"
+               threshold_speed_mps as "thresholdSpeedMps", css_mps as "cssMps",
+               hr_zone_boundaries as "hrZoneBoundaries"
         from app.user_thresholds where user_id = app.current_user_id() and source = 'user' order by valid_from`,
   );
   return {
@@ -43,6 +45,7 @@ async function thresholdsView(tx: Transaction, date: string): Promise<Thresholds
       lthr: resolved.lthr ?? null,
       thresholdSpeedMps: resolved.thresholdSpeedMps ?? null,
       cssMps: resolved.cssMps ?? null,
+      hrZoneBoundaries: resolved.hrZoneBoundaries ? [...resolved.hrZoneBoundaries] : null,
     },
     estimated: thresholdKeys.filter((key) => resolved.estimated?.includes(key) === true),
     overrides: rows,
@@ -82,15 +85,48 @@ export class TrainingLoadController {
     const parsed = ThresholdOverrideUpdate.safeParse(body);
     if (!parsed.success) throw new ProblemException('bad_request');
     await assertHealthDataConsent(tx);
-    const { hrMax, hrRest, lthr, thresholdSpeedMps, cssMps } = parsed.data;
+    const { hrMax, hrRest, lthr, thresholdSpeedMps, cssMps, hrZoneBoundaries } = parsed.data;
+    const zoneBoundariesSql =
+      hrZoneBoundaries == null
+        ? sql`null::double precision[]`
+        : sql`array[${sql.join(
+            hrZoneBoundaries.map((value) => sql`${value}::double precision`),
+            sql`, `,
+          )}]::double precision[]`;
+    if (parsed.data.appleHealth) {
+      const days = parsed.data.restingDays;
+      if (days) {
+        if (days.some((day) => day.date >= validFrom) || new Set(days.map((day) => day.date)).size !== days.length)
+          throw new ProblemException('bad_request');
+        const { rows } = await tx.execute<{
+          day: string;
+        }>(sql`insert into app.user_thresholds as t (user_id,source,valid_from,hr_rest)
+          select app.current_user_id(), 'apple_health', d.date,d.bpm from jsonb_to_recordset(${JSON.stringify(days)}::jsonb) d(date date,bpm double precision)
+          on conflict (user_id,source,valid_from) do update set hr_rest=excluded.hr_rest
+          where t.hr_rest is distinct from excluded.hr_rest returning valid_from::text as day`);
+        const earliest = rows.map((row) => row.day).sort()[0];
+        if (earliest) await requestRecompute(tx, earliest);
+        return thresholdsView(tx, validFrom);
+      }
+      // Keep dated changes only. A stale phone must never replace a manual override.
+      await tx.execute(sql`insert into app.user_thresholds (user_id, source, valid_from, hr_zone_boundaries)
+        select app.current_user_id(), 'apple_health', ${validFrom}::date, ${zoneBoundariesSql}
+        where not exists (select 1 from app.user_thresholds where user_id = app.current_user_id()
+          and source = 'user' and valid_from <= ${validFrom}::date and hr_zone_boundaries is not null)
+        and (select hr_zone_boundaries from app.user_thresholds where user_id = app.current_user_id()
+          and source = 'apple_health' and valid_from <= ${validFrom}::date and hr_zone_boundaries is not null order by valid_from desc limit 1)
+          is distinct from ${zoneBoundariesSql}
+        on conflict (user_id, source, valid_from) do update set hr_zone_boundaries = excluded.hr_zone_boundaries`);
+      return thresholdsView(tx, validFrom);
+    }
     await tx.execute(
       sql`insert into app.user_thresholds (user_id, source, valid_from, hr_max, hr_rest, lthr, threshold_speed_mps,
-                                           css_mps)
+                                           css_mps, hr_zone_boundaries)
           values (app.current_user_id(), 'user', ${validFrom}::date, ${hrMax ?? null}, ${hrRest ?? null},
-                  ${lthr ?? null}, ${thresholdSpeedMps ?? null}, ${cssMps ?? null})
+                  ${lthr ?? null}, ${thresholdSpeedMps ?? null}, ${cssMps ?? null}, ${zoneBoundariesSql})
           on conflict (user_id, source, valid_from) do update set hr_max = excluded.hr_max,
             hr_rest = excluded.hr_rest, lthr = excluded.lthr, threshold_speed_mps = excluded.threshold_speed_mps,
-            css_mps = excluded.css_mps`,
+            css_mps = excluded.css_mps, hr_zone_boundaries = excluded.hr_zone_boundaries`,
     );
     await requestRecompute(tx, validFrom);
     return thresholdsView(tx, validFrom);
@@ -129,6 +165,7 @@ export class TrainingLoadController {
     }>(
       sql`select d.date::text, d.load, d.ctl, d.atl, d.tsb, p.pending
           from (select exists(select from app.training_load_recompute where user_id = app.current_user_id())
+                    or exists(select from app.training_load_rebuild where user_id = app.current_user_id())
                   as pending) p
           left join app.daily_training_load d
             on d.user_id = app.current_user_id()
@@ -138,7 +175,9 @@ export class TrainingLoadController {
     const days = rows.flatMap(({ date, load, ctl, atl, tsb }) =>
       date === null ? [] : [{ date, load, ctl, atl, tsb }],
     );
-    return { days, pending: rows[0]?.pending === true };
+    // A switch queues a recompute in the same transaction, so a series still on the old model comes with `pending`.
+    const { model } = await loadSettings(tx);
+    return { days, pending: rows[0]?.pending === true, model, formBands: formBands(model) };
   }
 }
 

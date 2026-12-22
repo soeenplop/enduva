@@ -36,14 +36,12 @@ const REPO = 'https://github.com/soeenplop/enduva/blob/main';
 
 /**
  * Our changes to Open Food Facts data, on both ways in: the bulk importer and the live barcode lookup. Both write
- * through `app.off_upsert_products()`, which does the normalising.
+ * through `catalog.off_upsert_products()`, which does the normalising.
  */
 const OFF_ADAPTATION_LINKS: readonly ExternalLink[] = [
-  { href: `${REPO}/supabase/migrations/20261207153256_open_food_facts.sql`, label: m.ds_off_offer_tables },
-  {
-    href: `${REPO}/supabase/migrations/20261207153258_open_food_facts_security.sql`,
-    label: m.ds_off_offer_normalisation,
-  },
+  // One migration holds both since ADR-0010's baseline; the anchors point at the tables and at catalog.off_write().
+  { href: `${REPO}/db/migrations/20261214021000_baseline_catalog.sql#L50`, label: m.ds_off_offer_tables },
+  { href: `${REPO}/db/migrations/20261214021000_baseline_catalog.sql#L595`, label: m.ds_off_offer_normalisation },
   { href: `${REPO}/packages/db/scripts/import-off.mjs`, label: m.ds_off_offer_importer },
   { href: `${REPO}/apps/api/src/foods/off-api.ts`, label: m.ds_off_offer_client },
   { href: `${REPO}/apps/api/src/foods/foods.controller.ts`, label: m.ds_off_offer_lookup },

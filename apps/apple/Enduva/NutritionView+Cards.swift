@@ -31,7 +31,10 @@ extension NutritionView {
             HStack {
                 CardTitle(text: "nutrition.water")
                 Spacer()
-                Text(verbatim: "\(NutritionFormat.amount(model.day.waterMl)) ml").font(.subheadline)
+                Text(
+                    verbatim: "\(NutritionFormat.amount(model.day.waterMl)) ml"
+                        + (waterTarget > 0 ? " / \(waterTarget) ml" : "")
+                ).font(.subheadline)
                     .accessibilityIdentifier("nutrition.water.total")
             }
             HStack {

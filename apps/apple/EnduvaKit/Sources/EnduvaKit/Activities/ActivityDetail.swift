@@ -108,6 +108,10 @@ public struct ActivityChartSeries: Equatable, Sendable, Identifiable {
 }
 
 extension ActivityChartSeries {
+    public func samples(in domain: ClosedRange<Double>) -> [Point] {
+        points.filter { domain.contains($0.timeS) }
+    }
+
     // The web's limits (apps/web/src/activities/charts.ts): standing still or a GPS jump doesn't stretch the axis.
     private static let minSpeedForPaceMps = 0.3
     private static let minSwimSpeedMps = 0.1
@@ -171,5 +175,50 @@ public struct ActivitySplitRow: Equatable, Sendable, Identifiable {
                 speedMps: time > 0 && split.distanceM > 0 ? split.distanceM / time : nil,
                 avgHeartRate: split.avgHeartRate)
         }
+    }
+}
+
+/// Per-activity training-load transparency (#699): value, active scale, method, estimate flag and thresholds used.
+public struct ActivityLoadDetail: Equatable, Sendable {
+    public struct AppliedThreshold: Equatable, Sendable {
+        public var key: String
+        public var value: Double
+        public var isEstimate: Bool
+
+        public init(key: String, value: Double, isEstimate: Bool) {
+            self.key = key
+            self.value = value
+            self.isEstimate = isEstimate
+        }
+    }
+
+    public var scale: TrainingLoadScale
+    public var value: Double?
+    public var method: String?
+    public var intensityFactor: Double?
+    public var isEstimate: Bool
+    public var thresholds: [AppliedThreshold]
+
+    public init(
+        scale: TrainingLoadScale, value: Double?, method: String?, intensityFactor: Double? = nil,
+        isEstimate: Bool = false, thresholds: [AppliedThreshold] = []
+    ) {
+        self.scale = scale
+        self.value = value
+        self.method = method
+        self.intensityFactor = intensityFactor
+        self.isEstimate = isEstimate
+        self.thresholds = thresholds
+    }
+}
+
+/// Server-derived enrichments of `GET /v1/activities/{id}`: stream preview (when a stream exists) and training load.
+public struct ActivityServerDetail: Equatable, Sendable {
+    public var streams: ActivityStreamPreview?
+    public var trainingLoad: ActivityLoadDetail?
+
+    public init(streams: ActivityStreamPreview? = nil, trainingLoad: ActivityLoadDetail? = nil) {
+        self.streams = streams
+        self.trainingLoad = trainingLoad
     }
 }

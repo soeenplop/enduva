@@ -26,8 +26,8 @@ import Testing
     @Test func startsFromTheProfile() throws {
         let json =
             #"{"id":"0b5f8f6e-6c1e-4b7a-9d6a-3d1f1f3b2c4a","displayName":null,"birthDate":"1990-04-01","sex":"male","#
-            + #""heightCm":180,"goals":["weight_loss"],"locale":"de","localeChosen":false,"timeZone":"Europe/Berlin","role":"user","#
-            + #""onboardingCompletedAt":null,"version":1}"#
+            + #""heightCm":180,"goals":["weight_loss"],"locale":"de","localeChosen":false,"timeZone":"Europe/Berlin","#
+            + #""loadModel":"trimp","role":"user","onboardingCompletedAt":null,"version":1}"#
         let profile = try JSONDecoder().decode(Profile.self, from: Data(json.utf8))
         let model = OnboardingModel(profile: profile)
         #expect(model.sex == .male && model.heightCm == 180 && model.goals == [.weight_loss])
@@ -92,7 +92,8 @@ extension APIClientTests {
 
     /// Health-data work stops as soon as a withdrawal starts: a pending write or an unknown state never allows use.
     @Test func aPendingWithdrawalOrUnknownStateNeverAllowsUse() async throws {
-        let consents = ConsentsModel(auth: model)
+        let auth = model
+        let consents = ConsentsModel(auth: auth)
         #expect(!consents.allowsUse(.health_data))
         server.answers = [
             "GET": (200, #"{"consents":[\#(Self.consent("health_data", granted: true))]}"#),
@@ -105,6 +106,9 @@ extension APIClientTests {
         try await Task.sleep(for: .milliseconds(100))
         // The cached grant is still there, but the withdrawal in flight already stops use.
         #expect(consents.isGranted(.health_data) && !consents.allowsUse(.health_data))
+        let save = await auth.updateProfile(.init(heightCm: 180), etag: "stale", consents: consents)
+        #expect(save == .unavailable)
+        #expect(server.request?.method == "PUT")
         await withdrawal.value
         #expect(!consents.allowsUse(.health_data))
     }

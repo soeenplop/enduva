@@ -37,6 +37,7 @@ const row = (overrides: Partial<ActivityRow>): ActivityRow => ({
   rpe: null,
   source: 'healthkit',
   device: null,
+  createdAt: '2026-11-29T17:00:00Z',
   ...overrides,
 });
 
@@ -177,7 +178,7 @@ describe('format', () => {
     expect(formatClock(2530)).toBe('42:10');
     expect(formatHours(24_120, 'en')).toBe('6 h 42 min');
     expect(formatHours(2530, 'de')).toBe('42 min');
-    expect(formatPace({ unitM: 1000, seconds: 278 })).toBe('4:38 /km');
-    expect(formatPace({ unitM: 100, seconds: 115 })).toBe('1:55 /100 m');
+    expect(formatPace({ unitM: 1000, seconds: 278 })).toBe('4:38 min/km');
+    expect(formatPace({ unitM: 100, seconds: 115 })).toBe('1:55 min/100 m');
   });
 });

@@ -1,4 +1,4 @@
-// Run daily from cron on the catalog network. Only this process needs the catalog owner login.
+// Run daily from cron as `food_catalog_app` (CATALOG_DATABASE_URL), the login whose rights end at the catalog.
 import pg from 'pg';
 import { main as importBls } from './import-bls.mjs';
 import { BATCH, DEFAULT_COUNTRIES, openSource, PRUNE, readProducts, SOURCE_URL, USER_AGENT } from './import-off.mjs';
@@ -34,7 +34,7 @@ export async function ingest(client, source, full) {
   async function flush() {
     if (!batch.length) return;
     // Use the version-aware upsert for both modes. Only a snapshot may prune.
-    const { rows } = await client.query('select app.off_import_products($1::jsonb, false) as n', [
+    const { rows } = await client.query('select catalog.off_import_products($1::jsonb, false) as n', [
       JSON.stringify(batch),
     ]);
     written += rows[0].n;
@@ -51,7 +51,7 @@ export async function ingest(client, source, full) {
   if (!stats.records) throw new Error('No OFF records');
   if (full) {
     const { rows } = await client.query(
-      'select count(*) filter(where imported_at < now()) as missing, count(*) as total from app.off_products where imported_at is not null',
+      'select count(*) filter(where imported_at < now()) as missing, count(*) as total from catalog.off_products where imported_at is not null',
     );
     if (Number(rows[0].total) - Number(rows[0].missing) < Math.max(10000, Number(rows[0].total) * 0.8))
       throw new Error('Incomplete DACH snapshot');
@@ -63,11 +63,9 @@ export async function ingest(client, source, full) {
 async function sync(client) {
   const lock = await client.query("select pg_try_advisory_lock(hashtext('enduva.catalog.sync')) as acquired");
   if (!lock.rows[0].acquired) return;
-  await client.query(`create table if not exists catalog_migrations.sync_state (
-    singleton boolean primary key check (singleton), through_epoch bigint not null, full_month text not null)`);
   const {
     rows: [state],
-  } = await client.query('select * from catalog_migrations.sync_state');
+  } = await client.query('select * from catalog.sync_state');
   const month = new Date().toISOString().slice(0, 7);
   const response = await fetch(base + 'index.txt', { headers: { 'user-agent': USER_AGENT } });
   if (!response.ok) throw new Error('OFF index unavailable');
@@ -77,7 +75,7 @@ async function sync(client) {
     state?.full_month !== month,
   );
   if (full) {
-    process.env.BLS_DATABASE_URL = process.env.FOOD_CATALOG_OWNER_URL;
+    process.env.BLS_DATABASE_URL = process.env.CATALOG_DATABASE_URL;
     await importBls(['--apply']);
   }
   async function apply(source, end, snapshot) {
@@ -85,7 +83,7 @@ async function sync(client) {
     try {
       const stats = await ingest(client, source, snapshot);
       await client.query(
-        `insert into catalog_migrations.sync_state values(true,$1,$2)
+        `insert into catalog.sync_state values(true,$1,$2)
          on conflict(singleton) do update set through_epoch=excluded.through_epoch,full_month=excluded.full_month`,
         [end, month],
       );
@@ -101,8 +99,8 @@ async function sync(client) {
 }
 
 if (import.meta.main) {
-  const connectionString = process.env.FOOD_CATALOG_OWNER_URL;
-  if (!connectionString) throw new Error('Missing FOOD_CATALOG_OWNER_URL');
+  const connectionString = process.env.CATALOG_DATABASE_URL;
+  if (!connectionString) throw new Error('Missing CATALOG_DATABASE_URL');
   const client = new pg.Client({ connectionString });
   try {
     await client.connect();

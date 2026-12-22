@@ -54,6 +54,8 @@ final class HealthSyncController {
     @ObservationIgnored let backgroundSync: HealthKitBackgroundSync?
     /// Drops the Live Activity changes of a previous session's strength model.
     @ObservationIgnored private let liveActivity = LiveActivityGate()
+    /// The nutrition widgets' snapshot writer (task 3.10); tests replace it.
+    @ObservationIgnored var nutritionWidget = HealthSyncController.appNutritionWidget
     /// The Watch's side of mirrored strength workouts (task 2.9); set at launch, nil in tests and fixtures.
     @ObservationIgnored var workoutMirror: PhoneWorkoutMirror?
 
@@ -94,10 +96,9 @@ final class HealthSyncController {
         await oldFoodCache?.close()
     }
 
-    /// MainView's load: reads the profile and the consents for the session that is current when it starts, then sets
-    /// up health sync for that account. Results that arrive after that session ended or switched accounts are dropped
-    /// (`nil`), so one account's store is never opened with a client for another account's session. `loadProfile`
-    /// gets that session and must bind its request to it.
+    /// MainView's load: reads the profile and consents for the session current at the start, then sets up health sync
+    /// for that account. Results after that session ended or switched are dropped (`nil`), so an account's store never
+    /// opens with another session's client. `loadProfile` must bind its request to that session.
     func loadAccount(
         auth: AuthModel,
         consents: ConsentsModel,
@@ -123,9 +124,9 @@ final class HealthSyncController {
         return result
     }
 
-    /// Initializes the sync engine and HealthKit importer of `accountId`, bound to `session`, the session its profile
-    /// was loaded with. Does nothing once that session is no longer active.
+    /// Opens `accountId`'s sync engine and HealthKit importer, bound to `session` (its profile's), unless it ended.
     func configure(accountId: UUID, session: UUID, auth: AuthModel, consents: ConsentsModel) async {
+        nutritionWidget.prepare(for: accountId)
         guard auth.isSessionActive(session) else {
             await invalidate()
             return
@@ -272,7 +273,7 @@ final class HealthSyncController {
             stateStore: stateStore,
             hasHealthDataConsent: hasConsent,
             refreshHealthDataConsent: refreshConsent,
-            isSessionActive: isActive
+            isSessionActive: isActive, zoneSource: APIThresholdsSource(client: client)
         )
     }
 
@@ -309,8 +310,9 @@ final class HealthSyncController {
 
 // Syncing with the server, for the activity list and the other screens on the account's store.
 extension HealthSyncController {
-    /// The activity list's data on load and pull to refresh: a HealthKit catch-up when connected, then a sync with the
-    /// server. The sync doesn't depend on HealthKit, so activities uploaded on the web show up on a fresh install too.
+    func preferencesDidChange() async { await importer?.preferencesDidChange() }
+
+    /// Load and pull to refresh: a HealthKit catch-up when connected, then a sync (so web uploads show up too).
     func loadActivities(auth: AuthModel, consents: ConsentsModel) async {
         await catchUpIfEligible(auth: auth, consents: consents)
         await syncActivities(auth: auth)
@@ -330,8 +332,7 @@ extension HealthSyncController {
         return outcome
     }
 
-    /// Stores a local change, shows it at once and sends it. A change that isn't sent yet stays in the outbox
-    /// (`.savedOnDevice`); only a change the store refused is lost (`.failed`).
+    /// Stores a local change, shows it and sends it: unsent it stays queued (`.savedOnDevice`), refused it's lost.
     private func change(id: UUID, auth: AuthModel, _ write: (SyncEngine) async throws -> Void) async -> ActivityChange {
         guard let engine, let session = boundSessionId, auth.isSessionActive(session) else { return .failed }
         do { try await write(engine) } catch { return .failed }
@@ -396,5 +397,4 @@ extension HealthSyncController {
     }
 }
 
-/// The health-data consent couldn't be read from the server.
 private struct ConsentUnverified: Error {}

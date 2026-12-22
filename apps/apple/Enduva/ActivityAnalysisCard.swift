@@ -74,6 +74,8 @@ struct ActivityAnalysisCard: View {
                     .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     .accessibilityIdentifier("analysis.consentLink")
             }
+        case .healthConsentRequired:
+            HealthDataConsentHint(text: "analysis.healthConsentRequired", consents: consents)
         }
     }
 

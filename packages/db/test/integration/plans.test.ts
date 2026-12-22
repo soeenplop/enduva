@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Database, withUserTx, withWorkerTx } from '../../src/index.js';
 import { apiUrl, claimsFor, openDatabase, pgCode, rolledBack, USER_A, workerUrl } from './support.js';
 
-/** User A's seeded run on 2026-11-03 (supabase/seed.sql). */
+/** User A's seeded run on 2026-11-03 (db/seed.sql). */
 const SESSION = '0000000a-0000-4000-8000-0000000000d2';
 const ACTIVITY = '0000000a-0000-4000-8000-0000000000a5';
 const update = (set: SQL) => sql`update app.planned_sessions set ${set} where id = ${SESSION}`;
@@ -18,8 +18,8 @@ describe('planned sessions table', () => {
   let api: Database;
   let worker: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
-    worker = openDatabase(workerUrl('pooler'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
   });
   afterAll(async () => {
     await Promise.all([api.$client.end(), worker.$client.end()]);
@@ -72,7 +72,7 @@ describe('planned sessions table', () => {
 describe('training plans table', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl('pooler'));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();

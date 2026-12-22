@@ -1,18 +1,21 @@
-// Receipt gate for production writes (06-deployment.md, "Production requires a receipt"; roadmap 0.12b/0.12c).
-// deploy/scripts/db-push.sh runs it before `supabase db push`, under the production lock. It allows the write only
-// if a production receipt exists for exactly this SHA, its image digests and migration set match the candidate,
-// and it was verified against exactly the migration history production has applied right now.
+// Receipt gate for production writes (06-deployment.md, "Production requires a receipt"; ADR-0010 → Production gate).
+// The production deploy job runs it under the production lock, before anything changes. It allows the deploy only if
+// a production receipt exists for exactly this SHA and its image digests and migration set match the candidate. The
+// database itself is not reachable from the pipeline: `db-migrate` checks there, before any write, that the applied
+// history starts with the receipt's baseline (deploy/scripts/deploy.sh renders it into the compose file).
 //
-// Receipt (written by the isolated candidate verifier, 0.12c):
+// Receipt (written by the isolated candidate verifier):
 //   { "kind": "production", "result": "passed", "sha": "<commit>",
 //     "digests": { "api": "sha256:…", … },          image digests that were tested
 //     "migrations": { "<file>.sql": "<sha256>", … }, migration files of the SHA (see migrationSet)
-//     "baseline": ["<version>", …] }                  applied production history it was verified against
+//     "baseline": [{ "version": "…", "sha256": "…" }, …] }  applied production history it was verified against
 //
-// Usage: node tools/receipt-gate.mjs --receipt <file> --sha <commit> --digests <json file> --applied <file>
-//          (--applied: one applied version per line, empty file = nothing applied yet)
-//        node tools/receipt-gate.mjs --write <file> --sha <commit> --digests <json file> --applied <file>
-//          (the isolated verifier, deploy/scripts/verify-candidate.sh, after it passed: writes the receipt)
+// Usage: node tools/receipt-gate.mjs --receipt <file> --sha <commit> --digests <json file>
+//        node tools/receipt-gate.mjs --write <file> --sha <commit> --digests <json file> --baseline <json file>
+//          (the isolated verifier, deploy/scripts/verify-candidate.sh, after it passed: writes the receipt;
+//          --baseline: the applied history as `GET /v1/health/migrations` reports it, `[]` before the first deploy)
+//        node tools/receipt-gate.mjs --gate --baseline <json file>
+//          (prints db-migrate's gate for this checkout, as deploy/scripts/deploy.sh renders it from a receipt)
 //        node tools/receipt-gate.mjs --self-test
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const MIGRATIONS_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
+const MIGRATIONS_DIR = new URL('../db/migrations/', import.meta.url).pathname;
 
 /** Migration files of a checkout and the SHA-256 of their contents, by file name. */
 export function migrationSet(dir = MIGRATIONS_DIR) {
@@ -49,13 +52,32 @@ const pinned = (d) =>
   same(Object.keys(d).sort(), IMAGES) &&
   Object.values(d).every((v) => /^sha256:[0-9a-f]{64}$/.test(v));
 
+/**
+ * The baseline as `[{ version, sha256 }]`, every entry one of the candidate's files with the same content, in order and
+ * from the first file on. Undefined if it is anything else.
+ */
+export function validBaseline(baseline, migrations) {
+  if (!Array.isArray(baseline)) return undefined;
+  const files = Object.entries(migrations ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  const ok = baseline.every((entry, index) => {
+    const [file, sha256] = files[index] ?? [];
+    return (
+      entry !== null &&
+      typeof entry === 'object' &&
+      file?.startsWith(`${entry.version}_`) === true &&
+      entry.sha256 === sha256
+    );
+  });
+  return ok ? baseline.map(({ version, sha256 }) => ({ version, sha256 })) : undefined;
+}
+
 /** The production receipt the isolated verifier writes once the candidate passed against `baseline`. */
 export function receiptFor({ sha, digests, migrations, baseline }) {
   return { kind: 'production', result: 'passed', sha, digests, migrations, baseline };
 }
 
 /** Every reason to refuse the production write; empty means the receipt authorises it. */
-export function judge({ receipt, sha, digests, migrations, applied }) {
+export function judge({ receipt, sha, digests, migrations }) {
   if (receipt === undefined) return ['no receipt for this SHA'];
   const problems = [];
   if (receipt.kind !== 'production') problems.push(`receipt kind is ${receipt.kind}, only a production receipt counts`);
@@ -65,8 +87,8 @@ export function judge({ receipt, sha, digests, migrations, applied }) {
   if (!pinned(receipt.digests)) problems.push(`receipt image digests are not exactly ${IMAGE_LIST} as sha256 digests`);
   if (!same(sorted(receipt.digests), sorted(digests))) problems.push('image digests differ from the receipt');
   if (!same(sorted(receipt.migrations), sorted(migrations))) problems.push('migration set differs from the receipt');
-  if (!same(receipt.baseline, applied)) {
-    problems.push('production migration history differs from the receipt baseline: re-verify this SHA in isolation');
+  if (validBaseline(receipt.baseline, migrations) === undefined) {
+    problems.push('receipt baseline is not a prefix of the migration set: re-verify this SHA in isolation');
   }
   return problems;
 }
@@ -78,18 +100,30 @@ function main() {
       write: { type: 'string' },
       sha: { type: 'string' },
       digests: { type: 'string' },
-      applied: { type: 'string' },
+      baseline: { type: 'string' },
+      gate: { type: 'boolean' },
     },
   });
-  for (const name of [values.write ? 'write' : 'receipt', 'sha', 'digests', 'applied']) {
+  const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+  if (values.gate) {
+    if (!values.baseline) throw new Error('--baseline is required');
+    const migrations = migrationSet();
+    const baseline = validBaseline(readJson(values.baseline), migrations);
+    if (baseline === undefined) throw new Error('--baseline is not a prefix of the migration set of this checkout');
+    console.log(JSON.stringify({ baseline, migrations }));
+    return;
+  }
+  const required = values.write ? ['write', 'sha', 'digests', 'baseline'] : ['receipt', 'sha', 'digests'];
+  for (const name of required) {
     if (!values[name]) throw new Error(`--${name} is required`);
   }
-  const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
   const digests = readJson(values.digests);
-  const applied = readFileSync(values.applied, 'utf8').split('\n').filter(Boolean);
   if (values.write) {
     if (!pinned(digests)) throw new Error(`--digests must map exactly ${IMAGE_LIST} to sha256 digests`);
-    const receipt = receiptFor({ sha: values.sha, digests, migrations: migrationSet(), baseline: applied });
+    const migrations = migrationSet();
+    const baseline = validBaseline(readJson(values.baseline), migrations);
+    if (baseline === undefined) throw new Error('--baseline is not a prefix of the migration set of this checkout');
+    const receipt = receiptFor({ sha: values.sha, digests, migrations, baseline });
     writeFileSync(values.write, `${JSON.stringify(receipt, null, 2)}\n`);
     console.log(`Production receipt for ${values.sha} written to ${values.write}.`);
     return;
@@ -99,7 +133,6 @@ function main() {
     sha: values.sha,
     digests,
     migrations: migrationSet(),
-    applied,
   });
   if (problems.length > 0) {
     for (const p of problems) console.error(`::error::receipt gate: ${p}`);
@@ -114,11 +147,12 @@ function selfTest() {
   writeFileSync(join(dir, '001_a.sql'), 'select 1;');
   writeFileSync(join(dir, '002_b.sql'), 'select 2;');
   const migrations = migrationSet(dir);
+  const first = { version: '001', sha256: migrations['001_a.sql'] };
   const sha = 'a'.repeat(40);
   const [d1, d2, d3, d4] = ['1', '2', '3', '4'].map((c) => `sha256:${c.repeat(64)}`);
   const digests = { api: d1, web: d2, landing: d3, tiles: d4 };
-  const receipt = receiptFor({ sha, digests, migrations, baseline: ['001'] });
-  const ok = { receipt, sha, digests, migrations, applied: ['001'] };
+  const receipt = receiptFor({ sha, digests, migrations, baseline: [first] });
+  const ok = { receipt, sha, digests, migrations };
   const cases = [
     ['valid receipt', ok, null],
     ['digests in another key order', { ...ok, digests: { tiles: d4, landing: d3, web: d2, api: d1 } }, null],
@@ -141,8 +175,18 @@ function selfTest() {
     ],
     ['added migration', { ...ok, migrations: { ...migrations, '003_c.sql': 'x' } }, 'migration set'],
     ['edited migration', { ...ok, migrations: { ...migrations, '002_b.sql': 'x' } }, 'migration set'],
-    // Migrations succeeded but the deploy failed: production moved on, so the old receipt is stale.
-    ['stale baseline', { ...ok, applied: ['001', '002'] }, 're-verify'],
+    ['empty baseline (first deploy)', { ...ok, receipt: { ...receipt, baseline: [] } }, null],
+    [
+      'baseline of an edited file',
+      { ...ok, receipt: { ...receipt, baseline: [{ ...first, sha256: 'x' }] } },
+      're-verify',
+    ],
+    [
+      'baseline not from the first file',
+      { ...ok, receipt: { ...receipt, baseline: [{ version: '002' }] } },
+      're-verify',
+    ],
+    ['baseline missing', { ...ok, receipt: { ...receipt, baseline: undefined } }, 're-verify'],
   ];
   let failed = 0;
   for (const [name, input, expected] of cases) {

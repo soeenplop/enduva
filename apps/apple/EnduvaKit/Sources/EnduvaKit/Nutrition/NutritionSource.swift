@@ -20,6 +20,14 @@ public protocol NutritionRemote: Sendable {
     func search(_ query: String) async throws(NutritionReadError) -> [FoodSummary]
     /// `GET /v1/foods/{source}/{ref}`: the food with every nutrient and its servings.
     func food(source: DiaryFoodSource, ref: String) async throws(NutritionReadError) -> CatalogFood
+    /// `POST /v1/ai/nutrition/dish-titles`: the AI's name for a dish of these foods, or the server's plain fallback
+    /// (#675). Nil when unreachable; the caller then uses `DishCombine.fallbackTitle`.
+    func dishTitle(names: [String]) async -> String?
+}
+
+extension NutritionRemote {
+    /// No AI suggestion (fixtures, tests): the caller's fallback.
+    public func dishTitle(names _: [String]) async -> String? { nil }
 }
 
 /// `NutritionRemote` over the API.
@@ -55,6 +63,15 @@ public struct APINutritionSource: NutritionRemote {
         }
         guard case .ok(let ok) = output, case .json(let result) = ok.body else { throw .unavailable }
         return result.items
+    }
+
+    public func dishTitle(names: [String]) async -> String? {
+        let names = names.prefix(DishCombine.maxEntries).map { String($0.prefix(200)) }.filter { !$0.isEmpty }
+        guard !names.isEmpty,
+            let output = try? await client.suggestDishTitle(body: .json(.init(names: Array(names)))),
+            case .ok(let ok) = output, case .json(let suggestion) = ok.body
+        else { return nil }
+        return suggestion.title
     }
 
     public func food(source: DiaryFoodSource, ref: String) async throws(NutritionReadError) -> CatalogFood {

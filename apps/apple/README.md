@@ -4,7 +4,7 @@ Swift 6, SwiftUI, iOS/watchOS 27, Xcode 27.2 ([T6](../../docs/plan/00-decisions.
 
 | Path | What |
 | --- | --- |
-| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own: Watch-only strength logging, see below), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
+| `Enduva.xcodeproj` | Targets `Enduva` (iPhone), `EnduvaWatch` (watchOS, embedded in the iPhone app, runs on its own: Watch-only strength logging, see below), `EnduvaWidgets` (widget extension embedded in the iPhone app: the running workout's Live Activity and the nutrition widgets), `EnduvaTests`, `EnduvaUITests` (UI tests on the app's synthetic fixture data). Scheme `Enduva` runs `EnduvaTests`, `EnduvaUITests` and `EnduvaKitTests` on iOS, scheme `EnduvaWatch` runs `EnduvaKitTests` on watchOS |
 | `Config/*.xcconfig` | Every build setting. `project.pbxproj` has none, and its folders are synchronized, so adding a file doesn't touch it |
 | `EnduvaKit` | Local package shared by both apps: API environment, sign-in (`Auth/`: Supabase Auth over REST, tokens in the Keychain), design-token colors, the brand mark. Depends on `EnduvaAPIClient` |
 | `EnduvaAPIClient` | The generated API client ([README](EnduvaAPIClient/README.md)) |
@@ -64,6 +64,29 @@ build number is the workflow's run number. Steps, secrets and the sign-in check 
 - **Signing:** automatic, Team ID `4K9Y59Z87Y` in `Config/Shared.xcconfig`; the git-ignored `Config/Local.xcconfig`
   can override it. Bundle IDs: `de.enduva.app`, `de.enduva.app.watchkitapp` and
   `de.enduva.app.widgets`.
+- **Training load** (#711): Today, Training and the load detail fetch the current series when they appear, when
+  the app becomes active and after an activity sync. While the API reports a pending calculation, the visible screen
+  keeps the previous values labelled as pending and checks every five seconds. Otherwise a visible reading expires
+  after 15 minutes. A failed refresh keeps the last successful reading and retries on the next five-second check.
+  A late response cannot replace a newer result.
+- **Nutrition widgets** (task 3.10): Home Screen (small, medium) and Lock Screen (circular, rectangular) widgets with
+  today's kcal left, macros and water against the day's targets. The app writes a snapshot to the App Group
+  `group.de.enduva.app` (`NutritionWidgetStore` in EnduvaKit) after every diary load or change, when the targets are
+  read and when it goes to the background, then reloads the timelines; the widget only reads that file (no network or
+  sign-in). From local midnight it shows "nothing logged yet" until the app writes the new day. Sign-out and account
+  switch remove the snapshot. There is no water target in the API yet, so the widget uses a flat 2 l. Tapping a widget
+  opens the diary on today (`enduva-widget://nutrition`). The App Group must be registered in the developer portal
+  and assigned to `de.enduva.app` and `de.enduva.app.widgets` (docs/runbooks/testflight.md).
+- **Planned workouts on the Watch** (task 4.4): Profile → "Send planned workouts to Apple Watch" (off by default,
+  per account) schedules the open endurance sessions of the next 14 days in the Workout app with WorkoutKit
+  (`WorkoutKitScheduler`). Interval workouts become custom workouts (warm-up, blocks, cool-down, step alerts), a
+  session with a heart-rate zone a custom workout with a zone alert, others a goal workout (distance, else time).
+  Sports the Workout app doesn't take (`other`) are skipped and counted on the card. The planned session's id is the
+  `WorkoutPlan`'s id and what was sent is kept in `UserDefaults`, so the sync (`WorkoutScheduleModel` in EnduvaKit,
+  tested with a mock scheduler) is idempotent: it runs on launch, on return to the foreground and after the app
+  moves, skips or generates sessions; a moved or changed session is scheduled again, a skipped or done one, one of an
+  archived plan or one past the window is removed. Sign-out and an account switch remove all of the app's scheduled
+  workouts. No new entitlement or usage string (the app has HealthKit); the permission prompt is WorkoutKit's own.
 - **Watch logging** (task 2.8b): the Watch starts a routine's workout in an `HKWorkoutSession` (traditional strength
   training, heart rate) and saves the `HKWorkout` itself, tagged with the Enduva workout id, `enduva_recorder = watch`
   and its session id. Sets are written to the Watch's own sync store (`WatchStrengthStore`) and sent straight to the
@@ -87,3 +110,9 @@ Individual HealthKit import queries time out after 30 seconds. Uploads start new
 more after 45 seconds per pass. The current request can finish later and outstanding uploads remain queued.
 The web run detail hides an overlapping mile series only when the metric and imperial series cover the same
 time span and distance. The original laps remain stored.
+
+## Interactive charts
+
+The training-load, VO2max and strength charts share the period picker and Swift Charts selection overlay.
+Activity charts use a shared elapsed-time selection and zoom window. Use the slider to move the window.
+The server sends up to 500 downsampled points per channel and a separate route without timestamps.

@@ -133,13 +133,15 @@ export async function expireExport(deps: ExportDeps, { id, user_id: userId }: Ex
 
 /**
  * Builds every pending export, expires every overdue one and removes the objects of failed ones, oldest first, at
- * most `limit` each. A failure is reported and the others go on; a failed build is marked failed, a failed expiry or
- * removal is retried on the next run.
+ * most `limit` each, then sweeps orphans unless `pauseOrphanSweep`. A failure is reported and the others go on; a
+ * failed build is marked failed, a failed expiry or removal is retried on the next run. The worker pauses the orphan
+ * sweep while the cutover guard is set (ADR-0010): the old database's ready exports have no row here, so their ZIPs
+ * in the shared bucket would look orphaned and a rollback would find them gone. The row-driven steps go on.
  */
 export async function runExports(
   deps: ExportDeps,
   onError: (error: unknown) => void,
-  limit = 10,
+  { limit = 10, pauseOrphanSweep = false }: { limit?: number; pauseOrphanSweep?: boolean } = {},
 ): Promise<{ built: number; expired: number }> {
   const scan = (query: SQL) =>
     withWorkerScanTx(deps.db, async (tx) => (await tx.execute<ExportRow>(sql`${query} limit ${limit}`)).rows);
@@ -177,10 +179,12 @@ export async function runExports(
       onError(error);
     }
   }
-  try {
-    await sweepOrphans(deps);
-  } catch (error) {
-    onError(error);
+  if (!pauseOrphanSweep) {
+    try {
+      await sweepOrphans(deps);
+    } catch (error) {
+      onError(error);
+    }
   }
   return { built, expired };
 }

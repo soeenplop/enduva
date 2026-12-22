@@ -1,6 +1,1290 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "load.forecast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prognose"
+          }
+        }
+      }
+    },
+    "load.scenario" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashed lines after today show 14 days without further training. The colours show TSB ranges."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestrichelte Linien ab heute zeigen 14 Tage ohne weiteres Training. Die Farben markieren die TSB-Bereiche."
+          }
+        }
+      }
+    },
+    "load.day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag auswählen"
+          }
+        }
+      }
+    },
+    "settings.advanced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced settings"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterte Einstellungen"
+          }
+        }
+      }
+    },
+    "settings.formula" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum heart rate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Herzfrequenz"
+          }
+        }
+      }
+    },
+    "settings.observed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest 5-second average over the previous year"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchster 5-Sekunden-Mittelwert im Vorjahr (365 Tage)"
+          }
+        }
+      }
+    },
+    "settings.age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter"
+          }
+        }
+      }
+    },
+    "settings.formulaHint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimates use your age on the training day. Without a recorded peak, Nes et al. applies. Resting heart rate uses the previous 30 days from Apple Health when available. Manual thresholds take priority."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Schätzung zählt dein Alter am Trainingstag. Fehlt ein gemessener Spitzenwert, gilt Nes et al. Für den Ruhepuls nutzt Enduva die letzten 30 Tage aus Apple Health, sofern verfügbar. Manuell gesetzte Schwellen haben Vorrang."
+          }
+        }
+      }
+    },
+    "settings.zones" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standort-Schutzzonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location privacy zones"
+          }
+        }
+      }
+    },
+    "settings.zoneName" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Zone"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zone name"
+          }
+        }
+      }
+    },
+    "settings.window" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittelwert über Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Averaging period (days)"
+          }
+        }
+      }
+    },
+    "settings.weekly" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wöchentlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly"
+          }
+        }
+      }
+    },
+    "settings.week" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenbeginn"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start of week"
+          }
+        }
+      }
+    },
+    "settings.webhook" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiere die Webhook-Autorisierung jetzt. Sie wird nur einmal angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy this webhook authorization now. It is shown only once."
+          }
+        }
+      }
+    },
+    "settings.water" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tägliches Wasserziel (ml, 0 = aus)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily water target (ml, 0 = off)"
+          }
+        }
+      }
+    },
+    "settings.veryActive" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very active"
+          }
+        }
+      }
+    },
+    "settings.updated" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated"
+          }
+        }
+      }
+    },
+    "settings.units" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewichtseinheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight units"
+          }
+        }
+      }
+    },
+    "settings.unit" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unit"
+          }
+        }
+      }
+    },
+    "settings.syncError" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierung fehlgeschlagen. Prüfe deinen Hevy-Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync failed. Check your Hevy key."
+          }
+        }
+      }
+    },
+    "settings.substance" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wirkstoff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active ingredient"
+          }
+        }
+      }
+    },
+    "settings.start" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginn (JJJJ-MM-TT)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start (YYYY-MM-DD)"
+          }
+        }
+      }
+    },
+    "settings.source" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitätsenergie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity energy"
+          }
+        }
+      }
+    },
+    "settings.shareZip" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP speichern oder teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save or share ZIP"
+          }
+        }
+      }
+    },
+    "settings.share" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angerechnete Aktivitäts-kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active kcal credited"
+          }
+        }
+      }
+    },
+    "settings.sedentary" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzend"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sedentary"
+          }
+        }
+      }
+    },
+    "settings.saved" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        }
+      }
+    },
+    "settings.request" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenexport anfordern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request data export"
+          }
+        }
+      }
+    },
+    "settings.remove" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "settings.refresh" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        }
+      }
+    },
+    "settings.radius" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radius (100–5000 m)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radius (100–5000 m)"
+          }
+        }
+      }
+    },
+    "settings.protein" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein (g/kg, Standard 1,8)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein (g/kg, default 1.8)"
+          }
+        }
+      }
+    },
+    "settings.periods" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medikationszeiträume"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medication periods"
+          }
+        }
+      }
+    },
+    "settings.pending" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export wird vorbereitet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing export…"
+          }
+        }
+      }
+    },
+    "settings.pace" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo (kg/Woche)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace (kg/week)"
+          }
+        }
+      }
+    },
+    "settings.other" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonstiger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
+    "settings.nutrition" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährungsziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition goal"
+          }
+        }
+      }
+    },
+    "settings.none" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.new" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add new"
+          }
+        }
+      }
+    },
+    "settings.moderate" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mäßig aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderate"
+          }
+        }
+      }
+    },
+    "settings.metric" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metrisch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metric"
+          }
+        }
+      }
+    },
+    "settings.measure" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health-Messwerte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health measurements"
+          }
+        }
+      }
+    },
+    "settings.maintain" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintain weight"
+          }
+        }
+      }
+    },
+    "settings.macros" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionale Makroziele"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional macro targets"
+          }
+        }
+      }
+    },
+    "settings.lose" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lose weight"
+          }
+        }
+      }
+    },
+    "settings.longitude" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längengrad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longitude"
+          }
+        }
+      }
+    },
+    "settings.light" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leicht aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        }
+      }
+    },
+    "settings.level" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitätsniveau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity level"
+          }
+        }
+      }
+    },
+    "settings.latitude" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breitengrad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latitude"
+          }
+        }
+      }
+    },
+    "settings.key" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hevy-API-Schlüssel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hevy API key"
+          }
+        }
+      }
+    },
+    "settings.import" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routinen importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import routines"
+          }
+        }
+      }
+    },
+    "settings.imperial" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imperial"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imperial"
+          }
+        }
+      }
+    },
+    "settings.hevy" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hevy"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hevy"
+          }
+        }
+      }
+    },
+    "settings.gain" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zunehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain weight"
+          }
+        }
+      }
+    },
+    "settings.frequency" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frequency"
+          }
+        }
+      }
+    },
+    "settings.fat" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett (% der kcal, Standard 30)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat (% of kcal, default 30)"
+          }
+        }
+      }
+    },
+    "settings.failed" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Eingaben und Berechtigungen. Lade geänderte Daten neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your entries and permissions. Reload if the data changed."
+          }
+        }
+      }
+    },
+    "settings.estimate" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimate"
+          }
+        }
+      }
+    },
+    "settings.end" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ende (JJJJ-MM-TT, optional)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End (YYYY-MM-DD, optional)"
+          }
+        }
+      }
+    },
+    "settings.effect" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalorienanpassung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calorie adjustment"
+          }
+        }
+      }
+    },
+    "settings.edit" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil und Einstellungen bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit profile and preferences"
+          }
+        }
+      }
+    },
+    "settings.download" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP herunterladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download ZIP"
+          }
+        }
+      }
+    },
+    "settings.dose" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dose"
+          }
+        }
+      }
+    },
+    "settings.disconnect" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung trennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        }
+      }
+    },
+    "settings.delta" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielanpassung (kcal/Tag)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal adjustment (kcal/day)"
+          }
+        }
+      }
+    },
+    "settings.daily" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily"
+          }
+        }
+      }
+    },
+    "settings.created" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created"
+          }
+        }
+      }
+    },
+    "settings.consent" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube die Verarbeitung von Gesundheitsdaten, um die Ernährung zu bearbeiten und Hevy zu verbinden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow health data processing to edit nutrition and connect Hevy."
+          }
+        }
+      }
+    },
+    "settings.connected" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "settings.connect" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem Schlüssel verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect with this key"
+          }
+        }
+      }
+    },
+    "settings.cm" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe (cm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height (cm)"
+          }
+        }
+      }
+    },
+    "settings.birthday" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geburtsdatum (JJJJ-MM-TT)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birth date (YYYY-MM-DD)"
+          }
+        }
+      }
+    },
+    "settings.amount" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anpassung (+/−)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjustment (+/−)"
+          }
+        }
+      }
+    },
+    "settings.active" : {
+      "comment" : "Account settings on iPhone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "analysis.healthConsentRequired" : {
+      "comment" : "AI analysis card: the health-data consent isn't given, so the analysis can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher wird die KI-Analyse nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so the AI analysis isn't shown."
+          }
+        }
+      }
+    },
+    "nutrition.wholePackage" : {
+      "comment" : "Portion picker: button that sets the amount to the whole package, can or jar; the package's g or ml follow it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole package"
+          }
+        }
+      }
+    },
     "recognition.ingredients.tooMany %lld" : {
       "comment" : "Recognition review for a recipe or dish: more items kept than ingredients fit (50 at most); the count is the room left.",
       "localizations" : {
@@ -620,7 +1904,7 @@
       }
     },
     "activity.chart.pace %@" : {
-      "comment" : "Activity detail chart title: pace over time, with its unit (/km, or /100 m for swims).",
+      "comment" : "Activity detail chart title: pace over time, with its unit (min/km, or min/100 m for swims).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3866,19 +5150,19 @@
         }
       }
     },
-    "home.comingSoon" : {
-      "comment" : "Badge on a Today card whose feature doesn't exist yet.",
+    "home.consentRequired" : {
+      "comment" : "Today: a card hidden because the health-data consent isn't given.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demnächst"
+            "value" : "Wird nur mit deiner Einwilligung zur Verarbeitung von Gesundheitsdaten angezeigt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coming soon"
+            "value" : "Shown only with your consent to the processing of health data."
           }
         }
       }
@@ -3917,87 +5201,291 @@
         }
       }
     },
-    "home.endurance.text" : {
-      "comment" : "Today: what the endurance card will offer.",
+    "home.failed" : {
+      "comment" : "Today: a card's data couldn't be loaded.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trainingspläne und der Start einer Einheit auf der Apple Watch kommen noch."
+            "value" : "Das konnte nicht geladen werden. Zum erneuten Versuch nach unten ziehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Training plans and starting a session on Apple Watch are coming."
+            "value" : "This couldn't be loaded. Pull down to try again."
           }
         }
       }
     },
-    "home.endurance.title" : {
-      "comment" : "Today: the endurance card while nothing is planned.",
+    "home.form.balanced" : {
+      "comment" : "Today: the form (TSB) is between -10 and +5.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Einheit geplant"
+            "value" : "Ausgeglichen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No session planned"
+            "value" : "Balanced"
           }
         }
       }
     },
     "home.form.empty" : {
-      "comment" : "Today: the daily form card before workouts are imported.",
+      "comment" : "Today: the form card before there is any training load.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Tagesform erscheint hier, sobald Enduva deine Trainings aus Apple Health importiert."
+            "value" : "Noch keine Trainingsdaten. Importiere Trainings aus Apple Health, um Fitness und Form zu sehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your daily form will show here once Enduva imports your workouts from Apple Health."
+            "value" : "No training data yet. Import workouts from Apple Health to see your fitness and form."
+          }
+        }
+      }
+    },
+    "home.form.fatigued" : {
+      "comment" : "Today: the form (TSB) is below -10.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ermüdet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fatigued"
+          }
+        }
+      }
+    },
+    "home.form.fitness %@" : {
+      "comment" : "Today: fitness (CTL) today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %@"
+          }
+        }
+      }
+    },
+    "home.form.fitnessChange %@ %@" : {
+      "comment" : "Today: fitness (CTL) today, then its change since the week started.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · %2$@ diese Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · %2$@ this week"
+          }
+        }
+      }
+    },
+    "home.form.fresh" : {
+      "comment" : "Today: the form (TSB) is above +5.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frisch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fresh"
           }
         }
       }
     },
     "home.form.title" : {
-      "comment" : "Today card eyebrow: the daily form (readiness).",
+      "comment" : "Today: the form and weekly goal card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform"
+            "value" : "Form & Wochenziel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daily form"
+            "value" : "Form & weekly goal"
           }
         }
       }
     },
-    "home.nutrition.text" : {
-      "comment" : "Today: what the nutrition card will offer.",
+    "home.form.tsb %@" : {
+      "comment" : "Today: VoiceOver label of the form number.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Ernährungstagebuch mit Kalorien und Makros kommt noch."
+            "value" : "Form (TSB) %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The food journal with calories and macros is coming."
+            "value" : "Form (TSB) %@"
+          }
+        }
+      }
+    },
+    "home.goal.plan %lld %lld" : {
+      "comment" : "Today: the week's planned sessions done, of all planned.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld geplanten Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld planned sessions"
+          }
+        }
+      }
+    },
+    "home.momentum" : {
+      "comment" : "Today: the week's training days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen-Momentum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly momentum"
+          }
+        }
+      }
+    },
+    "home.momentum.days %lld" : {
+      "comment" : "Today: the number of days this week with training.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %lld von 7 Tagen trainiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trained on %lld of 7 days"
+          }
+        }
+      }
+    },
+    "home.nutrition.empty" : {
+      "comment" : "Today: no food logged today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute noch nichts erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing logged today yet."
+          }
+        }
+      }
+    },
+    "home.nutrition.kcal %@ %@" : {
+      "comment" : "Today: kcal eaten today of the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ kcal"
+          }
+        }
+      }
+    },
+    "home.nutrition.kcalOnly %@" : {
+      "comment" : "Today: kcal eaten today, without a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal"
+          }
+        }
+      }
+    },
+    "home.nutrition.macro %@ %lld" : {
+      "comment" : "Today: grams of a macro eaten today / the day's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$lld g"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$lld g"
+          }
+        }
+      }
+    },
+    "home.nutrition.noTarget" : {
+      "comment" : "Today: the nutrition targets can't be computed yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege ein Ernährungsziel fest, um deine Zielwerte zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a nutrition goal to see your targets."
           }
         }
       }
@@ -4019,6 +5507,108 @@
         }
       }
     },
+    "home.plan.create" : {
+      "comment" : "Today: link from a session card without a plan to the plan calendar, where one is created.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a plan"
+          }
+        }
+      }
+    },
+    "home.plan.open" : {
+      "comment" : "Today: link from a session card to the plan calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open plan"
+          }
+        }
+      }
+    },
+    "home.recent.empty" : {
+      "comment" : "Today: no activities or strength workouts yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Einheiten. Importiere Trainings aus Apple Health oder erfasse eine Krafteinheit, dann erscheinen sie hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sessions yet. Import workouts from Apple Health or log a strength session to see them here."
+          }
+        }
+      }
+    },
+    "home.recent.title" : {
+      "comment" : "Today: the newest activities and strength workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent sessions"
+          }
+        }
+      }
+    },
+    "home.session.none" : {
+      "comment" : "Today: the plan has no session of this kind today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute nichts geplant."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing planned today."
+          }
+        }
+      }
+    },
+    "home.session.noPlan" : {
+      "comment" : "Today: a session card without an active plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Trainingsplan."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training plan yet."
+          }
+        }
+      }
+    },
     "home.strength.eyebrow" : {
       "comment" : "Today card eyebrow: strength training.",
       "localizations" : {
@@ -4036,36 +5626,36 @@
         }
       }
     },
-    "home.strength.text" : {
-      "comment" : "Today: what the strength card will offer.",
+    "home.sync %@" : {
+      "comment" : "Today header: when this device last synced with Apple Health (a time).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Routinen und Satz-Logging kommen noch."
+            "value" : "Apple Health synchronisiert %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Routines and set logging are coming."
+            "value" : "Apple Health synced %@"
           }
         }
       }
     },
-    "home.strength.title" : {
-      "comment" : "Today: the strength card title.",
+    "home.week.adapted" : {
+      "comment" : "Today: the weekly adaptation eased this week's plan.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Krafttraining"
+            "value" : "Woche angepasst"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strength training"
+            "value" : "Week adapted"
           }
         }
       }
@@ -6212,6 +7802,125 @@
         }
       }
     },
+    "plan.adaptation.bounds %lld" : {
+      "comment" : "Plan calendar adaptation note: the share of the planned volume kept, in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfang %lld %% des Plans"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume %lld %% of plan"
+          }
+        }
+      }
+    },
+    "plan.adaptation.boundsZone %lld %lld" : {
+      "comment" : "Plan calendar adaptation note: the share of the planned volume kept, in percent, and the highest heart-rate zone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfang %1$lld %% des Plans · höchstens Zone %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume %1$lld %% of plan · at most zone %2$lld"
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.highFatigue" : {
+      "comment" : "Plan calendar adaptation note: reason, form (TSB) far below zero.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Form (TSB) liegt deutlich unter null, deshalb ist diese Woche leichter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your form (TSB) is well below zero, so this week is lighter."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.highRPE" : {
+      "comment" : "Plan calendar adaptation note: reason, last week's sessions felt very hard (RPE).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einheiten der letzten Woche fühlten sich sehr hart an, deshalb ist diese Woche leichter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last week’s sessions felt very hard, so this week is lighter."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.lowCompletion" : {
+      "comment" : "Plan calendar adaptation note: reason, part of last week missed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Teil der letzten Woche fiel aus, deshalb hat diese Woche weniger Umfang."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of last week was missed, so this week has less volume."
+          }
+        }
+      }
+    },
+    "plan.adaptation.reason.missedWeek" : {
+      "comment" : "Plan calendar adaptation note: reason, most of last week missed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzte Woche fiel größtenteils aus, deshalb steigst du diese Woche locker wieder ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most of last week was missed, so this week eases back in."
+          }
+        }
+      }
+    },
+    "plan.adaptation.title" : {
+      "comment" : "Plan calendar: title of the note that the week was eased by the weekly adaptation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche wurde entlastet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week was eased"
+          }
+        }
+      }
+    },
     "plan.card.text" : {
       "comment" : "Training tab: text of the card that opens the plan calendar.",
       "localizations" : {
@@ -7211,6 +8920,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cook a batch"
+          }
+        }
+      }
+    },
+    "recipe.draft.continue" : {
+      "comment" : "Food picker: reopen the recipe or dish left unsaved on this device.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard" : {
+      "comment" : "Button: throw away the unsaved recipe or dish draft.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard draft"
+          }
+        }
+      }
+    },
+    "recipe.draft.discard.title" : {
+      "comment" : "Confirmation when cancelling a recipe or dish with unsaved changes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungespeicherte Änderungen verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard unsaved changes?"
           }
         }
       }
@@ -8254,13 +10014,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verwalte den Apple-Health-Trainingsimport im Tab „Training“. Die Apple-Watch-App kommt noch."
+            "value" : "Verwalte den Apple-Health-Trainingsimport im Tab „Training“."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manage Apple Health workout import in the Training tab. The Apple Watch app is coming."
+            "value" : "Manage Apple Health workout import in the Training tab."
           }
         }
       }
@@ -8282,40 +10042,6 @@
         }
       }
     },
-    "settings.export.open" : {
-      "comment" : "Settings: open the web app's profile for the export.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Web-App öffnen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open the web app"
-          }
-        }
-      }
-    },
-    "settings.export.text" : {
-      "comment" : "Settings: where the data export is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lade alle deine Daten als ZIP-Datei in der Web-App herunter."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download all of your data as a ZIP file in the web app."
-          }
-        }
-      }
-    },
     "settings.export.title" : {
       "comment" : "Settings card title: data export.",
       "localizations" : {
@@ -8329,6 +10055,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data export"
+          }
+        }
+      }
+    },
+    "settings.help.open" : {
+      "comment" : "Settings: row that opens the help pages on the website.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe & häufige Fragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help & common questions"
           }
         }
       }
@@ -9982,19 +11725,138 @@
         }
       }
     },
-    "trainingLoad.range.threeMonths" : {
-      "comment" : "Training load range: three months.",
+    "chart.all" : {
+      "comment" : "Chart controls and feedback.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3 Monate"
+            "value" : "Alle"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3 months"
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "chart.week" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days"
+          }
+        }
+      }
+    },
+    "chart.month" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days"
+          }
+        }
+      }
+    },
+    "chart.quarter" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 Tage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 days"
+          }
+        }
+      }
+    },
+    "chart.zoomIn" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrößern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom in"
+          }
+        }
+      }
+    },
+    "chart.zoomOut" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkleinern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom out"
+          }
+        }
+      }
+    },
+    "chart.reset" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom zurücksetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset zoom"
+          }
+        }
+      }
+    },
+    "chart.empty" : {
+      "comment" : "Chart controls and feedback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Daten in diesem Zeitraum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data in this period"
           }
         }
       }
@@ -10420,6 +12282,852 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Watch"
+          }
+        }
+      }
+    },
+    "weeklySummary.averageIntake" : {
+      "comment" : "Weekly summary: the values are the mean intake per logged day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt pro erfasstem Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average per logged day"
+          }
+        }
+      }
+    },
+    "weeklySummary.averageIntakeTarget" : {
+      "comment" : "Weekly summary: the values are mean intake / mean target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt pro erfasstem Tag / durchschnittliches Ziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average per logged day / average target"
+          }
+        }
+      }
+    },
+    "weeklySummary.carbs" : {
+      "comment" : "Weekly summary: carbohydrate intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenhydrate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbs"
+          }
+        }
+      }
+    },
+    "weeklySummary.card.text" : {
+      "comment" : "Training tab: text of the card that opens the weekly summary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training und Ernährung der letzten Woche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training and nutrition of last week."
+          }
+        }
+      }
+    },
+    "weeklySummary.consentRequired" : {
+      "comment" : "Weekly summary: hidden without the health-data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Wochenrückblick entsteht aus deinen Gesundheitsdaten und braucht deshalb deine Einwilligung in ihre Verarbeitung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The weekly summary is built from your health data, so it needs your consent to process it."
+          }
+        }
+      }
+    },
+    "weeklySummary.daysLogged %lld" : {
+      "comment" : "Weekly summary: days with logged food.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasste Tage: %lld von 7"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days logged: %lld of 7"
+          }
+        }
+      }
+    },
+    "weeklySummary.daysOnTarget %lld %lld" : {
+      "comment" : "Weekly summary: days within 10 % of the energy target, of the days with a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage innerhalb von 10 %% des Energieziels: %1$lld von %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days within 10 %% of the energy target: %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "weeklySummary.distance" : {
+      "comment" : "Weekly summary: total distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "weeklySummary.energy" : {
+      "comment" : "Weekly summary: energy intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy"
+          }
+        }
+      }
+    },
+    "weeklySummary.failed" : {
+      "comment" : "Weekly summary: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Rückblick konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The summary couldn't be loaded."
+          }
+        }
+      }
+    },
+    "weeklySummary.fat" : {
+      "comment" : "Weekly summary: fat intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat"
+          }
+        }
+      }
+    },
+    "weeklySummary.fitness %@ %@" : {
+      "comment" : "Weekly summary: fitness (CTL) and form (TSB).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · Form (TSB) %2$@ am Ende der Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ · form (TSB) %2$@ at the end of the week"
+          }
+        }
+      }
+    },
+    "weeklySummary.fitnessChange %@ %@ %@" : {
+      "comment" : "Weekly summary: fitness (CTL), its change over the week and form (TSB).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ (%2$@ diese Woche) · Form (TSB) %3$@ am Ende der Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness (CTL) %1$@ (%2$@ this week) · form (TSB) %3$@ at the end of the week"
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.fewDaysLogged" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenige Tage erfasst: Die Ernährungswerte zeigen einen Teil der Woche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a few days logged: the nutrition numbers show part of the week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.highRpe" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einheiten waren anstrengend: durchschnittlicher RPE 8 oder mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sessions felt hard: average RPE 8 or more."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalAboveTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr mehr als 10 % über dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake more than 10 % above target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalBelowTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr mehr als 10 % unter dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake more than 10 % below target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.kcalOnTarget" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiezufuhr im Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy intake on target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.noNutrition" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche keine Mahlzeiten erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No food logged this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.noTraining" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche kein Training erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training recorded this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.planComplete" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle geplanten Einheiten erledigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every planned session done."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.planMissed" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger als die Hälfte der geplanten Einheiten erledigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than half of the planned sessions done."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlight.proteinLow" : {
+      "comment" : "Weekly summary highlight.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein unter dem Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein below target."
+          }
+        }
+      }
+    },
+    "weeklySummary.highlights" : {
+      "comment" : "Weekly summary: heading of what stood out.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das fiel auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What stood out"
+          }
+        }
+      }
+    },
+    "weeklySummary.inProgress" : {
+      "comment" : "Weekly summary: the shown week isn't over yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche läuft noch: Das sind die bisherigen Werte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week isn't over yet: these are the numbers so far."
+          }
+        }
+      }
+    },
+    "weeklySummary.load" : {
+      "comment" : "Weekly summary: total training load (TSS-equivalent).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load"
+          }
+        }
+      }
+    },
+    "weeklySummary.next" : {
+      "comment" : "Weekly summary: button to the next week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next week"
+          }
+        }
+      }
+    },
+    "weeklySummary.noPlan" : {
+      "comment" : "Weekly summary: the week has no planned sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche keine geplanten Einheiten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No planned sessions this week."
+          }
+        }
+      }
+    },
+    "weeklySummary.noTarget" : {
+      "comment" : "Weekly summary: no nutrition goal to compare with.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege ein Ernährungsziel fest, um mit Zielwerten zu vergleichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a nutrition goal to compare with targets."
+          }
+        }
+      }
+    },
+    "weeklySummary.nutrition" : {
+      "comment" : "Weekly summary: nutrition card heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition"
+          }
+        }
+      }
+    },
+    "weeklySummary.plan %lld %lld %lld" : {
+      "comment" : "Weekly summary: done and planned sessions of the week and the share done in percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %#@planned@ erledigt (%3$lld %%)."
+          },
+          "substitutions" : {
+            "planned" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg geplanten Einheit"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg geplanten Einheiten"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %#@planned@ done (%3$lld %%)."
+          },
+          "substitutions" : {
+            "planned" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg planned session"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg planned sessions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "weeklySummary.planSkipped %lld" : {
+      "comment" : "Weekly summary: number of skipped planned sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausgelassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld skipped."
+          }
+        }
+      }
+    },
+    "weeklySummary.previous" : {
+      "comment" : "Weekly summary: button to the previous week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week"
+          }
+        }
+      }
+    },
+    "weeklySummary.protein" : {
+      "comment" : "Weekly summary: protein intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        }
+      }
+    },
+    "weeklySummary.rpe %@ %lld" : {
+      "comment" : "Weekly summary: average session RPE and the number of ratings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnittlicher RPE %1$@ (%#@ratings@)"
+          },
+          "substitutions" : {
+            "ratings" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Bewertung"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Bewertungen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average RPE %1$@ (%#@ratings@)"
+          },
+          "substitutions" : {
+            "ratings" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg rating"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg ratings"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "weeklySummary.sessions" : {
+      "comment" : "Weekly summary: number of sessions.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions"
+          }
+        }
+      }
+    },
+    "weeklySummary.sport %@ %lld %@ %@" : {
+      "comment" : "Weekly summary: a sport, its number of sessions, time and distance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld × · %3$@ · %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld × · %3$@ · %4$@"
+          }
+        }
+      }
+    },
+    "weeklySummary.strength %lld %@ %lld %@" : {
+      "comment" : "Weekly summary: strength workouts, time, working sets and volume.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraft: %1$lld × · %2$@ · %#@sets@ · %4$@ Volumen"
+          },
+          "substitutions" : {
+            "sets" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Arbeitssatz"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Arbeitssätze"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength: %1$lld × · %2$@ · %#@sets@ · %4$@ volume"
+          },
+          "substitutions" : {
+            "sets" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg working set"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg working sets"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "weeklySummary.time" : {
+      "comment" : "Weekly summary: total training time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "weeklySummary.title" : {
+      "comment" : "Weekly summary: page and card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenrückblick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly review"
+          }
+        }
+      }
+    },
+    "weeklySummary.training" : {
+      "comment" : "Weekly summary: training card heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "weeklySummary.unscored %lld" : {
+      "comment" : "Weekly summary: sessions without a load value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheiten ohne Belastungswert (z. B. fehlende Schwellen): %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions without a load (e.g. missing thresholds): %lld"
           }
         }
       }
@@ -11427,6 +14135,108 @@
         }
       }
     },
+    "plan.create.draftNote" : {
+      "comment" : "Create plan (AI plan generation): the generated plan is a draft that isn't in the calendar until kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Plan steht erst in deinem Kalender, wenn du ihn behältst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This plan isn’t in your calendar until you keep it."
+          }
+        }
+      }
+    },
+    "plan.create.keeping" : {
+      "comment" : "Create plan (AI plan generation): keeping the generated plan is in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan wird gespeichert …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving the plan…"
+          }
+        }
+      }
+    },
+    "plan.create.keepFailed" : {
+      "comment" : "Create plan (AI plan generation): keeping the generated plan failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan konnte nicht gespeichert werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t keep the plan. Please try again."
+          }
+        }
+      }
+    },
+    "plan.create.resume.title" : {
+      "comment" : "Create plan (AI plan generation): title of the offer to continue with a draft from an earlier visit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Plan, den du noch nicht behalten hast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A plan you haven’t kept yet"
+          }
+        }
+      }
+    },
+    "plan.create.resume.text %@" : {
+      "comment" : "Create plan (AI plan generation): the draft from an earlier visit; the argument is the plan's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ von deinem letzten Besuch steht noch nicht in deinem Kalender. Mach damit weiter oder verwirf ihn und erstelle einen neuen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” from your last visit isn’t in your calendar yet. Continue with it, or discard it and create a new one."
+          }
+        }
+      }
+    },
+    "plan.create.resume.continue" : {
+      "comment" : "Create plan (AI plan generation): continue with the draft from an earlier visit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
     "plan.create.consentRequired" : {
       "comment" : "Create plan (AI plan generation): the AI training/coach consent isn't given.",
       "localizations" : {
@@ -12069,6 +14879,1247 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "These are population estimates: for one person they can be off by about a tenth. Not medical advice."
+          }
+        }
+      }
+    },
+    "workoutSchedule.title" : {
+      "comment" : "Settings: title of the card that sends planned workouts to the Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts auf der Apple Watch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch workouts"
+          }
+        }
+      }
+    },
+    "workoutSchedule.toggle" : {
+      "comment" : "Settings: toggle that schedules the plan's endurance sessions in the Workout app on the Apple Watch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Workouts an die Apple Watch senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send planned workouts to Apple Watch"
+          }
+        }
+      }
+    },
+    "workoutSchedule.text" : {
+      "comment" : "Settings: what the Apple Watch workout toggle does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine geplanten Ausdauereinheiten der nächsten 14 Tage erscheinen in der Trainings-App deiner Apple Watch. Verschiebst oder überspringst du eine Einheit, wird sie dort angepasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your planned endurance sessions for the next 14 days appear in the Workout app on your Apple Watch. Moving or skipping a session updates them there."
+          }
+        }
+      }
+    },
+    "workoutSchedule.unsupported" : {
+      "comment" : "Settings: this iPhone can't schedule workouts in the Workout app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone kann keine Workouts an eine Apple Watch senden. Dafür brauchst du eine gekoppelte Apple Watch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone can't send workouts to an Apple Watch. You need a paired Apple Watch."
+          }
+        }
+      }
+    },
+    "workoutSchedule.denied" : {
+      "comment" : "Settings: the user didn't allow Enduva to schedule workouts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva darf keine Workouts planen. Erlaube es in der Einstellungen-App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enduva isn't allowed to schedule workouts. Allow it in the Settings app."
+          }
+        }
+      }
+    },
+    "workoutSchedule.openSettings" : {
+      "comment" : "Settings: button that opens the iOS Settings app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "workoutSchedule.failed" : {
+      "comment" : "Settings: the plan couldn't be read for the Apple Watch schedule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan konnte nicht geladen werden. Enduva versucht es beim nächsten Öffnen der App erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read your plan. Enduva tries again the next time you open the app."
+          }
+        }
+      }
+    },
+    "workoutSchedule.scheduled %lld" : {
+      "comment" : "Settings: how many planned workouts are in the Workout app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts in der Trainings-App: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts in the Workout app: %lld"
+          }
+        }
+      }
+    },
+    "workoutSchedule.skipped %lld" : {
+      "comment" : "Settings: planned sessions not sent because the Workout app doesn't support their sport or targets.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet, Sportart oder Vorgaben von der Trainings-App nicht unterstützt: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent, sport or targets not supported by the Workout app: %lld"
+          }
+        }
+      }
+    },
+    "combine.open" : {
+      "comment" : "Diary toolbar: opens the sheet to combine logged foods into a dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Gericht zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine into dish"
+          }
+        }
+      }
+    },
+    "combine.title" : {
+      "comment" : "Combine sheet title: pick the logged foods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebensmittel auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select foods"
+          }
+        }
+      }
+    },
+    "combine.select.footer" : {
+      "comment" : "Combine sheet: what selecting does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zwei oder mehr Einträge. Sie werden zu einem Gericht zusammengefasst, die Tagessumme bleibt gleich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select two or more entries. They become one dish; the day’s totals stay the same."
+          }
+        }
+      }
+    },
+    "combine.next" : {
+      "comment" : "Combine sheet: go on to naming the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
+    "combine.name.title" : {
+      "comment" : "Combine sheet, step two: name the dish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gericht benennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name the dish"
+          }
+        }
+      }
+    },
+    "combine.name" : {
+      "comment" : "Combine sheet: the dish's name field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des Gerichts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dish name"
+          }
+        }
+      }
+    },
+    "combine.name.footer" : {
+      "comment" : "Combine sheet: where the suggested name comes from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit KI-Einwilligung schlägt die KI den Namen vor, sonst die ersten Lebensmittel. Du kannst ihn ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With AI consent, the AI suggests the name, otherwise the first foods do. You can change it."
+          }
+        }
+      }
+    },
+    "combine.meal" : {
+      "comment" : "Combine sheet: the meal of the combined entry.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mahlzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meal"
+          }
+        }
+      }
+    },
+    "combine.foods" : {
+      "comment" : "Combine sheet: section listing the selected foods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingredients"
+          }
+        }
+      }
+    },
+    "combine.total" : {
+      "comment" : "Combine sheet: the selected foods' total energy.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "combine.save" : {
+      "comment" : "Combine sheet: create the dish and replace the entries.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combine"
+          }
+        }
+      }
+    },
+    "combine.failed" : {
+      "comment" : "Combine sheet: the combine was refused, e.g. an entry changed meanwhile.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Ein Eintrag hat sich vielleicht geändert; bitte erneut auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That didn’t work. An entry may have changed; please select again."
+          }
+        }
+      }
+    },
+    "profile.loadModel" : {
+      "comment" : "Profile: label for the active training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastungsmodell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.title" : {
+      "comment" : "Profile card: title of the training load model setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastungsmodell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.trimp" : {
+      "comment" : "Profile: Banister TRIMP^exp option.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP (Banisters TRIMP^exp)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP (Banister TRIMP^exp)"
+          }
+        }
+      }
+    },
+    "profile.loadModel.tss" : {
+      "comment" : "Profile: TSS-equivalent option.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSS (schwellenbasiert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSS (threshold-based)"
+          }
+        }
+      }
+    },
+    "profile.loadModel.hint" : {
+      "comment" : "Profile: explanation of TRIMP vs TSS and history recomputation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP gewichtet die Herzfrequenzreserve exponentiell (wie in HealthFit). TSS setzt eine Stunde an der Schwelle auf 100. Ein Wechsel berechnet deinen Verlauf neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP weights heart-rate reserve exponentially (as in HealthFit). TSS anchors one hour at threshold to 100. Switching recalculates your history."
+          }
+        }
+      }
+    },
+    "profile.loadModel.save" : {
+      "comment" : "Profile: save button for the training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsmodell speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save load model"
+          }
+        }
+      }
+    },
+    "profile.loadModel.saved" : {
+      "comment" : "Profile: confirmation after saving the training load model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert. Deine Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved. Your training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.title" : {
+      "comment" : "Thresholds settings: screen and card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsschwellen & Herzfrequenzzonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training thresholds & heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.intro" : {
+      "comment" : "Thresholds settings: introduction.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werden ab dem gewählten Datum für Trainingsbelastung und Herzfrequenzzonen genutzt. Leere Felder fallen auf frühere Einträge oder Schätzungen zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to score training load and heart-rate zones from the chosen date onwards. Empty fields fall back to earlier overrides or estimates."
+          }
+        }
+      }
+    },
+    "thresholds.open" : {
+      "comment" : "Profile: row opening the thresholds and heart-rate zones settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen & Herzfrequenzzonen bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit thresholds & heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.consentRequired" : {
+      "comment" : "Thresholds settings: health-data consent is off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten ist aus, daher werden deine Trainingsschwellen und Herzfrequenzzonen nicht angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health data processing is off, so your training thresholds and heart-rate zones aren't shown."
+          }
+        }
+      }
+    },
+    "thresholds.unavailable" : {
+      "comment" : "Thresholds settings: loading failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schwellen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds couldn't be loaded. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "thresholds.active %@" : {
+      "comment" : "Thresholds settings: active values card title with YYYY-MM-DD date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute aktiv (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active today (%@)"
+          }
+        }
+      }
+    },
+    "thresholds.edit.title" : {
+      "comment" : "Thresholds settings: override editor card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werte ab Datum setzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set override from date"
+          }
+        }
+      }
+    },
+    "thresholds.validFrom" : {
+      "comment" : "Thresholds settings: date picker label for override start date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid from"
+          }
+        }
+      }
+    },
+    "thresholds.field.hrMax" : {
+      "comment" : "Thresholds settings: max heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Herzfrequenz (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max heart rate (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.hrRest" : {
+      "comment" : "Thresholds settings: resting heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhepuls (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.lthr" : {
+      "comment" : "Thresholds settings: lactate threshold heart rate input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellenherzfrequenz / LTHR (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threshold heart rate / LTHR (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.field.pace" : {
+      "comment" : "Thresholds settings: running threshold pace input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lauf-Schwellen-Pace (mm:ss /km)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running threshold pace (mm:ss /km)"
+          }
+        }
+      }
+    },
+    "thresholds.field.css" : {
+      "comment" : "Thresholds settings: critical swim speed input label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kritische Schwimmgeschwindigkeit / CSS (mm:ss /100 m)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical swim speed / CSS (mm:ss /100 m)"
+          }
+        }
+      }
+    },
+    "thresholds.zones.title" : {
+      "comment" : "Thresholds settings: custom heart-rate zone boundaries section title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Herzfrequenzzonen-Grenzen (bpm)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom heart-rate zone boundaries (bpm)"
+          }
+        }
+      }
+    },
+    "thresholds.zones.hint" : {
+      "comment" : "Thresholds settings: instructions for custom four-boundary bpm split.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trage vier aufsteigende Grenzen in bpm ein. Entferne alle manuellen Zonengrenzen, um wieder Apple Health oder die Schätzung zu verwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter four increasing boundaries in bpm. Remove all manual zone boundaries to use Apple Health or the estimate again."
+          }
+        }
+      }
+    },
+    "thresholds.zones.label" : {
+      "comment" : "Thresholds settings: active heart-rate zones row label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzzonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate zones"
+          }
+        }
+      }
+    },
+    "thresholds.source.apple" : {
+      "comment" : "Thresholds settings: badge for the apple heart-rate zone source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "thresholds.source.manual" : {
+      "comment" : "Thresholds settings: badge for the manual heart-rate zone source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
+    "thresholds.source.derived" : {
+      "comment" : "Thresholds settings: badge for the derived heart-rate zone source.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated"
+          }
+        }
+      }
+    },
+    "thresholds.save" : {
+      "comment" : "Thresholds settings: save button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save thresholds"
+          }
+        }
+      }
+    },
+    "thresholds.saved" : {
+      "comment" : "Thresholds settings: save confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen gespeichert. Die Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds saved. Training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.deleted" : {
+      "comment" : "Thresholds settings: delete confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag entfernt. Die Trainingsbelastung wird neu berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Override removed. Training load is recalculating."
+          }
+        }
+      }
+    },
+    "thresholds.invalid" : {
+      "comment" : "Thresholds settings: validation error.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Eingaben: Paces als mm:ss (z. B. 04:30), Herzfrequenzen im gültigen Bereich und entweder alle vier aufsteigenden Zonengrenzen oder keine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your inputs: paces as mm:ss (e.g. 04:30), heart rates in range, and either all four ascending zone boundaries or none."
+          }
+        }
+      }
+    },
+    "thresholds.saveError" : {
+      "comment" : "Thresholds settings: network or server error on save/delete.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schwellen konnten gerade nicht gespeichert werden. Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds couldn't be saved right now. Try again."
+          }
+        }
+      }
+    },
+    "thresholds.history.title" : {
+      "comment" : "Thresholds settings: dated overrides list title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einträge nach Datum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your overrides by date"
+          }
+        }
+      }
+    },
+    "thresholds.history.load" : {
+      "comment" : "Thresholds settings: button loading an existing override into the editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        }
+      }
+    },
+    "thresholds.history.delete" : {
+      "comment" : "Thresholds settings: button deleting a dated override.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "trainingLoad.chart.summary.trimp %@ %lld %lld %lld" : {
+      "comment" : "Training load chart VoiceOver summary under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am %1$@: Fitness %2$lld, Ermüdung %3$lld, Form %4$lld TRIMP"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On %1$@: fitness %2$lld, fatigue %3$lld, form %4$lld TRIMP"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly.unit %@" : {
+      "comment" : "Weekly load card eyebrow with active unit (TRIMP or TSS).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochenbelastung (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly load (%@)"
+          }
+        }
+      }
+    },
+    "trainingLoad.weekly.summary.trimp %@ %lld" : {
+      "comment" : "Weekly load chart VoiceOver summary under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche ab %1$@: %2$lld TRIMP"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week of %1$@: %2$lld TRIMP"
+          }
+        }
+      }
+    },
+    "trainingLoad.methods.text.trimp" : {
+      "comment" : "Training load methods card explanation under TRIMP^exp.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung in TRIMP (Banisters TRIMP^exp): Jede Minute zählt mit ihrer Herzfrequenzreserve, exponentiell gewichtet. Einheiten ohne Herzfrequenz rechnen RPE, Lauf-Pace oder Schwimmtempo auf dieselbe Skala um."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load is in TRIMP (Banister's TRIMP^exp): every minute counts its heart-rate reserve, weighted exponentially. Sessions without heart rate convert their RPE, running pace or swim speed to the same scale."
+          }
+        }
+      }
+    },
+    "trainingLoad.method.trimp" : {
+      "comment" : "Training load methods card: TRIMP^exp input description.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzreserve (Maximal- und Ruhepuls)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate reserve (max and resting heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.thresholds %@" : {
+      "comment" : "Activity detail training load card: thresholds used line.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwendete Schwellen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds used: %@"
+          }
+        }
+      }
+    },
+    "activity.load.unscored" : {
+      "comment" : "Activity detail training load card when no method could score the activity.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Trainingsbelastung — tippe auf Bearbeiten, um ein RPE einzutragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No training load — tap Edit to add a session RPE."
+          }
+        }
+      }
+    },
+    "activity.load.method.trimp" : {
+      "comment" : "Activity detail: TRIMP^exp method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP^exp (Herzfrequenz)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRIMP^exp (heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.method.hrtss" : {
+      "comment" : "Activity detail: hrTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hrTSS (Herzfrequenz)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hrTSS (heart rate)"
+          }
+        }
+      }
+    },
+    "activity.load.method.rtss" : {
+      "comment" : "Activity detail: rTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rTSS (Lauftempo)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rTSS (running pace)"
+          }
+        }
+      }
+    },
+    "activity.load.method.stss" : {
+      "comment" : "Activity detail: sTSS method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sTSS (Schwimmtempo)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sTSS (swim speed)"
+          }
+        }
+      }
+    },
+    "activity.load.method.srpe" : {
+      "comment" : "Activity detail: sRPE method label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sRPE (empfundene Anstrengung)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sRPE (perceived exertion)"
+          }
+        }
+      }
+    },
+    "activity.load.estimatedMark" : {
+      "comment" : "Activity detail: suffix marking an estimated threshold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(geschätzt)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(estimated)"
+          }
+        }
+      }
+    },
+    "thresholds.short.hrMax" : {
+      "comment" : "Short threshold name for max heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max-HF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "max HR"
+          }
+        }
+      }
+    },
+    "thresholds.short.hrRest" : {
+      "comment" : "Short threshold name for resting heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhepuls"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resting HR"
+          }
+        }
+      }
+    },
+    "thresholds.short.lthr" : {
+      "comment" : "Short threshold name for lactate threshold heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTHR"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTHR"
+          }
+        }
+      }
+    },
+    "thresholds.short.pace" : {
+      "comment" : "Short threshold name for running threshold pace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellen-Pace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "threshold pace"
+          }
+        }
+      }
+    },
+    "thresholds.short.css" : {
+      "comment" : "Short threshold name for critical swim speed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS"
           }
         }
       }

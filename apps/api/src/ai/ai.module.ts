@@ -7,6 +7,7 @@ import { STORAGE } from '../data-export/data-export.controller.js';
 import { supabaseStorage } from '../storage/storage.js';
 import { CoachController } from './coach/coach.controller.js';
 import { openAiModels } from './models.js';
+import { DishTitlesController } from './nutrition/dish-titles.controller.js';
 import { NutritionLabelScansController } from './nutrition/label-scans.controller.js';
 import { AiRecognitionsController } from './nutrition/recognitions.controller.js';
 import { mealPhotoUploadKey } from './nutrition/upload-token.js';
@@ -35,6 +36,7 @@ export class AiModule {
         PlanGenerationController,
         AiRecognitionsController,
         NutritionLabelScansController,
+        DishTitlesController,
         CoachController,
       ],
       providers: [
@@ -47,7 +49,7 @@ export class AiModule {
               : supabaseStorage(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY),
         },
         { provide: AI_MODELS, useValue: openAiModels(env) },
-        // Shared by routine and plan generation, one set per app instance.
+        // Shared by routine and plan generation and dish titles, one set per app instance.
         { provide: GENERATION_SLOTS, useFactory: () => new GenerationSlots() },
         { provide: AI_DAILY_QUOTA, useValue: env.AI_DAILY_QUOTA },
         { provide: AI_API_PUBLIC_URL, useValue: env.API_PUBLIC_URL },

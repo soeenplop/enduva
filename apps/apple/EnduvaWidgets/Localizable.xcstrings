@@ -102,6 +102,176 @@
           }
         }
       }
+    },
+    "widget.nutrition.carbs" : {
+      "comment" : "Nutrition widget: carbohydrates row (short).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KH"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbs"
+          }
+        }
+      }
+    },
+    "widget.nutrition.description" : {
+      "comment" : "Widget gallery: what the nutrition widget shows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalorien, Makros und Wasser aus dem heutigen Tagebuch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calories, macros and water from today's diary."
+          }
+        }
+      }
+    },
+    "widget.nutrition.empty" : {
+      "comment" : "Nutrition widget: nothing logged today yet, or the app hasn't been opened today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nichts erfasst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing logged yet"
+          }
+        }
+      }
+    },
+    "widget.nutrition.fat" : {
+      "comment" : "Nutrition widget: fat row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fat"
+          }
+        }
+      }
+    },
+    "widget.nutrition.kcalEaten" : {
+      "comment" : "Nutrition widget: below the kcal eaten today, when the target is unknown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal gegessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal eaten"
+          }
+        }
+      }
+    },
+    "widget.nutrition.kcalLeft" : {
+      "comment" : "Nutrition widget: below the number of kcal left of today's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal left"
+          }
+        }
+      }
+    },
+    "widget.nutrition.kcalOver" : {
+      "comment" : "Nutrition widget: below the number of kcal eaten beyond today's target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal zu viel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal over"
+          }
+        }
+      }
+    },
+    "widget.nutrition.name" : {
+      "comment" : "Widget gallery: the nutrition widget's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition today"
+          }
+        }
+      }
+    },
+    "widget.nutrition.protein" : {
+      "comment" : "Nutrition widget: protein row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eiweiß"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        }
+      }
+    },
+    "widget.nutrition.water" : {
+      "comment" : "Nutrition widget: water row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasser"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

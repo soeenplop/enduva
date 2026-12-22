@@ -5,7 +5,7 @@
 #   full      the change touches the shared setup (lockfile, root config, CI files) or the API's generation inputs
 #             (the generated TypeScript and Swift clients): no `--affected`, run everything
 #   apple     the Apple jobs read something that changed
-#   db        supabase-bootstrap: migrations, the db package or the immutability check changed
+#   db        supabase-bootstrap: the SQL (db/), the db package or the immutability check changed
 #   e2e_web   the web e2e (sign-in against the local Supabase stack and the built API)
 #   e2e_landing  the landing's reflow e2e
 #   image_<name>  images.yml: the image for deploy/Dockerfile target <name> (api, web, landing, tiles)
@@ -102,9 +102,9 @@ out+=(full=false)
 # compares, the tokens the Apple colors are generated from.
 flag apple touches apps/apple apps/api/openapi.json assets/brand/final \
   packages/ui/src/tokens.ts packages/ui/generate-apple-colors.mjs
-db() { affects @enduva/db || touches supabase packages/db tools/check-migrations-immutable.sh; }
+db() { affects @enduva/db || touches db packages/db tools/check-migrations-immutable.sh tools/storage-buckets.mjs; }
 flag db db
-web_e2e() { affects @enduva/web @enduva/api || touches supabase; }
+web_e2e() { affects @enduva/web @enduva/api @enduva/db || touches supabase db tools/storage-buckets.mjs; }
 flag e2e_web web_e2e
 # The landing build also copies the brand files from assets/brand/final/web.
 landing() { affects @enduva/landing || touches assets/brand/final/web; }

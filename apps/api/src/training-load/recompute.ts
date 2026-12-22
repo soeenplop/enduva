@@ -8,12 +8,13 @@ import { hasActiveConsent } from '../consent/consent.js';
 import { parseStream, STREAM_BUCKET, streamObjectPath } from '../activities/streams.js';
 import type { Storage } from '../storage/storage.js';
 import { refreshActivityLoad, requestRecompute } from './activity-load.js';
-import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { LOAD_RULES_VERSION, loadSettings, thresholdsOn, thresholdsVersion } from './thresholds.js';
 import { refreshWorkoutLoad } from './workout-load.js';
 
 // The recompute job (tasks 1.12b and 2.12, ADR-0006): drains `app.training_load_recompute`, which every load-changing
-// write fills (an activity, its stream, a workout, a threshold). Per user it refreshes the stale activity and workout
-// loads from the requested day on, then rewrites the daily series with CTL, ATL and TSB from that day to today.
+// write fills (an activity, its stream, a workout, a threshold, the load model or sex). Per user it refreshes the stale
+// activity and workout loads from the requested day on, then rewrites the daily series with CTL, ATL and TSB from that
+// day to today. One-off markers (`app.training_load_rebuild`, #699) rebuild a user's loads and series from the start.
 
 /** Users per run; the rest wait for the next. */
 const USERS_PER_RUN = 50;
@@ -100,13 +101,14 @@ async function refreshStale(
                l.thresholds_version
         from app.activities a left join app.activity_streams s on s.activity_id = a.id
           left join app.activity_load l on l.activity_id = a.id
-        where a.deleted_at is null and app.local_date(a.started_at, a.time_zone) >= ${from}::date`,
+        where a.deleted_at is null and app.local_date(a.started_at, a.time_zone) >= ${from}::date order by local_date, a.id`,
   );
+  const settings = await loadSettings(tx);
   const versions = new Map<string, string>();
   const thresholdVersionFor = async (localDate: string, fresh = false): Promise<string> => {
     const cached = fresh ? undefined : versions.get(localDate);
     if (cached !== undefined) return cached;
-    const version = thresholdsVersion(await thresholdsOn(tx, localDate));
+    const version = thresholdsVersion(await thresholdsOn(tx, localDate), settings);
     versions.set(localDate, version);
     return version;
   };
@@ -164,7 +166,9 @@ async function refreshStale(
   const { rows: workouts } = await tx.execute<{ id: string }>(
     sql`select w.id from app.workouts w left join app.workout_load l on l.workout_id = w.id
         where w.deleted_at is null and app.local_date(w.started_at, w.time_zone) >= ${from}::date
-          and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version)`,
+          and (l.workout_id is null or l.local_date is null or l.workout_version <> w.version
+               or l.load_model is distinct from ${settings.model}
+               or (${settings.model} = 'trimp' and ${from}::date = '-infinity'::date))`,
   );
   for (const { id } of workouts) await refreshWorkoutLoad(tx, id, false);
   return { deferredFrom };
@@ -349,9 +353,47 @@ export function backfillUserWorkoutLoads(
   });
 }
 
+/** The rebuild queue is hidden from workers predating its scoring rules during a rolling deploy. */
+async function declareLoadRules(tx: Transaction): Promise<void> {
+  await tx.execute(
+    sql`select set_config('enduva.load_rules_version', ${String(LOAD_RULES_VERSION)}, true), set_config('enduva.load_series_version', '2', true)`,
+  );
+}
+
 /**
- * One run of the job: first the users still to backfill, then the users with a pending recompute; a failing user keeps
- * their marker or request. Returns the users done.
+ * Works the rebuild marker of `userId` (#699, …_trimp_load_model migration) in its own transaction, then removes it:
+ * the load rules changed, so every activity and workout load is stale (`thresholds_version` and `workout_load.load_model`
+ * tell) and the series is rewritten from its first day. Re-checks the marker under the per-user feed lock, like the
+ * workout backfill. Without an active `health_data` consent it reads no health data and turns the marker into a request
+ * from the start, worked after a new grant. Working a user twice gives the same rows. Returns whether a marker was
+ * present and worked.
+ */
+export function rebuildUserLoads(
+  db: Database,
+  storage: Storage,
+  userId: string,
+  options?: RecomputeOptions,
+): Promise<boolean> {
+  return withWorkerTx(db, userId, async (tx) => {
+    await lockSyncFeed(tx);
+    await declareLoadRules(tx);
+    const { rows: markers } = await tx.execute(
+      sql`select 1 from app.training_load_rebuild where user_id = app.current_user_id()`,
+    );
+    if (markers.length === 0) return false;
+    if (await hasActiveConsent(tx, 'health_data')) {
+      await recomputeUserLoad(tx, storage, userId, options, '-infinity');
+    } else {
+      await requestRecompute(tx, '-infinity');
+    }
+    await tx.execute(sql`delete from app.training_load_rebuild where user_id = app.current_user_id()`);
+    return true;
+  });
+}
+
+/**
+ * One run of the job: first the users still to rebuild or backfill, then the users with a pending recompute; a failing
+ * user keeps their marker or request. Returns the users done.
  */
 export async function recomputePendingLoads(
   db: Database,
@@ -360,6 +402,17 @@ export async function recomputePendingLoads(
   options?: RecomputeOptions,
 ): Promise<number> {
   let done = 0;
+  const { rows: rebuild } = await withWorkerScanTx(db, async (tx) => {
+    await declareLoadRules(tx);
+    return tx.execute<{ user_id: string }>(sql`select user_id from app.training_load_rebuild limit ${USERS_PER_RUN}`);
+  });
+  for (const { user_id: userId } of rebuild) {
+    try {
+      if (await rebuildUserLoads(db, storage, userId, options)) done++;
+    } catch (error) {
+      onError(error);
+    }
+  }
   const { rows: backfill } = await withWorkerScanTx(db, (tx) =>
     tx.execute<{ user_id: string }>(sql`select user_id from app.workout_load_backfill limit ${USERS_PER_RUN}`),
   );

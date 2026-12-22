@@ -29,7 +29,7 @@ import Testing
         var activity = CoachActivityCard(
             activityId: UUID(), date: "2026-12-13", sport: .run, durationS: 2900, distanceM: 10_000,
             speedMps: 10_000 / 2900, rpe: 6)
-        #expect(CoachPlanFormat.facts(activity, locale: english) == "10.0 km · 48:20 · 4:50 /km · RPE 6")
+        #expect(CoachPlanFormat.facts(activity, locale: english) == "10.0 km · 48:20 · 4:50 min/km · RPE 6")
         activity.distanceM = nil
         activity.speedMps = nil
         activity.rpe = nil

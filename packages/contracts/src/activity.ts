@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { loadModelResponse } from './training-load.js';
+
 // Activities (task 1.1, 03-domain-model → Endurance). SI units throughout: seconds, metres, m/s, bpm, kcal.
 // `ActivityData` is the synced entity `activity` (ADR-0004): the whole state a sync upsert sends and a pull returns.
 
@@ -114,6 +116,10 @@ export const Activity = ActivitySummary.extend({
   /** Absent without heart-rate stream data (optional, not nullable: the Swift generator drops a nullable `$ref`). */
   get heartRateZones() {
     return HeartRateZoneDistribution.optional();
+  },
+  /** Per-activity training load transparency (#699): method, value, unit scale, estimate flag and thresholds used. */
+  get trainingLoad() {
+    return ActivityTrainingLoad.optional();
   },
 }).meta({ id: 'Activity' });
 export type Activity = z.output<typeof Activity>;
@@ -240,9 +246,38 @@ export const ActivityStreams = z
   .meta({ id: 'ActivityStreams' });
 export type ActivityStreams = z.output<typeof ActivityStreams>;
 
-// Heart-rate zone distribution and personal records (task 1.11).
+// Heart-rate zone distribution, training-load transparency and personal records (task 1.11, #699).
 
-export const heartRateZoneBases = ['hr_reserve', 'max_hr', 'observed_max_hr'] as const;
+export const ActivityLoadThreshold = z
+  .object({
+    key: z.string().meta({
+      description: 'Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`',
+    }),
+    value: z.number().meta({ description: 'Threshold value in SI units (bpm or m/s)' }),
+    isEstimate: z.boolean().meta({ description: 'True when auto-estimated or defaulted rather than user-set' }),
+  })
+  .meta({ id: 'ActivityLoadThreshold' });
+export type ActivityLoadThreshold = z.output<typeof ActivityLoadThreshold>;
+
+export const ActivityTrainingLoad = z
+  .object({
+    model: loadModelResponse,
+    value: z.number().min(0).nullable().meta({ description: 'Session load on `model`, or null when unscored' }),
+    method: z.string().nullable().meta({
+      description: 'Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored',
+    }),
+    intensityFactor: z.number().min(0).nullable(),
+    isEstimate: z.boolean().meta({
+      description: 'True when an estimated threshold, default resting HR or summary average went into `value`',
+    }),
+    thresholds: z.array(ActivityLoadThreshold).meta({
+      description: 'Thresholds that determined `value` (empty for `srpe_if` or when unscored)',
+    }),
+  })
+  .meta({ id: 'ActivityTrainingLoad' });
+export type ActivityTrainingLoad = z.output<typeof ActivityTrainingLoad>;
+
+export const heartRateZoneBases = ['custom', 'hr_reserve', 'max_hr', 'observed_max_hr'] as const;
 export const HeartRateZoneBasis = z.enum(heartRateZoneBases).meta({ id: 'HeartRateZoneBasis' });
 export type HeartRateZoneBasis = z.output<typeof HeartRateZoneBasis>;
 

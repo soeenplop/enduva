@@ -392,11 +392,23 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
 
     // Verify charts (Pace, Heart rate, Elevation — and NO Power chart!).
     const charts = page.getByRole('region', { name: 'Activity charts' });
-    await charts.getByRole('heading', { name: 'Pace' }).waitFor();
+    await charts.getByRole('heading', { name: 'Pace (min/km)' }).waitFor();
     await charts.getByRole('heading', { name: 'Heart rate' }).waitFor();
     await charts.getByRole('heading', { name: 'Elevation' }).waitFor();
     expect(await charts.getByRole('heading', { name: /Power/i }).count()).toBe(0);
     expect(await charts.locator('svg[role="img"]').count()).toBe(3);
+
+    const pace = charts.locator('svg[role="img"]').first();
+    const announcers = charts.locator('[aria-live="polite"]');
+    expect(await announcers.count()).toBe(3);
+    await pace.press('Home');
+    await expect.poll(async () => (await announcers.allTextContents()).filter(Boolean).length).toBe(1);
+    await expect.poll(() => charts.locator('[data-chart-crosshair]').count()).toBe(3);
+    await pace.press('ArrowRight');
+    await expect.poll(() => charts.locator('[data-chart-tooltip]').count()).toBe(3);
+    await charts.getByRole('button', { name: 'Zoom in streams' }).click();
+    await charts.getByRole('button', { name: 'Reset zoom' }).click();
+    await charts.getByRole('button', { name: 'Reset zoom' }).waitFor({ state: 'hidden' });
 
     // Verify heart-rate zone distribution card (5 zones + transparent basis label).
     const hrZones = page.getByRole('region', { name: 'Heart rate zones' });
@@ -540,7 +552,7 @@ describe.skipIf(stack === undefined)(`activity detail (local Supabase${stack ? '
         .toBe('ready');
 
       tileProxy.setMode('fail-tile');
-      await delayed.page.getByRole('button', { name: 'Zoom in' }).click();
+      await delayed.page.locator('[data-map-status]').getByRole('button', { name: 'Zoom in', exact: true }).click();
       await expect
         .poll(() => delayed.page.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 10_000 })
         .toBe('fallback');

@@ -2422,6 +2422,127 @@
         }
       }
     },
+    "/v1/summaries/weekly": {
+      "get": {
+        "operationId": "getWeeklySummary",
+        "summary": "Training and nutrition of a calendar week",
+        "description": "Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week",
+            "schema": {
+              "description": "A day of the week to summarise, from 2000-01-01 to 2100-12-31; the week starts on the user’s week-start day. Default: the last complete week",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "description": "A day of the week to summarise, from 2000-01-01 to 2100-12-31; the week starts on the user’s week-start day. Default: the last complete week"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week’s summary",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid week",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/vo2max": {
       "get": {
         "operationId": "getVo2maxTrend",
@@ -4183,6 +4304,7 @@
       "get": {
         "operationId": "listPlans",
         "summary": "The user’s training plans, newest start first",
+        "description": "Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.",
         "responses": {
           "200": {
             "description": "The plans",
@@ -4372,10 +4494,219 @@
         }
       }
     },
+    "/v1/plans/draft": {
+      "get": {
+        "operationId": "getPlanDraft",
+        "summary": "The generated plan waiting to be accepted or discarded",
+        "description": "An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.",
+        "responses": {
+          "200": {
+            "description": "The draft, if any",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPlanDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plans/{id}/accept": {
+      "post": {
+        "operationId": "acceptPlan",
+        "summary": "Accept a generated plan: the draft becomes `active`",
+        "description": "Idempotent: a plan already accepted is returned as it is.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The accepted plan with its sessions",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/plans/{id}": {
       "get": {
         "operationId": "getPlan",
         "summary": "A training plan with all its sessions",
+        "description": "A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.",
         "parameters": [
           {
             "in": "path",
@@ -4621,7 +4952,7 @@
       "delete": {
         "operationId": "deletePlan",
         "summary": "Delete a training plan with its sessions",
-        "description": "The activities and workouts that completed its sessions stay.",
+        "description": "The activities and workouts that completed its sessions stay. Also discards a draft.",
         "parameters": [
           {
             "in": "path",
@@ -4808,6 +5139,146 @@
           },
           "409": {
             "description": "`planned_session_limit`: the plan has 1,000 sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plans/{id}/adaptations": {
+      "post": {
+        "operationId": "adaptPlan",
+        "summary": "Adapt the current week of a training plan now",
+        "description": "Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The adaptation of the current week",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAdaptation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such plan",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`plan_not_active`: the plan isn’t `active`, or today is outside its range",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8545,6 +9016,114 @@
         }
       }
     },
+    "/v1/ai/nutrition/dish-titles": {
+      "post": {
+        "operationId": "suggestDishTitle",
+        "summary": "Suggest a name for a dish of the given foods",
+        "description": "One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DishTitleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The suggested name",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishTitleSuggestion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/nutrition/label-scans": {
       "post": {
         "operationId": "createNutritionLabelScan",
@@ -12028,6 +12607,144 @@
         }
       }
     },
+    "/v1/dishes/from-entries": {
+      "post": {
+        "operationId": "combineDiaryEntries",
+        "summary": "Combine logged foods into a dish",
+        "description": "In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CombineEntriesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The dish and the entry that replaces the combined ones",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CombineEntriesResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body, entries of different days, or an entry that can’t be combined",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`consent_required`: no active `health_data` consent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: an entry doesn’t exist (any more)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: an entry changed since the given version",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/dishes/{id}/portions": {
       "post": {
         "operationId": "logDishPortion",
@@ -14924,8 +15641,8 @@
     "/v1/ai/plan-generations": {
       "post": {
         "operationId": "generatePlan",
-        "summary": "Generate and save a training plan with AI",
-        "description": "A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
+        "summary": "Generate a training plan with AI, saved as a draft",
+        "description": "A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14938,7 +15655,7 @@
         },
         "responses": {
           "201": {
-            "description": "The saved plan with its sessions",
+            "description": "The saved draft with its sessions",
             "headers": {
               "Cache-Control": {
                 "description": "Always `no-store`",
@@ -19124,6 +19841,783 @@
           }
         }
       }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "operationId": "listAdminUsers",
+        "summary": "Admin: the users, newest first",
+        "description": "Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "The beginning of a user ID, or an exact email address (looked up at Auth, never returned)",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 254
+            },
+            "description": "The beginning of a user ID, or an exact email address (looked up at Auth, never returned)"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of users",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{id}/ai-quota": {
+      "put": {
+        "operationId": "setAdminUserAiQuota",
+        "summary": "Admin: set a user’s daily AI quota, or go back to the default",
+        "description": "Admins only. Applies to the user’s next AI request. Audited.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAiQuotaUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The user",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such user",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{id}/entitlement": {
+      "put": {
+        "operationId": "setAdminUserEntitlement",
+        "summary": "Admin: set a user’s manual entitlement",
+        "description": "Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminEntitlementUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The user",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body, or `validUntil` not in the future",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such user",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/feature-flags": {
+      "get": {
+        "operationId": "listFeatureFlags",
+        "summary": "Admin: the feature flags",
+        "description": "Admins only. Every known flag; one that was never set is off.",
+        "responses": {
+          "200": {
+            "description": "The flags",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureFlagList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/feature-flags/{key}": {
+      "put": {
+        "operationId": "setFeatureFlag",
+        "summary": "Admin: switch a feature flag",
+        "description": "Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "schema": {
+              "$ref": "#/components/schemas/FeatureFlagKey"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureFlagUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureFlag"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such flag",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/audit-log": {
+      "get": {
+        "operationId": "getAdminAuditLog",
+        "summary": "Admin: the latest admin actions",
+        "description": "Admins only. Who changed what and when, newest first.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`",
+                "schema": {
+                  "description": "Always `no-store`",
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuditLog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bad_request`: invalid query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: missing, invalid or revoked token or session. `device_revoked`: wipe local data",
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user is not an admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "string",
+                  "description": "Seconds to wait"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`database_unavailable` or `auth_unavailable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, e.g. `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19209,6 +20703,12 @@
             },
             "uniqueItems": true
           },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
+          },
+          "appleStatus": {
+            "$ref": "#/components/schemas/AppleDeviceStatus"
+          },
           "foodSearch": {
             "$ref": "#/components/schemas/FoodSearchPreferences"
           },
@@ -19224,6 +20724,26 @@
             "example": "Europe/Berlin",
             "type": "string",
             "maxLength": 64
+          },
+          "hrMaxFormula": {
+            "$ref": "#/components/schemas/HrMaxFormula"
+          },
+          "loadModel": {
+            "$ref": "#/components/schemas/LoadModel"
+          },
+          "clearFields": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "displayName",
+                "birthDate",
+                "sex",
+                "heightCm"
+              ]
+            }
           },
           "onboardingCompleted": {
             "type": "boolean",
@@ -19241,6 +20761,50 @@
           "weight_loss",
           "general_fitness"
         ]
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "metric",
+              "imperial"
+            ]
+          },
+          "waterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "weekStart",
+          "units",
+          "waterMl"
+        ],
+        "additionalProperties": false
+      },
+      "AppleDeviceStatus": {
+        "type": "object",
+        "properties": {
+          "healthRequested": {
+            "type": "boolean"
+          },
+          "workoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "healthRequested",
+          "workoutEnabled"
+        ],
+        "additionalProperties": false
       },
       "FoodSearchPreferences": {
         "type": "object",
@@ -19263,6 +20827,26 @@
           "retailers"
         ],
         "additionalProperties": false
+      },
+      "HrMaxFormula": {
+        "type": "string",
+        "enum": [
+          "nes",
+          "tanaka",
+          "robergs",
+          "haskell",
+          "londeree",
+          "miller",
+          "wohlfart",
+          "observed"
+        ]
+      },
+      "LoadModel": {
+        "type": "string",
+        "enum": [
+          "trimp",
+          "tss"
+        ]
       },
       "AccountDeletion": {
         "type": "object",
@@ -19407,9 +20991,54 @@
             ],
             "minimum": 0.2,
             "maximum": 3
+          },
+          "hrZoneBoundaries": {
+            "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 250
+            }
+          },
+          "restingDays": {
+            "minItems": 1,
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestingHeartRateDay"
+            }
+          },
+          "appleHealth": {
+            "type": "boolean",
+            "description": "Sync Apple Health zone boundaries or daily resting heart rate, preserving manual overrides"
           }
         },
         "additionalProperties": false
+      },
+      "RestingHeartRateDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 150
+          }
+        },
+        "required": [
+          "date",
+          "bpm"
+        ]
       },
       "BodyMetricKind": {
         "type": "string",
@@ -20477,6 +22106,26 @@
         ],
         "description": "What one serving is; clients translate it"
       },
+      "DishTitleRequest": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "The foods’ names, the only thing sent to the AI provider"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "additionalProperties": false
+      },
       "DiaryFoodSource": {
         "type": "string",
         "enum": [
@@ -20689,6 +22338,55 @@
           "cookedOn"
         ],
         "additionalProperties": false
+      },
+      "CombineEntriesRequest": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "minItems": 2,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The version the client has"
+                }
+              },
+              "required": [
+                "id",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Two or more live entries of one day, each a food or a named amount (not a dish portion), in the order the dish lists them"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The dish’s name"
+          },
+          "meal": {
+            "description": "The meal of the entry that replaces them",
+            "$ref": "#/components/schemas/DiaryMeal"
+          }
+        },
+        "required": [
+          "entries",
+          "name",
+          "meal"
+        ],
+        "additionalProperties": false,
+        "description": "Combine logged foods into a dish that replaces them"
       },
       "DishPortionRequest": {
         "type": "object",
@@ -21438,6 +23136,68 @@
         ],
         "additionalProperties": false
       },
+      "AdminAiQuotaUpdate": {
+        "type": "object",
+        "properties": {
+          "dailyQuota": {
+            "description": "AI calls in any 24 hours; null: back to the default",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "dailyQuota"
+        ],
+        "additionalProperties": false
+      },
+      "AdminEntitlementUpdate": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "free",
+              "premium"
+            ]
+          },
+          "validUntil": {
+            "description": "When it ends, in the future; null: open-ended",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "tier",
+          "validUntil"
+        ],
+        "additionalProperties": false
+      },
+      "FeatureFlagKey": {
+        "type": "string",
+        "enum": [
+          "ai_kill_switch"
+        ]
+      },
+      "FeatureFlagUpdate": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "ActivitySource": {
         "type": "string",
         "enum": [
@@ -21975,7 +23735,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
+            "description": "Stable error code: bad_request, unauthorized, device_revoked, apple_grant_invalid, hevy_key_invalid, captcha_failed, link_code_invalid, forbidden, consent_required, ai_consent_required, not_found, method_not_allowed, request_timeout, apple_not_linked, apple_account_mismatch, consent_version_outdated, privacy_zone_limit, device_limit, hevy_not_connected, hevy_routine_limit, already_exists, planned_session_limit, planned_session_completed, plan_not_active, recognition_not_answerable, dish_portion_exceeds_remainder, coach_change_conflict, sync_cursor_expired, precondition_failed, payload_too_large, unsupported_media_type, precondition_required, rate_limited, ai_quota_exceeded, internal_error, database_unavailable, apple_unavailable, auth_unavailable, storage_unavailable, privacy_log_unavailable, contact_unavailable, ai_unavailable, ai_output_invalid, hevy_unavailable, device_link_unavailable, food_source_unavailable"
           },
           "detail": {
             "type": "string"
@@ -22038,6 +23798,12 @@
               "$ref": "#/components/schemas/ProfileGoal"
             }
           },
+          "preferences": {
+            "$ref": "#/components/schemas/PreferencesOutput"
+          },
+          "appleStatus": {
+            "$ref": "#/components/schemas/AppleDeviceStatusOutput"
+          },
           "foodSearch": {
             "$ref": "#/components/schemas/FoodSearchPreferencesOutput"
           },
@@ -22055,6 +23821,13 @@
           "timeZone": {
             "type": "string",
             "description": "IANA time zone, as ICU's canonical ID"
+          },
+          "hrMaxFormula": {
+            "type": "string"
+          },
+          "loadModel": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
           },
           "role": {
             "type": "string",
@@ -22087,6 +23860,7 @@
           "locale",
           "localeChosen",
           "timeZone",
+          "loadModel",
           "role",
           "onboardingCompletedAt",
           "version"
@@ -22456,6 +24230,20 @@
                 ],
                 "minimum": 0.2,
                 "maximum": 3
+              },
+              "hrZoneBoundaries": {
+                "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+                "minItems": 4,
+                "maxItems": 4,
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number",
+                  "minimum": 30,
+                  "maximum": 250
+                }
               }
             },
             "required": [
@@ -22463,7 +24251,8 @@
               "hrRest",
               "lthr",
               "thresholdSpeedMps",
-              "cssMps"
+              "cssMps",
+              "hrZoneBoundaries"
             ]
           },
           "estimated": {
@@ -22549,6 +24338,20 @@
             ],
             "minimum": 0.2,
             "maximum": 3
+          },
+          "hrZoneBoundaries": {
+            "description": "Four ascending heart-rate boundaries in bpm splitting zones 1–5 ([Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5]); null when derived from HRmax and resting HR",
+            "minItems": 4,
+            "maxItems": 4,
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 250
+            }
           }
         },
         "required": [
@@ -22557,7 +24360,8 @@
           "hrRest",
           "lthr",
           "thresholdSpeedMps",
-          "cssMps"
+          "cssMps",
+          "hrZoneBoundaries"
         ]
       },
       "TrainingLoad": {
@@ -22572,11 +24376,20 @@
           },
           "pending": {
             "type": "boolean"
+          },
+          "model": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+          },
+          "formBands": {
+            "$ref": "#/components/schemas/FormBands"
           }
         },
         "required": [
           "days",
-          "pending"
+          "pending",
+          "model",
+          "formBands"
         ]
       },
       "TrainingLoadDay": {
@@ -22606,6 +24419,348 @@
           "ctl",
           "atl",
           "tsb"
+        ]
+      },
+      "FormBands": {
+        "type": "object",
+        "properties": {
+          "fresh": {
+            "type": "number",
+            "description": "TSB above this reads as fresh"
+          },
+          "fatigued": {
+            "type": "number",
+            "description": "TSB below this reads as fatigued; balanced in between"
+          }
+        },
+        "required": [
+          "fresh",
+          "fatigued"
+        ],
+        "description": "How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)"
+      },
+      "WeeklySummary": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "weekEnd": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "training": {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "description": "The week’s planned training sessions of the user’s plans; null without any",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "planned": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "done": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "open": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completionPercent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "planned",
+                  "done",
+                  "skipped",
+                  "open",
+                  "completionPercent"
+                ]
+              },
+              "sessions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Endurance activities and strength workouts"
+              },
+              "trainingDays": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "description": "The week’s days with at least one activity or finished strength workout, ascending"
+              },
+              "durationS": {
+                "type": "number",
+                "minimum": 0
+              },
+              "distanceM": {
+                "type": "number",
+                "minimum": 0
+              },
+              "load": {
+                "description": "Sum of the scored sessions’ load, on `loadModel`",
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "loadModel": {
+                "type": "string",
+                "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+              },
+              "unscoredSessions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "averageRpe": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 10
+              },
+              "rpeRatings": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "sports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sport": {
+                      "type": "string",
+                      "description": "Activity sport: run, ride, hike, swim_pool, swim_open_water, other"
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "durationS": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "distanceM": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "sport",
+                    "sessions",
+                    "durationS",
+                    "distanceM"
+                  ]
+                },
+                "description": "Endurance volume per sport, most time first"
+              },
+              "strength": {
+                "type": "object",
+                "properties": {
+                  "workouts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "durationS": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "workingSets": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "volumeKg": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "workouts",
+                  "durationS",
+                  "workingSets",
+                  "volumeKg"
+                ]
+              },
+              "fitness": {
+                "description": "Fitness (CTL) and form (TSB) at the end of the week; the change is over the week",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ctl": {
+                    "type": "number"
+                  },
+                  "ctlChange": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "tsb": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "ctl",
+                  "ctlChange",
+                  "tsb"
+                ]
+              }
+            },
+            "required": [
+              "plan",
+              "sessions",
+              "trainingDays",
+              "durationS",
+              "distanceM",
+              "load",
+              "loadModel",
+              "unscoredSessions",
+              "averageRpe",
+              "rpeRatings",
+              "sports",
+              "strength",
+              "fitness"
+            ]
+          },
+          "nutrition": {
+            "type": "object",
+            "properties": {
+              "daysLogged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "averageIntake": {
+                "description": "Mean per logged day",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kcal": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "proteinG": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "carbsG": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "fatG": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "kcal",
+                  "proteinG",
+                  "carbsG",
+                  "fatG"
+                ]
+              },
+              "averageTarget": {
+                "description": "Mean target over the logged days that have one",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kcal": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "proteinG": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "carbsG": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "fatG": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "kcal",
+                  "proteinG",
+                  "carbsG",
+                  "fatG"
+                ]
+              },
+              "daysWithTarget": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "daysOnTarget": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Logged days with energy within 10 % of the target"
+              }
+            },
+            "required": [
+              "daysLogged",
+              "averageIntake",
+              "averageTarget",
+              "daysWithTarget",
+              "daysOnTarget"
+            ]
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What stands out, most important first: plan_complete, plan_missed, no_training, high_rpe, kcal_on_target, kcal_above_target, kcal_below_target, protein_low, few_days_logged, no_nutrition"
+          }
+        },
+        "required": [
+          "weekStart",
+          "weekEnd",
+          "complete",
+          "training",
+          "nutrition",
+          "highlights"
         ]
       },
       "Vo2maxTrend": {
@@ -22962,7 +25117,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Known values: `active`, `completed`, `archived`"
+            "description": "Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`"
           },
           "source": {
             "type": "string",
@@ -23041,7 +25196,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Known values: `active`, `completed`, `archived`"
+            "description": "Known values: `draft` (a generated plan not accepted yet; only the draft endpoints serve it), `active`, `completed`, `archived`"
           },
           "source": {
             "type": "string",
@@ -23087,6 +25242,10 @@
               "$ref": "#/components/schemas/PlannedSession"
             },
             "description": "By day, then order"
+          },
+          "adaptation": {
+            "description": "The latest weekly adaptation, if any; only with an active `health_data` consent",
+            "$ref": "#/components/schemas/PlanAdaptation"
           }
         },
         "required": [
@@ -23560,6 +25719,158 @@
         ],
         "description": "What a session aims for"
       },
+      "PlanAdaptation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The first day of the plan week it adapts (7-day blocks from the plan’s start)"
+          },
+          "status": {
+            "type": "string",
+            "description": "Known values: `pending` (waiting for the worker), `applied` (sessions eased), `unchanged` (nothing called for a change), `skipped` (no health-data consent when it ran), `failed`"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "Known values: `scheduled` (the weekly run), `manual` (the user asked)"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why the week was eased. Known values: `missed_week` (under a quarter of the past week done), `low_completion` (under 60 %), `high_rpe` (average RPE 8 or more), `high_fatigue` (form, TSB, far below zero). A low-confidence load series never is one"
+          },
+          "volumePercent": {
+            "description": "The share of the planned volume kept; null until decided",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxZone": {
+            "description": "The highest heart-rate zone the week targets; null for no cap",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "summary": {
+            "description": "A short AI explanation in the user’s language, if any",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanAdaptationChange"
+            },
+            "description": "The eased sessions, by day"
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "planId",
+          "weekStart",
+          "status",
+          "trigger",
+          "reasons",
+          "volumePercent",
+          "maxZone",
+          "summary",
+          "changes",
+          "prompt",
+          "model",
+          "requestedAt",
+          "completedAt"
+        ]
+      },
+      "PlanAdaptationChange": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "before": {
+            "$ref": "#/components/schemas/SessionTargetsView"
+          },
+          "after": {
+            "$ref": "#/components/schemas/SessionTargetsView"
+          }
+        },
+        "required": [
+          "sessionId",
+          "date",
+          "title",
+          "before",
+          "after"
+        ]
+      },
+      "TrainingPlanDraft": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "description": "The newest draft of the last 7 days; left out without one. An older draft is stale and replaced by the next generation",
+            "$ref": "#/components/schemas/TrainingPlanDetail"
+          }
+        }
+      },
       "PlannedSessionList": {
         "type": "object",
         "properties": {
@@ -23606,13 +25917,6 @@
               "number",
               "null"
             ]
-          },
-          "trainingSessions": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: always 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
           },
           "activeEnergy": {
             "description": "The measured active energy when the goal’s activity source is `measure`; left out otherwise",
@@ -23670,27 +25974,6 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Estimated from BMR and activity level, or resting energy (BMR fallback) plus credited activity. Without activity data the measured mode uses the resting basis × 1.2."
-          },
-          "baseKcal": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: `totalKcal − trainingKcalAdded`. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "trainingKcal": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: the measured average active energy per day when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "trainingKcalAdded": {
-            "deprecated": true,
-            "description": "Deprecated (#496), for app versions before it: the credited measured active energy when the goal measures, otherwise 0. Optional since #515 so new app builds stop requiring it; still sent until the installed apps no longer need it, then removed",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
           },
           "proteinG": {
             "type": "integer",
@@ -24629,6 +26912,9 @@
           },
           "heartRateZones": {
             "$ref": "#/components/schemas/HeartRateZoneDistribution"
+          },
+          "trainingLoad": {
+            "$ref": "#/components/schemas/ActivityTrainingLoad"
           }
         },
         "required": [
@@ -24831,6 +27117,7 @@
       "HeartRateZoneBasis": {
         "type": "string",
         "enum": [
+          "custom",
           "hr_reserve",
           "max_hr",
           "observed_max_hr"
@@ -24874,6 +27161,78 @@
           "maxBpm",
           "seconds",
           "share"
+        ]
+      },
+      "ActivityTrainingLoad": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit"
+          },
+          "value": {
+            "description": "Session load on `model`, or null when unscored",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "method": {
+            "description": "Method used: `trimp`, `hrtss`, `rtss`, `stss` or `srpe_if`; null when unscored",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intensityFactor": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "description": "True when an estimated threshold, default resting HR or summary average went into `value`"
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityLoadThreshold"
+            },
+            "description": "Thresholds that determined `value` (empty for `srpe_if` or when unscored)"
+          }
+        },
+        "required": [
+          "model",
+          "value",
+          "method",
+          "intensityFactor",
+          "isEstimate",
+          "thresholds"
+        ]
+      },
+      "ActivityLoadThreshold": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Threshold key: `hrMax`, `hrRest`, `lthr`, `thresholdSpeedMps` or `cssMps`"
+          },
+          "value": {
+            "type": "number",
+            "description": "Threshold value in SI units (bpm or m/s)"
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "description": "True when auto-estimated or defaulted rather than user-set"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "isEstimate"
         ]
       },
       "ActivityAnalysis": {
@@ -25450,6 +27809,29 @@
           "servings",
           "origin"
         ]
+      },
+      "DishTitleSuggestion": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "fallback"
+            ],
+            "description": "`ai`: the model suggested it. `fallback`: the first food names, when AI is off, not consented, over quota or failed"
+          }
+        },
+        "required": [
+          "title",
+          "source"
+        ],
+        "description": "A suggested dish name; the user can edit it before saving"
       },
       "NutritionLabelScanUpload": {
         "type": "object",
@@ -26212,6 +28594,25 @@
           "servings",
           "totalGrams",
           "nutrients"
+        ]
+      },
+      "CombineEntriesResult": {
+        "type": "object",
+        "properties": {
+          "dish": {
+            "additionalProperties": false,
+            "description": "The new dish, eaten whole",
+            "$ref": "#/components/schemas/Dish"
+          },
+          "entry": {
+            "additionalProperties": false,
+            "description": "The entry that replaces the combined ones",
+            "$ref": "#/components/schemas/DiaryEntry"
+          }
+        },
+        "required": [
+          "dish",
+          "entry"
         ]
       },
       "DishPortionResult": {
@@ -29738,6 +32139,319 @@
           "records",
           "nextPage",
           "cursor"
+        ]
+      },
+      "AdminUserList": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUser"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Users matching the query"
+          },
+          "defaultAiQuota": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "AI calls per user in any 24 hours without an override"
+          }
+        },
+        "required": [
+          "users",
+          "total",
+          "defaultAiQuota"
+        ]
+      },
+      "AdminUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "lastActiveAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Approximate: the latest of the profile change, a device’s last request and the last AI call"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "deletionRequested": {
+            "type": "boolean"
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "health_data",
+                "ai_nutrition",
+                "ai_coach"
+              ]
+            },
+            "description": "The active consents"
+          },
+          "aiCalls24h": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "AI calls in the last 24 hours (what the quota counts)"
+          },
+          "aiCalls30d": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "aiTokens30d": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "aiQuota": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The AI calls the user may make in any 24 hours"
+          },
+          "aiQuotaOverride": {
+            "description": "Set by an admin; null: the default applies",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "free",
+              "premium"
+            ],
+            "description": "The best active entitlement; `free` without one"
+          },
+          "manualEntitlement": {
+            "description": "The entitlement set by an admin, if any",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "tier": {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "premium"
+                ]
+              },
+              "validUntil": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "tier",
+              "validUntil"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "lastActiveAt",
+          "role",
+          "locale",
+          "deletionRequested",
+          "suspended",
+          "consents",
+          "aiCalls24h",
+          "aiCalls30d",
+          "aiTokens30d",
+          "aiQuota",
+          "aiQuotaOverride",
+          "tier",
+          "manualEntitlement"
+        ]
+      },
+      "FeatureFlagList": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureFlag"
+            }
+          }
+        },
+        "required": [
+          "flags"
+        ]
+      },
+      "FeatureFlag": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/FeatureFlagKey"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "Null: never set, so off",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "key",
+          "enabled",
+          "updatedAt"
+        ]
+      },
+      "AdminAuditLog": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditEntry"
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      },
+      "AdminAuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "ai_quota_set",
+              "ai_quota_cleared",
+              "entitlement_set",
+              "feature_flag_set"
+            ]
+          },
+          "targetUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "details": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The new values, and the previous ones"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "actorId",
+          "action",
+          "targetUserId",
+          "details"
+        ]
+      },
+      "PreferencesOutput": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "metric",
+              "imperial"
+            ]
+          },
+          "waterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "weekStart",
+          "units",
+          "waterMl"
+        ]
+      },
+      "AppleDeviceStatusOutput": {
+        "type": "object",
+        "properties": {
+          "healthRequested": {
+            "type": "boolean"
+          },
+          "workoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "healthRequested",
+          "workoutEnabled"
         ]
       },
       "FoodSearchPreferencesOutput": {

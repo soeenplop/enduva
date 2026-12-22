@@ -13,7 +13,7 @@ import { DATABASE } from '../../db/database.js';
 import { type IdentifiedRequest, OwnTransactions, withRequestUser } from '../../db/request-transaction.js';
 import { ProblemException } from '../../problem/problem.js';
 import type { Storage } from '../../storage/storage.js';
-import { aiEgressAllowed } from '../egress.js';
+import { aiEgressAllowed, assertAiSwitchedOn } from '../egress.js';
 import { AI_FEATURES } from '../features.js';
 import type { ModelRegistry } from '../models.js';
 import { nutritionLabelPrompt } from '../prompts/nutrition-label.js';
@@ -22,12 +22,17 @@ import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { lockAiQuota, withinQuota } from '../usage.js';
 import { stripImageMetadata } from './image-metadata.js';
 import { labelPhotoPath, labelResult } from './label.js';
-import { MEAL_PHOTO_BUCKET, MEAL_PHOTO_TYPES, sniffImage } from './recognition.js';
+import { labelScanLock, MEAL_PHOTO_BUCKET, MEAL_PHOTO_TYPES, sniffImage } from './recognition.js';
 
 /** Scans per client IP and minute, on top of the per-user daily AI quota. */
 const SCANS_PER_MINUTE = 10;
 /** Scans in flight per API instance: each holds a pooled connection for the model call (see routine generation). */
 const MAX_CONCURRENT_SCANS = 3;
+/**
+ * Longest a label read holds its photo's lock (quota wait, download and the call with its retry): the sweep skips a
+ * locked photo, so this bound keeps its removal within the privacy policy's 4 hours (#590).
+ */
+const LABEL_READ_TX_TIMEOUT_MS = 5 * 60_000;
 
 type Claims = NonNullable<IdentifiedRequest['claims']>;
 
@@ -35,8 +40,8 @@ type Claims = NonNullable<IdentifiedRequest['claims']>;
  * Nutrition label scans (#472): a photo of a nutrition facts table pre-fills the custom-food form. The photo takes the
  * 3.8a path (a signed upload into `meal-photos/<user_id>/labels/<id>`, metadata stripped, sent once through the egress gate
  * on the vision model, counted against the quota), but the read is synchronous like routine generation: the user
- * waits on the form. The photo is deleted right after the read, whatever its outcome; the hourly sweep removes one
- * that was never read. Nothing is stored: the client saves the custom food through the custom-food API.
+ * waits on the form. The photo is deleted right after the read, whatever its outcome; the meal photo sweep removes
+ * one that was never read. Nothing is stored: the client saves the custom food through the custom-food API.
  */
 @Controller('ai/nutrition/label-scans')
 export class NutritionLabelScansController {
@@ -79,12 +84,13 @@ export class NutritionLabelScansController {
     const path = labelPhotoPath(claims.sub, id);
     try {
       const result = await withRequestUser(this.db, claims, async (tx) => {
+        // A bounded claim: the sweep skips a photo while this lock is held, and still meets the retention deadline.
+        await tx.execute(sql`select set_config('transaction_timeout', ${`${LABEL_READ_TX_TIMEOUT_MS}ms`}, true)`);
         const { rows } = await tx.execute<{ locked: boolean }>(
-          sql`select pg_try_advisory_xact_lock(
-                hashtextextended('nutrition_label_scan:' || app.current_user_id()::text || ':' || ${id}::uuid::text, 0)
-              ) as locked`,
+          sql`select pg_try_advisory_xact_lock(${labelScanLock(claims.sub, id)}) as locked`,
         );
         if (!rows[0]!.locked) throw new ProblemException('rate_limited');
+        // The sweep may have removed a photo past retention just before; the read then answers `not_found`.
 
         try {
           // A provider failure still commits the usage recorded by runPrompt.
@@ -157,6 +163,7 @@ export class NutritionLabelScansController {
 
   /** Both consents the egress needs, and room in today's quota. */
   private async assertCallable(tx: Transaction): Promise<void> {
+    await assertAiSwitchedOn(tx);
     await assertHealthDataConsent(tx);
     if (!(await hasActiveConsent(tx, AI_FEATURES.nutrition_recognition.purpose)))
       throw new ProblemException('ai_consent_required');

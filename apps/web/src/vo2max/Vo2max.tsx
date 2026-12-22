@@ -1,6 +1,7 @@
 import type { Vo2maxTrend } from '@enduva/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ChartRangeSelector, InteractiveLineChart } from '../charts';
 import { useState } from 'react';
 import { type Day, dayDate } from '../activities/time';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
@@ -12,11 +13,12 @@ import { vo2maxChart } from './model';
 
 const CHART: Box = { width: 640, height: 160, left: 40, right: 12, top: 10, bottom: 24 };
 const COLOR = 'var(--enduva-color-primary)';
-const axisLabel = { fontSize: 11, fill: 'var(--enduva-color-muted)' } as const;
 
 const rangeName: Record<LoadRange, () => string> = {
+  '7d': m.chart_range_7d,
+  '30d': m.chart_range_30d,
+  '90d': m.chart_range_90d,
   '6w': m.load_range_6w,
-  '3m': m.load_range_3m,
   '1y': m.load_range_1y,
 };
 
@@ -36,19 +38,12 @@ export function Vo2maxSection({ userId, today }: Readonly<{ userId: string; toda
           {m.vo2max_title()}
         </h2>
         {data !== 'consent_required' && (
-          <div role="group" aria-label={m.load_range()} className="flex gap-1">
-            {ranges.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={r === range}
-                onClick={() => setRange(r)}
-                className="min-h-11 rounded-md border border-border px-3 text-label font-semibold aria-pressed:bg-primary aria-pressed:text-on-primary"
-              >
-                {rangeName[r]()}
-              </button>
-            ))}
-          </div>
+          <ChartRangeSelector
+            label={m.load_range()}
+            options={ranges.map((value) => ({ value, label: rangeName[value]() }))}
+            value={range}
+            onChange={setRange}
+          />
         )}
       </div>
       {data === 'consent_required' ? (
@@ -85,50 +80,39 @@ export function Vo2maxPanel({ trend, from, to }: Readonly<{ trend: Vo2maxTrend; 
           {last.estimate && <span className="ml-1 text-small font-normal text-muted">{m.vo2max_estimate_mark()}</span>}
         </dd>
       </dl>
-      <svg
-        viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-        role="img"
-        aria-label={m.vo2max_chart_aria({
+      <InteractiveLineChart
+        key={from}
+        ariaLabel={m.vo2max_chart_aria({
           count: String(chart.points.length),
           value: number.format(last.value),
           date: short.format(dayDate(last.date)),
         })}
-        className="h-40 w-full"
-      >
-        {chart.yTicks.map((tick) => (
-          <g key={tick.value}>
-            <line
-              x1={CHART.left}
-              x2={CHART.width - CHART.right}
-              y1={tick.y}
-              y2={tick.y}
-              stroke="var(--enduva-color-border)"
-              strokeDasharray="3 3"
-            />
-            <text x={CHART.left - 6} y={tick.y + 4} textAnchor="end" {...axisLabel}>
-              {number.format(tick.value)}
-            </text>
-          </g>
-        ))}
-        <path d={chart.path} fill="none" stroke={COLOR} strokeWidth="1.5" strokeOpacity="0.5" />
-        {chart.points.map((p) => (
-          <circle
-            key={p.date}
-            cx={p.x}
-            cy={p.y}
-            r="3.5"
-            fill={p.estimate ? 'var(--enduva-color-surface)' : COLOR}
-            stroke={COLOR}
-            strokeWidth="1.5"
-          />
-        ))}
-        <text x={CHART.left} y={CHART.height - 6} {...axisLabel}>
-          {short.format(dayDate(from))}
-        </text>
-        <text x={CHART.width - CHART.right} y={CHART.height - 6} textAnchor="end" {...axisLabel}>
-          {short.format(dayDate(to))}
-        </text>
-      </svg>
+        series={[
+          {
+            id: 'vo2max',
+            label: m.vo2max_title(),
+            color: COLOR,
+            showPoints: true,
+            pointRadius: 3.5,
+            points: chart.points.map((p) => ({
+              x: Date.parse(p.date),
+              y: p.value,
+              hollow: p.estimate,
+              formattedValue: number.format(p.value) + (p.estimate ? ' ' + m.vo2max_estimate_mark() : ''),
+            })),
+          },
+        ]}
+        xDomain={[Date.parse(from), Date.parse(to)]}
+        yDomain={[Math.min(...chart.yTicks.map((t) => t.value)), Math.max(...chart.yTicks.map((t) => t.value))]}
+        yTicks={chart.yTicks.map((t) => t.value)}
+        xTicks={[
+          { value: Date.parse(from), label: short.format(dayDate(from)), anchor: 'start' },
+          { value: Date.parse(to), label: short.format(dayDate(to)), anchor: 'end' },
+        ]}
+        formatYTick={(v) => number.format(v)}
+        formatTooltipHeading={(v) => short.format(v)}
+      />
+
       <ul className="flex flex-wrap gap-x-6 gap-y-1 text-small text-muted">
         <li className="flex items-center gap-2">
           <span

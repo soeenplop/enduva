@@ -1,10 +1,15 @@
 // The training-load block of an AI context (#518): CTL/ATL/TSB on a day and its trend, VO2max and its trend, and the
 // thresholds in force (ADR-0006). Not tied to one activity: the day is a session's local day, or today (#520).
+import { formBands, formState, type FormState } from '@enduva/domain';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { thresholdsOn } from '../../training-load/thresholds.js';
+import { loadSettings, thresholdsOn } from '../../training-load/thresholds.js';
+import { formatPace } from './pace.js';
 import { round } from './round.js';
+
+/** The thresholds the model gets as a pace, under their model names (`estimated` lists those names). */
+const MODEL_THRESHOLD_KEYS: Readonly<Record<string, string>> = { thresholdSpeedMps: 'thresholdPace', cssMps: 'css' };
 
 /** The days before `day` the load trend is read at. */
 export const LOAD_TREND_DAYS = [0, 7, 28] as const;
@@ -23,8 +28,15 @@ export interface LoadPoint {
   readonly tsb: number;
 }
 
+/** How the legends name each load model's scale. */
+export const LOAD_SCALE_NAMES = { trimp: 'TRIMP^exp', tss: 'TSS' } as const;
+
 export interface TrainingLoadContext {
-  /** Latest values on or before each of `LOAD_TREND_DAYS` before the day; the first includes the day's sessions once computed. */
+  /** The scale of every load, CTL, ATL and TSB in the context (#699); set with `load`. */
+  readonly scale?: (typeof LOAD_SCALE_NAMES)[keyof typeof LOAD_SCALE_NAMES];
+  readonly startingForm?: FormState;
+  readonly nextDayForm?: FormState;
+  /** Exact values on each of `LOAD_TREND_DAYS` before the day; the first includes the day's sessions once computed. */
   readonly load?: readonly LoadPoint[];
   /** ml/kg/min: the latest value (device or estimate) and the latest `VO2MAX_TREND_DAYS` days earlier. */
   readonly vo2max?: { readonly current: number; readonly earlier: N };
@@ -32,8 +44,10 @@ export interface TrainingLoadContext {
     readonly hrMax?: number;
     readonly hrRest?: number;
     readonly lthr?: number;
-    readonly thresholdSpeedMps?: number;
-    readonly cssMps?: number;
+    /** Threshold pace, `m:ss min/km`. */
+    readonly thresholdPace?: string;
+    /** Critical swim speed as a pace, `m:ss min/100 m`. */
+    readonly css?: string;
     /** Values estimated by the server rather than set by the user. */
     readonly estimated?: readonly string[];
   };
@@ -63,11 +77,10 @@ export async function trainingLoadContext(
           LOAD_TREND_DAYS.map((d) => sql`(${d}::int)`),
           sql`, `,
         )}) as d(days_before)
-          cross join lateral (
-            select ctl, atl, tsb from app.daily_training_load
-            where user_id = app.current_user_id() and date <= ${scope.day}::date - d.days_before
-            order by date desc limit 1
-          ) t
+        join app.daily_training_load t on t.user_id = app.current_user_id()
+          and t.date = ${scope.day}::date - d.days_before
+        where not exists (select from app.training_load_recompute where user_id = app.current_user_id())
+          and not exists (select from app.training_load_rebuild where user_id = app.current_user_id())
         order by d.days_before`,
   );
   const at = sql`${scope.at}::timestamptz`;
@@ -80,15 +93,23 @@ export async function trainingLoadContext(
     ...(t.hrMax === undefined ? {} : { hrMax: round(t.hrMax, 0)! }),
     ...(t.hrRest === undefined ? {} : { hrRest: round(t.hrRest, 0)! }),
     ...(t.lthr === undefined ? {} : { lthr: round(t.lthr, 0)! }),
-    ...(t.thresholdSpeedMps === undefined ? {} : { thresholdSpeedMps: round(t.thresholdSpeedMps, 2)! }),
-    ...(t.cssMps === undefined ? {} : { cssMps: round(t.cssMps, 2)! }),
-    ...(t.estimated === undefined || t.estimated.length === 0 ? {} : { estimated: [...t.estimated] }),
+    ...(t.thresholdSpeedMps === undefined ? {} : { thresholdPace: formatPace(t.thresholdSpeedMps)! }),
+    ...(t.cssMps === undefined ? {} : { css: formatPace(t.cssMps, true)! }),
+    ...(t.estimated === undefined || t.estimated.length === 0
+      ? {}
+      : { estimated: t.estimated.map((key) => MODEL_THRESHOLD_KEYS[key] ?? key) }),
   };
   const current = vo2[0]?.current ?? null;
+  const { model } = await loadSettings(tx);
+  const today = load.find((row) => row.days_before === 0);
+  const bands = formBands(model);
   const context: TrainingLoadContext = {
-    ...(load.length === 0
+    ...(today === undefined
       ? {}
       : {
+          scale: LOAD_SCALE_NAMES[model],
+          startingForm: formState(today.tsb, bands),
+          nextDayForm: formState(today.ctl - today.atl, bands),
           load: load.map((row) => ({
             daysBefore: row.days_before,
             ctl: round(row.ctl, 1)!,

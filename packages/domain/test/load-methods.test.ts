@@ -54,10 +54,18 @@ test('hrTSS: average heart rate without a stream is an estimate', () => {
   expect(load?.isEstimate).toBe(true);
 });
 
-test('hrTSS: a stream with only recording gaps scores 0 instead of falling back to the average', () => {
+test('hrTSS: samples too far apart fall back to the average as an estimate, a pause does not', () => {
   const stream = { time: [0, 60], heartRate: [170, 170] };
   const load = hrTss({ stream, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 });
-  expect(load).toMatchObject({ load: 0, intensityFactor: 0 });
+  expect(load).toMatchObject({ intensityFactor: 1, isEstimate: true });
+  expect(load?.load).toBeCloseTo(100 / 60, 10);
+  // 20 dense minutes around a 30-minute pause, with only the elapsed time known: the pause adds nothing.
+  const first = steadyHeartRate(600, 170);
+  const second = steadyHeartRate(600, 170, 2400);
+  const paused = { time: [...first.time, ...second.time], heartRate: [...first.heartRate!, ...second.heartRate!] };
+  const load20 = hrTss({ stream: paused, avgHeartRate: 170, durationS: 3000 }, thresholds);
+  expect(load20?.load).toBeCloseTo(100 / 3, 10);
+  expect(load20?.isEstimate).toBe(false);
   // Without any sample the summary is used.
   const empty = { time: [0, 60], heartRate: [null, null] };
   expect(hrTss({ stream: empty, avgHeartRate: 170, durationS: 60 }, { hrRest: 60, lthr: 170 })?.isEstimate).toBe(true);
@@ -100,4 +108,17 @@ test('sRPE: an RPE outside (0, 10] or no duration gives no load', () => {
   expect(srpeLoad(3600, 10.5)).toBeNull();
   expect(srpeLoad(3600, Number.NaN)).toBeNull();
   expect(srpeLoad(0, 5)).toBeNull();
+});
+
+test('hrTSS fills only missing moving time at the mean and preserves measured IF squared', () => {
+  const stream = { time: [0, 20, 40, 400, 420], heartRate: [170, 170, 170, 110, 110] };
+  const input = { stream, avgHeartRate: 110, durationS: 420 };
+  const mixed = hrTss({ ...input, movingTimeS: 180 }, thresholds)!;
+  expect(mixed.isEstimate).toBe(true);
+  expect(mixed.load).toBeCloseTo((100 * (40 + 140 * 0.25)) / 3600, 9);
+  expect(hrTss({ ...input, movingTimeS: 60 }, thresholds)).toEqual(hrTss(input, thresholds));
+  expect(hrTss({ avgHeartRate: 170, durationS: 420, movingTimeS: 20 }, thresholds)?.load).toBeCloseTo(
+    (100 * 20) / 3600,
+    9,
+  );
 });

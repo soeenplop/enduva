@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   heartRateZone,
   heartRateZoneDistribution,
+  isValidHeartRateZoneBoundaries,
   timeInZones,
   zonesFromHeartRateReserve,
   zonesFromMaxHeartRate,
@@ -128,4 +129,33 @@ test('excludes invalid HR samples (0, negative, <30, >250, NaN) while admitting 
   // Spans: 5..20 (15 s @ 55 -> Z1), 20..40 (20 s @ 85 -> Z1), 40..50 (10 s @ 180 -> Z4 [170, 185)).
   expect(dist!.totalSeconds).toBe(45);
   expect(dist!.zones.map((z) => z.seconds)).toEqual([35, 0, 0, 10, 0]);
+});
+
+test('heartRateZoneDistribution uses custom user-set zone boundaries over percentage derivation', () => {
+  expect(isValidHeartRateZoneBoundaries([125, 145, 162, 178])).toBe(true);
+  expect(isValidHeartRateZoneBoundaries([125, 145, 145, 178])).toBe(false);
+  expect(isValidHeartRateZoneBoundaries([125, 145, 162])).toBe(false);
+  expect(isValidHeartRateZoneBoundaries([20, 145, 162, 178])).toBe(false);
+
+  const stream = {
+    time: [0, 10, 20, 30, 40, 50],
+    heartRate: [120, 130, 150, 170, 180, 180],
+  };
+  const dist = heartRateZoneDistribution(stream, {
+    hrMax: 195,
+    hrRest: 52,
+    isHrMaxEstimated: true,
+    isHrRestEstimated: true,
+    boundaries: [125, 145, 162, 178],
+  });
+  expect(dist).not.toBeNull();
+  expect(dist!.basis).toBe('custom');
+  expect(dist!.isEstimate).toBe(false);
+  expect(dist!.zones).toEqual([
+    { zone: 1, minBpm: null, maxBpm: 125, seconds: 10, share: 0.2 },
+    { zone: 2, minBpm: 125, maxBpm: 145, seconds: 10, share: 0.2 },
+    { zone: 3, minBpm: 145, maxBpm: 162, seconds: 10, share: 0.2 },
+    { zone: 4, minBpm: 162, maxBpm: 178, seconds: 10, share: 0.2 },
+    { zone: 5, minBpm: 178, maxBpm: null, seconds: 10, share: 0.2 },
+  ]);
 });

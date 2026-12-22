@@ -14,15 +14,20 @@ import { COACH_TOOLS } from '../src/ai/coach/turn.js';
 import { activityData } from './activity-fixtures.js';
 import { fixtureModels } from './ai-fixtures.js';
 import { type CoachStep, scriptedCoachModel } from './coach-model.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: coach read tools e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 /** Free text that must never reach the model. */
 const SECRET = 'zzsecret';
 
@@ -57,9 +62,8 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
   beforeAll(async () => {
     if (auth === undefined) return;
     const env = testEnv({
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       AI_DAILY_QUOTA: '100',
     });
     senders = await Promise.all([1, 2, 3].map(() => createTestApp(env, { models: fixtureModels(coach.model) })));
@@ -82,7 +86,7 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
   afterAll(async () => {
     await Promise.all(senders.map((s) => s.close()));
     await admin?.$client.end();
-    await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const as = (user: Session) => ({ authorization: `Bearer ${user.accessToken}` });
@@ -495,7 +499,27 @@ describe.skipIf(auth === undefined)('coach read tools (e2e, local Supabase)', ()
     // The weight came five days ago: earlier days have no target, and say why.
     expect(range!['days'][0]).toMatchObject({ target: null, missingForTarget: [expect.any(String)] });
     expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 50 });
+    // Every entry knows its nutrients, so the average names none as unknown.
+    expect(range!['averageOfLoggedDays']).not.toHaveProperty('unknown');
     expect(tooLong).toEqual({ error: 'At most 31 days at a time' });
+  });
+
+  it('names a nutrient as unknown in the average when one logged day misses it (#630)', async () => {
+    const user = await newUser('health_data', 'ai_coach', 'ai_nutrition');
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
+      await tx.execute(
+        sql`insert into app.diary_entries (id, user_id, date, meal, name, nutrients, source) values
+            (gen_random_uuid(), ${user.userId}, ${yesterday}::date, 'lunch', 'Full',
+             '{"energyKcal": 500, "protein": 30, "carbohydrate": 60, "fat": 15}'::jsonb, 'manual'),
+            (gen_random_uuid(), ${user.userId}, ${today}::date, 'lunch', 'No fat',
+             '{"energyKcal": 300, "protein": 20, "carbohydrate": 40}'::jsonb, 'manual')`,
+      );
+    });
+    const [range] = await look(user, ['get_nutrition_days', { from: yesterday, to: today }]);
+    expect(range!['days'][0]).not.toHaveProperty('unknown');
+    expect(range!['days'][1]).toMatchObject({ unknown: ['fat'] });
+    expect(range!['averageOfLoggedDays']).toMatchObject({ days: 2, protein: 25, unknown: ['fat'] });
   });
 
   it('never shows another user’s data', async () => {

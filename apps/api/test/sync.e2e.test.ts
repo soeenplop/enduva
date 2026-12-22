@@ -21,15 +21,21 @@ import * as z from 'zod';
 import { type SyncEntity, SyncRegistry } from '../src/sync/entity.js';
 import { snapshotPage } from '../src/sync/feed.js';
 import { purgeSync, purgeUser } from '../src/sync/purge.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: sync e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
 const fixture = readFileSync(
   new URL('../../../packages/db/test/fixtures/sync-test-entity.sql', import.meta.url),
   'utf8',
@@ -55,15 +61,15 @@ describe.skipIf(auth === undefined)('sync (e2e, local Supabase)', () => {
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     await admin.execute(sql.raw(fixture));
     worker = createDatabase({ connectionString: WORKER_URL, max: 2 });
-    api = createDatabase({ connectionString: LOCAL_POOLER_URL, max: 2 });
-    app = await createTestApp(testEnv({ DATABASE_URL: LOCAL_POOLER_URL, AUTH_ISSUER: auth.issuer }), {
+    api = createDatabase({ connectionString: API_URL, max: 2 });
+    app = await createTestApp(testEnv({ DATABASE_URL: API_URL, AUTH_ISSUER: auth.issuer }), {
       syncEntities: [notes],
     });
   });
 
   afterAll(async () => {
     await app?.close();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
     await Promise.all([admin?.$client.end(), worker?.$client.end(), api?.$client.end()]);
   });
 

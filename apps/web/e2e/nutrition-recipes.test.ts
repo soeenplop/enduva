@@ -1,4 +1,4 @@
-// Recipes and dishes (task 3.9) end to end, against the API and the BLS fixtures of supabase/seeds: create a recipe
+// Recipes and dishes (task 3.9) end to end, against the API and the BLS fixtures of db/seeds: create a recipe
 // from the catalog, cook it and log ¾ into a meal, add the rest from the leftovers on another day, and adjust a dish
 // while logging and save the change back to its recipe.
 import { consentVersions } from '@enduva/contracts';

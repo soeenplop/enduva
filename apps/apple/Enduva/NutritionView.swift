@@ -10,6 +10,8 @@ struct NutritionView: View {
         var id: String { meal.rawValue }
     }
 
+    var waterTarget = 0
+    var imperial = false
     let model: NutritionModel
     /// AI meal recognition; nil hides it.
     var recognition: RecognitionCenter?
@@ -72,9 +74,10 @@ struct NutritionView: View {
                 }
             }
         }
+        .modifier(CombineEntriesAction(model: model))
         .sheet(item: $adding) { pick in FoodPickerView(model: model, meal: pick.meal) }
         .sheet(item: $editing) { entry in EntryEditView(model: model, entry: entry) }
-        .sheet(isPresented: $loggingWeight) { WeightSheet(model: model) }
+        .sheet(isPresented: $loggingWeight) { WeightSheet(imperial: imperial, model: model) }
         .sheet(item: $recognizing) { launch in
             if let recognition { RecognitionSheet(center: recognition, date: model.date, request: launch.request) }
         }
@@ -104,7 +107,7 @@ struct NutritionView: View {
     @ViewBuilder
     private var weightLabel: some View {
         if let metric = model.latestWeight {
-            let weight = BodyFormat.weight(kg: metric.value)
+            let weight = BodyFormat.weight(kg: metric.value, imperial: imperial)
             Label {
                 Text(verbatim: weight)
             } icon: {

@@ -1,4 +1,5 @@
 import type { DailyNutritionTarget, DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
+import { usePreferences } from '../profile/queries';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -6,6 +7,7 @@ import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { card, controlClass, primaryButton, secondaryButton } from '../components/form';
 import { Icon } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { CombineBar, canCombine, noSelection, type Selection, toggled } from '../nutrition/CombineEntries';
 import { addDays, isDay, meals } from '../nutrition/diary';
 import { addWater, removeEntry, removeWater } from '../nutrition/diary.functions';
 import { EntryPicture } from '../nutrition/EntryFood';
@@ -81,7 +83,8 @@ function DiaryPage() {
         ) : (
           <>
             <DayNav date={date} today={today} />
-            <Day userId={userId} date={date} />
+            {/* Keyed by the day, so the select mode and its naming step start over on another day. */}
+            <Day key={date} userId={userId} date={date} />
           </>
         )}
       </div>
@@ -118,6 +121,7 @@ function DayNav({ date, today }: Readonly<{ date: string; today: string | null }
 
 function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
   const query = useQuery(diaryDayQuery(userId, date));
+  const [selection, setSelection] = useState<Selection>(noSelection);
   useAccountGuard([query.data], `/nutrition?date=${date}`);
   if (query.isError) return <LoadError message={m.diary_error()} onRetry={() => void query.refetch()} />;
   if (query.data === 'consent_required') return <ConsentRequired text={m.diary_consent()} />;
@@ -126,8 +130,17 @@ function Day({ userId, date }: Readonly<{ userId: string; date: string }>) {
   return (
     <>
       <Totals userId={userId} date={date} totals={day.totals} />
+      <CombineBar userId={userId} date={date} entries={day.entries} selection={selection} onChange={setSelection} />
       {meals.map((meal) => (
-        <Meal key={meal} userId={userId} date={date} meal={meal} entries={day.entries.filter((e) => e.meal === meal)} />
+        <Meal
+          key={meal}
+          userId={userId}
+          date={date}
+          meal={meal}
+          entries={day.entries.filter((e) => e.meal === meal)}
+          selection={selection}
+          onToggle={(id) => setSelection((current) => toggled(current, id))}
+        />
       ))}
       {day.entries.some((e) => e.foodSource === 'off') && (
         <small className="text-muted">© Open Food Facts · CC BY-SA 3.0</small>
@@ -237,7 +250,16 @@ function Meal({
   date,
   meal,
   entries,
-}: Readonly<{ userId: string; date: string; meal: DiaryMeal; entries: readonly DiaryEntry[] }>) {
+  selection,
+  onToggle,
+}: Readonly<{
+  userId: string;
+  date: string;
+  meal: DiaryMeal;
+  entries: readonly DiaryEntry[];
+  selection: Selection;
+  onToggle: (id: string) => void;
+}>) {
   const id = `meal-${meal}`;
   const sum = entries.reduce((total, e) => total + (e.nutrients.energyKcal ?? 0), 0);
   return (
@@ -264,7 +286,14 @@ function Meal({
       ) : (
         <ul className="divide-y divide-border">
           {entries.map((entry) => (
-            <EntryRow key={entry.id} userId={userId} date={date} entry={entry} />
+            <EntryRow
+              key={entry.id}
+              userId={userId}
+              date={date}
+              entry={entry}
+              selection={selection}
+              onToggle={onToggle}
+            />
           ))}
         </ul>
       )}
@@ -272,7 +301,19 @@ function Meal({
   );
 }
 
-function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: string; entry: DiaryEntry }>) {
+function EntryRow({
+  userId,
+  date,
+  entry,
+  selection,
+  onToggle,
+}: Readonly<{
+  userId: string;
+  date: string;
+  entry: DiaryEntry;
+  selection: Selection;
+  onToggle: (id: string) => void;
+}>) {
   const write = useWrite(['diary', userId], `/nutrition?date=${date}`);
   const [state, setState] = useState<Status>('idle');
   const name = entry.name ?? m.diary_quick_add();
@@ -284,6 +325,16 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
   }
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-entry={entry.id}>
+      {selection.active && (
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-primary"
+          aria-label={m.diary_combine_pick({ name })}
+          checked={selection.ids.has(entry.id)}
+          disabled={!canCombine(entry) || selection.naming}
+          onChange={() => onToggle(entry.id)}
+        />
+      )}
       <EntryPicture userId={userId} entry={entry} />
       <Link
         to="/nutrition/entries/$entryId"
@@ -298,7 +349,7 @@ function EntryRow({ userId, date, entry }: Readonly<{ userId: string; date: stri
         type="button"
         className={`${secondaryButton} size-11 p-0`}
         aria-label={m.diary_delete_entry({ name })}
-        disabled={state === 'pending'}
+        disabled={state === 'pending' || selection.active}
         onClick={() => void remove()}
       >
         <Icon name="delete" size={18} />
@@ -325,6 +376,7 @@ function Water({ userId, day }: Readonly<{ userId: string; day: DiaryDay }>) {
     setError(result.ok ? undefined : writeErrorText(result.error));
   }
   const add = (amountMl: number) => void run(addWater({ data: { userId, water: { date: day.date, amountMl } } }));
+  const target = usePreferences(userId)?.waterMl ?? 0;
   const last = day.water.at(-1);
   return (
     <section aria-labelledby="diary-water" className={card}>
@@ -335,6 +387,7 @@ function Water({ userId, day }: Readonly<{ userId: string; day: DiaryDay }>) {
         </h2>
         <span className="font-headline text-lead font-bold tabular-nums" data-water-total>
           {m.diary_ml({ ml: formatAmount(day.waterMl, 'kcal') })}
+          {target > 0 && <> / {m.diary_ml({ ml: formatAmount(target, 'kcal') })}</>}
         </span>
       </div>
       <div className="flex flex-wrap items-end gap-2">

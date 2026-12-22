@@ -22,15 +22,20 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { activityData } from './activity-fixtures.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser as createUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  localAuth,
+  newUser as createUser,
+  removeTestUser,
+  type Session,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: plans e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const NO_TARGETS = { durationS: null, distanceM: null, zone: null, workout: null };
 const session = (overrides: Partial<PlannedSessionData> = {}): PlannedSessionData => ({
   date: '2026-11-20',
@@ -81,11 +86,10 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
     app = await createTestApp(
       testEnv({
-        DATABASE_URL: LOCAL_POOLER_URL,
+        DATABASE_URL: API_URL,
         AUTH_ISSUER: auth.issuer,
         SUPABASE_URL: auth.issuer.replace(/\/auth\/v1$/, ''),
         SUPABASE_SECRET_KEY: auth.secretKey,
-        PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
       }),
     );
   });
@@ -93,7 +97,7 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
   afterAll(async () => {
     await app?.close();
     await admin?.$client.end();
-    await Promise.allSettled(created.map((userId) => deleteUser(auth!, userId)));
+    await Promise.allSettled(created.map((userId) => removeTestUser(auth!, userId)));
   });
 
   const bearer = (user: Session) => `Bearer ${user.accessToken}`;
@@ -513,6 +517,27 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect((await linking).status).toBe(200);
   });
 
+  it('changes the title of a session whose stored targets no longer parse, keeping them (#605)', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session()] }));
+    const id = detail.sessions[0]!.id;
+    // Only a row written outside the API can hold such targets.
+    await admin.execute(sql`update app.planned_sessions set targets = '{"durationS": "long"}' where id = ${id}`);
+    const res = await send(user, 'patch', `/v1/planned-sessions/${id}`, { title: 'Easy' });
+    expect(res.status).toBe(200);
+    // The answer is a valid session: the unreadable field reads as null, the readable ones stay.
+    expect(PlannedSession.parse(res.body)).toMatchObject({ title: 'Easy', targets: { durationS: null } });
+    expect((await sessionOf(user, id)).targets).toMatchObject({ durationS: null });
+    const stored = await admin.execute<{ targets: unknown }>(
+      sql`select targets from app.planned_sessions where id = ${id}`,
+    );
+    expect(stored.rows[0]!.targets).toEqual({ durationS: 'long' });
+    // New targets are checked as always.
+    expect((await send(user, 'patch', `/v1/planned-sessions/${id}`, { targets: { durationS: 'long' } })).status).toBe(
+      400,
+    );
+  });
+
   it('never fails a sync on a stored session matching can’t read, and reopens sessions a failed unlink left done', async () => {
     const user = await newUser();
     const detail = await createPlan(user, plan({ sessions: [session()] }));
@@ -549,7 +574,8 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
       ).rows[0];
     expect(await stored()).toEqual({ status: 'done', completed_activity_id: activityId });
 
-    // A sync batch of the user holds the feed lock and the orphaned session's row: reads still answer at once.
+    // A sync batch of the user holds the feed lock, and only that (not the orphaned session's row), so a waiting edit
+    // can only be waiting for the feed lock (#597). Reads still answer at once.
     let release!: () => void;
     const released = new Promise<void>((resolve) => (release = resolve));
     let locked!: () => void;
@@ -557,7 +583,6 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     const holder = admin.transaction(async (tx) => {
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: user.userId })}, true)`);
       await tx.execute(sql`select app.sync_begin()`);
-      await tx.execute(sql`select 1 from app.planned_sessions where id = ${linkedId} for update`);
       locked();
       await released;
     });

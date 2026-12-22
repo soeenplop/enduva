@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ActivityTrainingLoad,
   HealthStatus,
   isProblemCode,
   Me,
@@ -8,6 +9,7 @@ import {
   openApiDocument,
   Problem,
   PROBLEM_CONTENT_TYPE,
+  ThresholdOverrideUpdate,
 } from '../src/index.js';
 
 type Json = Record<string, any>;
@@ -28,6 +30,7 @@ const me = {
   locale: 'de',
   localeChosen: false,
   timeZone: 'Europe/Berlin',
+  loadModel: 'trimp',
   role: 'user',
   onboardingCompletedAt: '2026-11-27T08:00:00.123Z',
   version: 3,
@@ -70,6 +73,9 @@ describe('OpenAPI document', () => {
       'GET /v1/activities/{id}/streams',
       'GET /v1/activity-imports',
       'GET /v1/activity-imports/{id}',
+      'GET /v1/admin/audit-log',
+      'GET /v1/admin/feature-flags',
+      'GET /v1/admin/users',
       'GET /v1/ai/coach/messages',
       'GET /v1/ai/nutrition/recognitions/{id}',
       'GET /v1/ai/overall-analyses',
@@ -109,6 +115,7 @@ describe('OpenAPI document', () => {
       'GET /v1/planned-sessions',
       'GET /v1/planned-sessions/{id}',
       'GET /v1/plans',
+      'GET /v1/plans/draft',
       'GET /v1/plans/{id}',
       'GET /v1/privacy-zones',
       'GET /v1/recipes',
@@ -119,6 +126,7 @@ describe('OpenAPI document', () => {
       'GET /v1/routines/{id}',
       'GET /v1/routines/{id}/progression',
       'GET /v1/shares/{token}',
+      'GET /v1/summaries/weekly',
       'GET /v1/sync/pull',
       'GET /v1/sync/snapshot',
       'GET /v1/training-load',
@@ -140,6 +148,7 @@ describe('OpenAPI document', () => {
       'POST /v1/activity-imports/{id}/submit',
       'POST /v1/ai/coach/changes/{id}/undo',
       'POST /v1/ai/coach/messages',
+      'POST /v1/ai/nutrition/dish-titles',
       'POST /v1/ai/nutrition/label-scans',
       'POST /v1/ai/nutrition/label-scans/{id}/read',
       'POST /v1/ai/nutrition/recognitions',
@@ -157,6 +166,7 @@ describe('OpenAPI document', () => {
       'POST /v1/diary/entries',
       'POST /v1/diary/water',
       'POST /v1/dishes',
+      'POST /v1/dishes/from-entries',
       'POST /v1/dishes/{id}/portions',
       'POST /v1/dishes/{id}/recipe',
       'POST /v1/dishes/{id}/rest',
@@ -169,6 +179,8 @@ describe('OpenAPI document', () => {
       'POST /v1/me/sign-out',
       'POST /v1/nutrition/medications',
       'POST /v1/plans',
+      'POST /v1/plans/{id}/accept',
+      'POST /v1/plans/{id}/adaptations',
       'POST /v1/plans/{id}/sessions',
       'POST /v1/privacy-zones',
       'POST /v1/recipes',
@@ -179,6 +191,9 @@ describe('OpenAPI document', () => {
       'POST /v1/workouts/{id}/analysis/regenerate',
       'PUT /v1/activities/{id}/share',
       'PUT /v1/activities/{id}/streams',
+      'PUT /v1/admin/feature-flags/{key}',
+      'PUT /v1/admin/users/{id}/ai-quota',
+      'PUT /v1/admin/users/{id}/entitlement',
       'PUT /v1/ai/nutrition/recognitions/{id}/photo',
       'PUT /v1/body-metrics/{id}',
       'PUT /v1/custom-foods/{id}',
@@ -309,5 +324,26 @@ describe('response schemas', () => {
     expect(Problem.parse(body).code).toBe('some_future_code');
     expect(isProblemCode(body.code)).toBe(false);
     expect(isProblemCode('device_revoked')).toBe(true);
+  });
+
+  it('validates custom heart-rate zone boundaries and accepts open load strings in responses', () => {
+    const apple = { appleHealth: true, hrZoneBoundaries: [125, 145, 162, 178] };
+    expect(ThresholdOverrideUpdate.safeParse(apple).success).toBe(true);
+    expect(ThresholdOverrideUpdate.safeParse({ ...apple, hrMax: 190 }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ appleHealth: true }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ appleHealth: false }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162, 178] }).success).toBe(true);
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 145, 178] }).success).toBe(false);
+    expect(ThresholdOverrideUpdate.safeParse({ hrZoneBoundaries: [125, 145, 162] }).success).toBe(false);
+    expect(
+      ActivityTrainingLoad.parse({
+        model: 'future_model',
+        value: 181.2,
+        method: 'future_method',
+        intensityFactor: 1.04,
+        isEstimate: false,
+        thresholds: [{ key: 'future_key', value: 250, isEstimate: true }],
+      }).model,
+    ).toBe('future_model');
   });
 });

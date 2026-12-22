@@ -1,9 +1,9 @@
 import type { LoadMethod } from './methods.js';
 import type { LoadSport } from './session.js';
 
-/** Time constant of fitness (chronic training load) in days. */
+/** EWMA span of fitness (chronic training load) in days. */
 export const CTL_DAYS = 42;
-/** Time constant of fatigue (acute training load) in days. */
+/** EWMA span of fatigue (acute training load) in days. */
 export const ATL_DAYS = 7;
 
 /** A session's load on its local calendar day (`YYYY-MM-DD`, the date of the session start). */
@@ -41,9 +41,9 @@ function dateOf(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** EWMA smoothing factor for a time constant in days: `1 − e^(−1/τ)` (Banister impulse-response). */
+/** Span-based EWMA (#714). Keep full precision between calendar days. */
 export function decayFactor(days: number): number {
-  return 1 - Math.exp(-1 / days);
+  return 2 / (days + 1);
 }
 
 export interface SeriesOptions {

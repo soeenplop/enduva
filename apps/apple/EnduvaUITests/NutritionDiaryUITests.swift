@@ -224,7 +224,10 @@ extension NutritionDiaryUITests {
         let thirdKcal = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label ENDSWITH '667 kcal'"), object: preview)
         XCTAssertEqual(XCTWaiter.wait(for: [thirdKcal], timeout: 10), .completed, preview.label)
-        app.buttons["nutrition.amount.add"].tap()
+        // The keyboard's own Add button logs it while the keyboard still covers the form's.
+        let keyboardAdd = app.buttons["nutrition.amount.add.keyboard"]
+        XCTAssertTrue(keyboardAdd.waitForExistence(timeout: 5))
+        keyboardAdd.tap()
         let total = app.staticTexts["nutrition.total.kcal"]
         waitForLabel(total, "667")
 

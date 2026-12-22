@@ -4,7 +4,7 @@
 # answer, within about 5 minutes: API readiness (database reachable as the API login), the web server and its SSR
 # home page, the landing page, and an OpenFreeMap style through the tile proxy with its URLs pointing at
 # the proxy. With DB_URL and SINCE, a `smoke` job must also have completed
-# after SINCE: the worker enqueues and consumes one at every start, over its pooler (apps/api README, Worker).
+# after SINCE: the worker enqueues and consumes one at every start (apps/api README, Worker).
 #
 # Usage: API_URL=… WEB_URL=… LANDING_URL=… TILES_URL=… [DB_URL=… SINCE=<timestamptz>] deploy/scripts/smoke.sh
 set -euo pipefail

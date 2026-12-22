@@ -48,8 +48,8 @@ major_version = 17
 orioledb_version = ""
 
 [db.pooler]
-# Enduva: on, so the cross-tenant suite runs through Supavisor in transaction mode (ADR-0002).
-enabled = true
+# Enduva: off. The application data is in its own Postgres (ADR-0010, db/compose.yaml), which has no pooler.
+enabled = false
 # Port to use for the local connection pooler.
 port = 54329
 # Specifies when a server connection can be reused by other clients.
@@ -65,7 +65,8 @@ max_client_conn = 100
 
 [db.migrations]
 # If disabled, migrations will be skipped during a db push or reset.
-enabled = true
+# Enduva: off. This project holds Auth and Storage only; the migrations are in db/migrations (ADR-0010).
+enabled = false
 # Specifies an ordered list of schema files, directories, or glob patterns that describe your database.
 # Supports paths relative to supabase directory: "./schemas/*.sql", "./database".
 schema_paths = []
@@ -75,7 +76,7 @@ schema_paths = []
 enabled = true
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-sql_paths = ["./seed.sql", "./seeds/bls-fixture.sql", "./seeds/off-fixture.sql"]
+sql_paths = ["./seed.sql"]
 
 [db.network_restrictions]
 # Enable management of network restrictions.

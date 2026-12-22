@@ -15,22 +15,28 @@ import { appleTokenRevoker } from '../src/apple/revoke.js';
 import { decryptToken } from '../src/apple/token-crypto.js';
 import { loadWorkerEnv } from '../src/config/env.js';
 import { type AppleStub, ENCRYPTION_KEY, KEY_ID, P8_BASE64, startAppleStub, TEAM_ID } from './apple-stub.js';
-import { deleteUser, LOCAL_POOLER_URL, localAuth, newUser, type Session } from './local-supabase.js';
-import { sharedPrivacyLogUrl } from './privacy-log-standin.js';
+import {
+  ADMIN_URL,
+  API_URL,
+  AUTH_DATABASE_URL,
+  localAuth,
+  newUser,
+  removeTestUser,
+  type Session,
+  WORKER_URL,
+} from './local-supabase.js';
 import { createTestApp, http, testEnv } from './support.js';
 
 const auth = localAuth();
 if (auth === undefined)
   console.warn('[skipped] local Supabase is not running: Apple e2e tests need `db:start` + `db:reset`');
 
-const ADMIN_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const WORKER_URL = 'postgresql://enduva_worker_login:enduva-local-worker@127.0.0.1:54322/postgres';
-
 describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supabase, Apple stub)', () => {
   let apple: AppleStub;
   let app: NestExpressApplication;
   let unconfigured: NestExpressApplication;
   let admin: Database;
+  let authDb: Database;
   let deps: PurgeDeps;
   const users: string[] = [];
   const appleEnv = () => ({
@@ -45,13 +51,13 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
     if (auth === undefined) return;
     apple = await startAppleStub();
     const base = {
-      DATABASE_URL: LOCAL_POOLER_URL,
+      DATABASE_URL: API_URL,
       AUTH_ISSUER: auth.issuer,
-      PRIVACY_LOG_DATABASE_URL: await sharedPrivacyLogUrl(),
     };
     app = await createTestApp(testEnv({ ...base, ...appleEnv() }));
     unconfigured = await createTestApp(testEnv(base));
     admin = createDatabase({ connectionString: ADMIN_URL, max: 2 });
+    authDb = createDatabase({ connectionString: AUTH_DATABASE_URL, max: 1 });
     const projectUrl = auth.issuer.replace(/\/auth\/v1$/, '');
     const workerEnv = loadWorkerEnv({ DATABASE_URL: WORKER_URL, ...appleEnv() });
     deps = {
@@ -70,9 +76,9 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
         sql`, `,
       );
       await admin.execute(sql`delete from app.account_deletions where user_id in (${ids})`);
-      await Promise.allSettled(users.map((userId) => deleteUser(auth!, userId)));
+      await Promise.allSettled(users.map((userId) => removeTestUser(auth!, userId)));
     }
-    await Promise.all([admin?.$client.end(), deps?.db.$client.end()]);
+    await Promise.all([admin?.$client.end(), authDb?.$client.end(), deps?.db.$client.end()]);
   });
 
   beforeEach(() => {
@@ -92,7 +98,7 @@ describe.skipIf(auth === undefined)('Sign in with Apple tokens (e2e, local Supab
     if (withApple) {
       const sub = `apple-${randomUUID()}`;
       apple.next = { sub };
-      await admin.execute(
+      await authDb.execute(
         sql`insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at)
             values (gen_random_uuid(), ${session.userId}, ${sub}, 'apple', ${JSON.stringify({ sub })}::jsonb, now(), now())`,
       );

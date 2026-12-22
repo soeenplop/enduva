@@ -30,7 +30,7 @@ export function SiteHeader() {
               </li>
             ))}
             <li>
-              <Link to="/data-sources/">{m.nav_help()}</Link>
+              <Link to="/help/">{m.nav_help()}</Link>
             </li>
           </ul>
         </nav>

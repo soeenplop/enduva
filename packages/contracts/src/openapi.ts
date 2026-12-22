@@ -28,6 +28,19 @@ import { CoachCard, CoachMessageRequest, CoachReply, CoachThread } from './coach
 import { NutritionLabel, NutritionLabelScanUpload } from './nutrition-label.js';
 import { OverallAnalysis, OverallAnalysisList } from './overall-analysis.js';
 import { ActivityImport, ActivityImportCreate, ActivityImportList, ActivityImportUpload } from './activity-import.js';
+import {
+  AdminAiQuotaUpdate,
+  AdminAuditLog,
+  AdminAuditQuery,
+  AdminEntitlementUpdate,
+  AdminUser,
+  AdminUserList,
+  AdminUsersQuery,
+  FeatureFlag,
+  FeatureFlagKey,
+  FeatureFlagList,
+  FeatureFlagUpdate,
+} from './admin.js';
 import { AppleStatus, AppleTokenGrant } from './apple.js';
 import {
   BodyMetric,
@@ -42,6 +55,8 @@ import { ContactMessage } from './contact.js';
 import { DataExport } from './data-export.js';
 import { DeviceExchange, DeviceLink, DeviceList, DeviceSession } from './device.js';
 import {
+  CombineEntriesRequest,
+  CombineEntriesResult,
   CookRecipe,
   CustomFood,
   CustomFoodData,
@@ -57,6 +72,8 @@ import {
   DishPortionRequest,
   DishPortionResult,
   DishRestRequest,
+  DishTitleRequest,
+  DishTitleSuggestion,
   DishToRecipeRequest,
   DishToRecipeResult,
   FavouriteFood,
@@ -84,6 +101,7 @@ import {
   NutritionTargetsQuery,
 } from './nutrition.js';
 import {
+  PlanAdaptation,
   PlanCreate,
   PlannedSession,
   PlannedSessionCompletion,
@@ -94,6 +112,7 @@ import {
   PlanUpdate,
   TrainingPlan,
   TrainingPlanDetail,
+  TrainingPlanDraft,
   TrainingPlanList,
 } from './plan.js';
 import { Problem, PROBLEM_CONTENT_TYPE } from './problem.js';
@@ -141,6 +160,7 @@ import {
   WorkoutSetData,
 } from './strength.js';
 import { Vo2maxQuery, Vo2maxReadingData, Vo2maxTrend } from './vo2max.js';
+import { WeeklySummary, WeeklySummaryQuery } from './summary.js';
 
 /** An error answered as problem details; `headers` adds the ones that status always carries. */
 const problem = (description: string, headers?: ZodOpenApiResponseObject['headers']): ZodOpenApiResponseObject => ({
@@ -215,6 +235,13 @@ const authenticatedErrors = {
   '503': problem('`database_unavailable` or `auth_unavailable`'),
   default: problem('Any other error, e.g. `internal_error`'),
 } satisfies Record<string, ZodOpenApiResponseObject>;
+
+/** The admin endpoints (ADR-0012): signed in, and an admin. */
+const adminErrors = {
+  ...authenticatedErrors,
+  '403': problem('`forbidden`: the user is not an admin'),
+};
+const adminUserId = z.object({ id: z.uuid() });
 
 /** Irreversible privacy changes are recorded in the privacy event log first (ADR-0007); without it nothing changes. */
 const privacyLogUnavailable = problem('`database_unavailable`, `auth_unavailable` or `privacy_log_unavailable`');
@@ -726,6 +753,21 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/summaries/weekly': {
+        get: {
+          operationId: 'getWeeklySummary',
+          summary: 'Training and nutrition of a calendar week',
+          description:
+            'Computed on request from the user’s activities, workouts, planned sessions, diary and targets. Needs an active `health_data` consent.',
+          requestParams: { query: WeeklySummaryQuery },
+          responses: {
+            '200': json('The week’s summary', WeeklySummary, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid week'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/vo2max': {
         get: {
           operationId: 'getVo2maxTrend',
@@ -865,6 +907,7 @@ export const openApiDocument = createDocument(
         get: {
           operationId: 'listPlans',
           summary: 'The user’s training plans, newest start first',
+          description: 'Drafts (generated plans not accepted yet) are left out: `GET /v1/plans/draft` serves them.',
           responses: {
             '200': json('The plans', TrainingPlanList, z.object({ 'Cache-Control': noStore })),
             ...authenticatedErrors,
@@ -887,10 +930,41 @@ export const openApiDocument = createDocument(
           },
         },
       },
+      '/v1/plans/draft': {
+        get: {
+          operationId: 'getPlanDraft',
+          summary: 'The generated plan waiting to be accepted or discarded',
+          description:
+            'An AI-generated plan is saved as a `draft` (#695): no calendar, Today, summary, Watch schedule, adaptation, completion matching or coach sees it until `POST /v1/plans/{id}/accept`; `DELETE /v1/plans/{id}` discards it. The next generation replaces it.',
+          responses: {
+            '200': json('The draft, if any', TrainingPlanDraft, z.object({ 'Cache-Control': noStore })),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}/accept': {
+        post: {
+          operationId: 'acceptPlan',
+          summary: 'Accept a generated plan: the draft becomes `active`',
+          description: 'Idempotent: a plan already accepted is returned as it is.',
+          requestParams: { path: planId },
+          responses: {
+            '200': json(
+              'The accepted plan with its sessions',
+              TrainingPlanDetail,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('`bad_request`: invalid id'),
+            '404': problem('`not_found`'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/plans/{id}': {
         get: {
           operationId: 'getPlan',
           summary: 'A training plan with all its sessions',
+          description: 'A draft reads as `not_found` here: `GET /v1/plans/draft` serves it.',
           requestParams: { path: planId },
           responses: {
             '200': json('The plan', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
@@ -917,7 +991,7 @@ export const openApiDocument = createDocument(
         delete: {
           operationId: 'deletePlan',
           summary: 'Delete a training plan with its sessions',
-          description: 'The activities and workouts that completed its sessions stay.',
+          description: 'The activities and workouts that completed its sessions stay. Also discards a draft.',
           requestParams: { path: planId },
           responses: {
             '204': { description: 'Deleted', headers: z.object({ 'Cache-Control': noStore }) },
@@ -937,6 +1011,23 @@ export const openApiDocument = createDocument(
             '400': problem('`bad_request`: invalid id or body'),
             '404': problem('`not_found`: no such plan'),
             '409': problem('`planned_session_limit`: the plan has 1,000 sessions'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/plans/{id}/adaptations': {
+        post: {
+          operationId: 'adaptPlan',
+          summary: 'Adapt the current week of a training plan now',
+          description:
+            'Queues the adaptation of the plan’s current week (7-day blocks from its start), which the worker otherwise runs weekly, and returns it `pending`. Idempotent per plan week: a week already adapted (or waiting) returns that adaptation; a `failed` one is queued again. The worker eases the week’s open sessions when the past week was missed or partly done, its RPE was high or the athlete is fatigued (TSB), and explains it with AI when the AI training/coach consent allows. The result shows in `GET /v1/plans/{id}` (`adaptation`).',
+          requestParams: { path: planId },
+          responses: {
+            '202': json('The adaptation of the current week', PlanAdaptation, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid id'),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: no such plan'),
+            '409': problem('`plan_not_active`: the plan isn’t `active`, or today is outside its range'),
             ...authenticatedErrors,
           },
         },
@@ -1314,6 +1405,20 @@ export const openApiDocument = createDocument(
       },
       '/v1/custom-foods': customFoodPaths.collection,
       '/v1/custom-foods/{id}': customFoodPaths.item,
+      '/v1/ai/nutrition/dish-titles': {
+        post: {
+          operationId: 'suggestDishTitle',
+          summary: 'Suggest a name for a dish of the given foods',
+          description:
+            'One call to the fast model with the food names only, when AI is configured and the user has the `health_data` and the AI nutrition consent and quota left; counts towards the daily AI quota. Otherwise, or when the model gives no usable answer, the first food names (`source: fallback`). Nothing is saved.',
+          requestBody: { required: true, content: { 'application/json': { schema: DishTitleRequest } } },
+          responses: {
+            '200': json('The suggested name', DishTitleSuggestion, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/ai/nutrition/label-scans': {
         post: {
           operationId: 'createNutritionLabelScan',
@@ -1395,6 +1500,29 @@ export const openApiDocument = createDocument(
       },
       '/v1/dishes': dishPaths.collection,
       '/v1/dishes/{id}': dishPaths.item,
+      '/v1/dishes/from-entries': {
+        post: {
+          operationId: 'combineDiaryEntries',
+          summary: 'Combine logged foods into a dish',
+          description:
+            'In one transaction: a new dish from the entries’ foods, amounts and nutrient snapshots (cooked on their day), the entries deleted, and one entry in `meal` that eats the whole dish, so the day’s totals stay the same. The entries must be live, of one day, at the given versions, and each a food or a named amount, not a dish portion.',
+          requestBody: { required: true, content: { 'application/json': { schema: CombineEntriesRequest } } },
+          responses: {
+            '201': json(
+              'The dish and the entry that replaces the combined ones',
+              CombineEntriesResult,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem(
+              '`bad_request`: invalid body, entries of different days, or an entry that can’t be combined',
+            ),
+            '403': problem('`consent_required`: no active `health_data` consent'),
+            '404': problem('`not_found`: an entry doesn’t exist (any more)'),
+            '412': problem('`precondition_failed`: an entry changed since the given version'),
+            ...authenticatedErrors,
+          },
+        },
+      },
       '/v1/dishes/{id}/portions': {
         post: {
           operationId: 'logDishPortion',
@@ -1590,12 +1718,16 @@ export const openApiDocument = createDocument(
       '/v1/ai/plan-generations': {
         post: {
           operationId: 'generatePlan',
-          summary: 'Generate and save a training plan with AI',
+          summary: 'Generate a training plan with AI, saved as a draft',
           description:
-            'A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as an `active` plan with source `ai`. The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
+            'A plan of `weeks` whole weeks from `startDate` for the goal and focus, saved as a `draft` with source `ai` that replaces the user’s earlier draft: the user accepts it (`POST /v1/plans/{id}/accept`) or discards it (`DELETE /v1/plans/{id}`). The server validates the model’s plan before saving: sessions within the range, a rest day and at most `daysPerWeek` training days in every week, the weekly time within `hoursPerWeek` (plus 10 %), and no week more than 10 % plus 30 minutes above the highest earlier week. An invalid plan is generated once more if the daily AI quota has room for the second call, then refused; nothing invalid is saved. Synchronous: can take up to about two minutes. Each model call counts towards the daily AI quota, also when it fails after reaching the model. One generation per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestBody: { required: true, content: { 'application/json': { schema: PlanGenerationRequest } } },
           responses: {
-            '201': json('The saved plan with its sessions', TrainingPlanDetail, z.object({ 'Cache-Control': noStore })),
+            '201': json(
+              'The saved draft with its sessions',
+              TrainingPlanDetail,
+              z.object({ 'Cache-Control': noStore }),
+            ),
             '400': problem('`bad_request`: invalid choices'),
             '403': problem(
               '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
@@ -2164,6 +2296,91 @@ export const openApiDocument = createDocument(
             '200': json('A page of the snapshot', SyncSnapshotResponse, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid page token or limit'),
             ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/admin/users': {
+        get: {
+          operationId: 'listAdminUsers',
+          summary: 'Admin: the users, newest first',
+          description:
+            'Admins only. No health data, no email: what operations need (ADR-0012 → Data minimisation). `q` is the beginning of a user ID, or an exact email address, which is looked up at Auth and never returned.',
+          requestParams: { query: AdminUsersQuery },
+          responses: {
+            '200': json('A page of users', AdminUserList, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/users/{id}/ai-quota': {
+        put: {
+          operationId: 'setAdminUserAiQuota',
+          summary: 'Admin: set a user’s daily AI quota, or go back to the default',
+          description: 'Admins only. Applies to the user’s next AI request. Audited.',
+          requestParams: { path: adminUserId },
+          requestBody: { required: true, content: { 'application/json': { schema: AdminAiQuotaUpdate } } },
+          responses: {
+            '200': json('The user', AdminUser, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '404': problem('`not_found`: no such user'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/users/{id}/entitlement': {
+        put: {
+          operationId: 'setAdminUserEntitlement',
+          summary: 'Admin: set a user’s manual entitlement',
+          description:
+            'Admins only. Replaces the entitlement an admin set before; store entitlements stay, and the best active one applies. Audited.',
+          requestParams: { path: adminUserId },
+          requestBody: { required: true, content: { 'application/json': { schema: AdminEntitlementUpdate } } },
+          responses: {
+            '200': json('The user', AdminUser, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body, or `validUntil` not in the future'),
+            '404': problem('`not_found`: no such user'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/feature-flags': {
+        get: {
+          operationId: 'listFeatureFlags',
+          summary: 'Admin: the feature flags',
+          description: 'Admins only. Every known flag; one that was never set is off.',
+          responses: {
+            '200': json('The flags', FeatureFlagList, z.object({ 'Cache-Control': noStore })),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/feature-flags/{key}': {
+        put: {
+          operationId: 'setFeatureFlag',
+          summary: 'Admin: switch a feature flag',
+          description:
+            'Admins only. Takes effect with the response: `ai_kill_switch` on refuses every AI provider call from then on (requests answer `ai_unavailable`, queued jobs are dropped). Audited.',
+          requestParams: { path: z.object({ key: FeatureFlagKey }) },
+          requestBody: { required: true, content: { 'application/json': { schema: FeatureFlagUpdate } } },
+          responses: {
+            '200': json('The flag', FeatureFlag, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid body'),
+            '404': problem('`not_found`: no such flag'),
+            ...adminErrors,
+          },
+        },
+      },
+      '/v1/admin/audit-log': {
+        get: {
+          operationId: 'getAdminAuditLog',
+          summary: 'Admin: the latest admin actions',
+          description: 'Admins only. Who changed what and when, newest first.',
+          requestParams: { query: AdminAuditQuery },
+          responses: {
+            '200': json('The entries', AdminAuditLog, z.object({ 'Cache-Control': noStore })),
+            '400': problem('`bad_request`: invalid query'),
+            ...adminErrors,
           },
         },
       },

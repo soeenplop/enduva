@@ -14,6 +14,7 @@ const row = {
   locale: 'de',
   localeChosen: false,
   timeZone: 'Europe/Berlin',
+  loadModel: 'trimp',
   role: 'user',
   version: 1,
 } as const;

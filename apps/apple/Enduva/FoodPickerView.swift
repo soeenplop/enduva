@@ -26,6 +26,14 @@ struct FoodPickerView: View {
         NavigationStack {
             List {
                 if !trimmed.isEmpty { searchSection }
+                DishDraftSection(drafts: model.drafts, recipes: model.recipes, dishes: model.leftovers) { target in
+                    switch target {
+                    case .newRecipe: creatingRecipe = true
+                    case .recipe(let id): editingRecipe = model.recipes.first { $0.id == id }
+                    case .newDish: creatingDish = true
+                    case .dish(let id): createdDish = id
+                    }
+                }
                 leftoversSection
                 if !favourites.isEmpty {
                     Section("nutrition.favourites") {
@@ -307,8 +315,16 @@ struct AmountView: View {
         .fjordList()
         .navigationTitle(Text(verbatim: food?.name ?? local?.name ?? ""))
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         .toolbar {
             if let food {
+                // The form's Add button sits below the keyboard while the amount is typed.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("nutrition.add") { Task { await add(food) } }
+                        .fontWeight(.semibold)
+                        .disabled(!isValid(food) || saving).accessibilityIdentifier("nutrition.amount.add.keyboard")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.toggleFavourite(food) }

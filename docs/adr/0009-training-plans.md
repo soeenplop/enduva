@@ -19,7 +19,7 @@ path), the REST edit and delete, and the Hevy sync (the worker).
 ### Model
 
 - `app.training_plans`: name, goal (free text), focus (`endurance`/`strength`/`hybrid`), status
-  (`active`/`completed`/`archived`), source (`manual`/`ai`), start and end date (inclusive, at most 366 days).
+  (`draft`/`active`/`completed`/`archived`; `draft` only for generated plans, see Generation), source (`manual`/`ai`), start and end date (inclusive, at most 366 days).
 - `app.planned_sessions`: plan, local day, order within the day, kind (`endurance`/`strength`/`rest`), sport (the
   activity sport, endurance only), title, notes, `targets` (jsonb: duration, distance, heart-rate zone and an optional
   structured workout of warm-up, interval blocks and cool-down that maps 1:1 to WorkoutKit's `CustomWorkout`), routine
@@ -93,6 +93,60 @@ Load is the planned training time: it is the one measure every generated session
 generates once more and then answers `ai_output_invalid`; nothing invalid is saved. Days without training get a
 `rest` session, so the calendar shows rest days explicitly. Structured interval workouts and linking strength sessions
 to the user's routines are left to later tasks (4.4 and follow-ups).
+
+**Drafts (#695).** A generated plan is saved as a `draft` until the user accepts it (`POST /v1/plans/{id}/accept`,
+→ `active`) or discards it (`DELETE /v1/plans/{id}`), so leaving the preview never leaves an unwanted active plan.
+Every read of plans and sessions (`readPlans`, `readSessions`) leaves drafts out unless it asks for them, and with
+them every edit that reads first; completion matching, the adaptation and its weekly queue use `active` plans only.
+So no calendar, Today, weekly summary, Watch schedule, adaptation or coach tool sees a draft. `GET /v1/plans/draft`
+serves the newest draft of the last 7 days; a new generation deletes the user's earlier drafts, stale or not. Drafts
+are the user's plans like any other: in the data export and removed with the account. The coach's `create_plan`
+writes `active` plans at once: the user asked for it in the chat, and its undo removes it.
+
+### Adaptation (task 4.5)
+
+Once a week the upcoming plan week is eased when the past week calls for it. **Rules decide, the model only words
+it.** `adaptationDecision` (`packages/domain/src/plan/adaptation.ts`) reads the past plan week (the 7-day block before
+the current one): the planned training time done (`done` sessions), the session RPEs of the activities and workouts in
+it, and the load series (CTL/ATL/TSB, the TSS-equivalent aggregate of ADR-0006) at the week's start:
+
+| Reason | Trigger | Volume kept | Zone cap |
+| --- | --- | --- | --- |
+| `missed_week` | under 25 % of the planned time done | 60 % | 2 |
+| `low_completion` | under 60 % done | 80 % | none |
+| `high_rpe` | average RPE ≥ 8 over at least two ratings | 85 % | 3 |
+| `high_fatigue` | TSB below −max(20, 0.4 × CTL) | 80 % | 3 |
+
+Several reasons combine to the smallest volume and the lowest cap (never below 50 %). A load series is
+**low-confidence** when CTL is 0 or more than half of the 42-day window's load is estimated (estimated thresholds,
+summary data) or more than half of its sessions have no load (e.g. no thresholds); it is then context only and never
+triggers `high_fatigue`. Adaptation only eases: it never adds volume or intensity, and only the targets of open
+sessions from today to the week's end change (duration, distance, zone; a structured workout keeps its steps with
+fewer repeats and its heart-rate zones capped).
+
+The rule-based result (`adaptSessions`) is always valid. With the `ai_coach` consent and quota left, the model gets the
+reasons, the bounds and the sessions with that suggestion, rewrites the targets (e.g. keeps the long run and cuts the
+intervals instead) and writes a two- or three-sentence explanation. Its rewrite must pass `withinAdaptationBounds` (no
+session longer, farther or in a higher zone than planned, no zone above the cap, no target the plan doesn't set, every
+target valid, the week at most its volume share plus 5 minutes); otherwise it is retried once and then the rule-based
+result stands.
+
+No lock is held during the model call. The job reads the past week and the open sessions, calls the model through the
+egress gate in its own transaction (the call's usage commits there, even if the write fails), then locks the week's
+sessions (`for update`), reads both again and writes in a short transaction. If anything it read has changed in between
+(an edit, a move, a completion, a late sync), the rewrite is dropped and the rule-based adaptation of the current week
+is written: deterministic, without a second call.
+
+`app.plan_adaptations` holds one row per plan week, which is also the job queue: the worker queues the current week of
+every active plan past its first week hourly (`app.queue_due_plan_adaptations()`, so each user's local week boundary is
+caught), and `POST /v1/plans/{id}/adaptations` queues it on demand; both are idempotent per plan week. A scheduled row
+is worked only 6 hours after it was queued (`ADAPTATION_GRACE_HOURS`), so a session done late on the past week's last
+day can still sync before the week is judged; a requested one is worked at once, and so is a waiting scheduled one
+the user asks for (it becomes `manual`). A row records
+the reasons, the bounds, the explanation and each changed session's targets before and after, so the plan shows what
+changed and why (`adaptation` in `GET /v1/plans/{id}`). Its reasons are derived from health data: it needs the
+`health_data` consent (without it the run is `skipped` and the plan reads without it) and goes with the health-data
+purge.
 
 ## Consequences
 

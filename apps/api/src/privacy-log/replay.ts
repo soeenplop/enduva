@@ -1,16 +1,15 @@
-// Privacy-log replay (task G1.3, ADR-0007): applies the ENTIRE privacy event log to a restored system (Supabase
+// Privacy-log replay (task G1.3, ADR-0007): applies the ENTIRE privacy event log to a restored system (our
 // database + Storage) before any API or worker serves it. Not only the events after the backup: a deletion marker
 // can predate the backup while its purge landed after it. Every step is idempotent, so replaying twice changes
 // nothing, and a replay that fails anywhere (crash, Storage or Auth down) completes when it is run again.
 import type { ConsentPurpose } from '@enduva/contracts';
-import { type Database, type Transaction, withUserTx, withWorkerScanTx, withWorkerTx } from '@enduva/db';
+import { type Database, type Transaction, withUserTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
 import { purgeAccount, type PurgeDeps } from '../account-deletion/purge.js';
 import { ensureDeletionMarker } from '../account-deletion/reconcile.js';
-import { bindInstance, PrivacyLogMismatchError, PrivacyLogUnboundError, readBinding } from './binding.js';
 import { setConsent } from '../consent/consent.js';
-import type { LoggedEvent, PrivacyLog } from './log.js';
+import { type LoggedEvent, privacyEvents } from './log.js';
 
 export interface ReplayDeps {
   /** As the API login: sets consents (and creates a missing profile), under RLS like a request of that user. */
@@ -28,11 +27,8 @@ export interface ReplayDeps {
    * user's other jobs instead of keeping the deletion pending until a worker finishes it.
    */
   readonly workersStopped?: boolean;
-  /**
-   * The identity of the log to replay, named by an operator, for a restored database that isn't bound to a log yet
-   * (ADR-0007). Ignored when the database is bound: then only its bound log is replayed.
-   */
-  readonly expectedInstance?: string;
+  /** Whether Supabase Auth has the user. Asked before a profile is created for one the restored database doesn't have. */
+  readonly userExists: (userId: string) => Promise<boolean>;
 }
 
 export interface ReplaySummary {
@@ -76,9 +72,9 @@ interface Folded {
   readonly purges: Map<string, { readonly at: Date; readonly before: string }>;
 }
 
-async function fold(log: PrivacyLog, instance: string): Promise<Folded> {
+async function fold(db: Database): Promise<Folded> {
   const folded: Folded = { deleted: new Set(), consents: new Map(), purges: new Map() };
-  for await (const event of log.events({ expectedInstance: instance })) {
+  for await (const event of privacyEvents(db)) {
     if (event.type === 'account_deletion') folded.deleted.add(event.userId);
     else if (event.type === 'consent_change') {
       const purposes = folded.consents.get(event.userId) ?? new Map<ConsentPurpose, ConsentState>();
@@ -136,30 +132,10 @@ async function replayDeletion(deps: ReplayDeps, userId: string): Promise<boolean
   return rows[0]?.done === true;
 }
 
-/**
- * Makes sure the user has a profile and settings, as their first request would. The API creates them on a user's
- * first request, so a backup can hold an Auth user without a profile whose later consent is in the log. Resolves to
- * false if the restored Auth has no such user (the profile's foreign key): then there is nothing to hold a consent.
- */
-async function ensureProfile(tx: Transaction): Promise<boolean> {
-  try {
-    await tx.transaction(async (savepoint) => {
-      await savepoint.execute(
-        sql`insert into app.profiles (user_id) values (app.current_user_id()) on conflict do nothing`,
-      );
-      await savepoint.execute(
-        sql`insert into app.user_settings (user_id) values (app.current_user_id()) on conflict do nothing`,
-      );
-    });
-    return true;
-  } catch (error) {
-    // foreign_key_violation: no Auth user (Drizzle wraps the driver's error in `cause`).
-    const code =
-      (error as { code?: unknown; cause?: { code?: unknown } }).code ??
-      (error as { cause?: { code?: unknown } }).cause?.code;
-    if (code === '23503') return false;
-    throw error;
-  }
+/** Creates the user's profile and settings, as their first request would. */
+async function createProfile(tx: Transaction): Promise<void> {
+  await tx.execute(sql`insert into app.profiles (user_id) values (app.current_user_id()) on conflict do nothing`);
+  await tx.execute(sql`insert into app.user_settings (user_id) values (app.current_user_id()) on conflict do nothing`);
 }
 
 /**
@@ -257,12 +233,18 @@ async function replayConsent(
 }
 
 /**
- * Sets each purpose to its latest event, a withdrawal at the time it began. Skips users the restored Auth doesn't
- * have; creates the profile of one that has no profile yet.
+ * Sets each purpose to its latest event, a withdrawal at the time it began. The API creates a profile on a user's first
+ * request, so the restored database can lack one whose later consent is in the log: it is created, but only for a user
+ * Auth still has.
  */
 async function replayConsents(deps: ReplayDeps, userId: string, states: Iterable<ConsentState>): Promise<number> {
+  const { rows } = await withUserTx(deps.api, claimsOf(userId), (tx) =>
+    tx.execute(sql`select from app.profiles where user_id = app.current_user_id()`),
+  );
+  const missing = rows.length === 0;
+  if (missing && !(await deps.userExists(userId))) return 0;
   return withUserTx(deps.api, claimsOf(userId), async (tx) => {
-    if (!(await ensureProfile(tx))) return 0;
+    if (missing) await createProfile(tx);
     let applied = 0;
     for (const state of states) {
       await replayConsent(tx, state);
@@ -272,28 +254,9 @@ async function replayConsents(deps: ReplayDeps, userId: string, states: Iterable
   });
 }
 
-/**
- * The identity of the log the restored database is bound to. A database restored from before its first binding has
- * none: then only an operator who names the expected log (`expectedInstance`, read from the log they verified) binds
- * it, and only to that log.
- */
-async function establishBinding(deps: ReplayDeps, log: PrivacyLog): Promise<string> {
-  try {
-    return await readBinding(deps.purge.db);
-  } catch (error) {
-    if (!(error instanceof PrivacyLogUnboundError) || deps.expectedInstance === undefined) throw error;
-    if ((await log.instanceId()) !== deps.expectedInstance) throw new PrivacyLogMismatchError();
-    const expected = deps.expectedInstance;
-    await withWorkerScanTx(deps.purge.db, (tx) => bindInstance(tx, expected));
-    return expected;
-  }
-}
-
 /** Applies the whole log to the restored system. Rejects on the first failure; running it again resumes. */
-export async function replayPrivacyLog(log: PrivacyLog, deps: ReplayDeps): Promise<ReplaySummary> {
-  // Only the log this database belongs to: a log recreated empty after a lost volume would replay nothing.
-  const instance = await establishBinding(deps, log);
-  const { deleted, consents, purges } = await fold(log, instance);
+export async function replayPrivacyLog(deps: ReplayDeps): Promise<ReplaySummary> {
+  const { deleted, consents, purges } = await fold(deps.purge.db);
   const purgeHealthData = deps.purgeHealthData;
   if (purgeHealthData === undefined && [...purges.keys()].some((userId) => !deleted.has(userId)))
     throw new Error('The privacy log has health-data purge events, but no health-data purge is configured');

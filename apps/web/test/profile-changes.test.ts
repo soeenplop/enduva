@@ -10,6 +10,7 @@ const me = {
   locale: 'en',
   timeZone: 'Europe/Berlin',
   goals: [],
+  loadModel: 'trimp',
 } as unknown as Profile['me'];
 
 function form(fields: Record<string, string>): FormData {
@@ -44,4 +45,21 @@ it('preserves retailer order and supports resetting the market', () => {
   expect(profileChanges(form({ foodCountry: 'DACH', retailers: '' }), { ...me, foodSearch }, false)).toEqual({
     foodSearch: { country: 'DACH', retailers: [] },
   });
+});
+
+it('sends the load model only when it changed (#699)', () => {
+  expect(profileChanges(form({ loadModel: 'trimp' }), me, false)).toEqual({});
+  expect(profileChanges(form({ loadModel: 'tss' }), me, false)).toEqual({ loadModel: 'tss' });
+});
+
+it('sends preferences only when edited, without reporting iPhone state', () => {
+  const preferences = { weekStart: 7, units: 'imperial', waterMl: 2200 } as const;
+  const data = form({ ...preferences, weekStart: '7', waterMl: '2200' });
+  expect(profileChanges(data, me, false)).toEqual({ preferences });
+  expect(profileChanges(data, { ...me, preferences }, false)).toEqual({});
+});
+
+it('only sends an explicit change from the default heart rate formula', () => {
+  expect(profileChanges(form({ hrMaxFormula: 'nes' }), me, false)).toEqual({});
+  expect(profileChanges(form({ hrMaxFormula: 'tanaka' }), me, false)).toEqual({ hrMaxFormula: 'tanaka' });
 });

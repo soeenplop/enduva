@@ -5,15 +5,15 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Database, withPublicApiTx, withUserTx } from '../../src/index.js';
-import { apiUrl, attempt, claimsFor, openDatabase, pgCode, rolledBack, ROUTES, USER_A } from './support.js';
+import { apiUrl, attempt, claimsFor, openDatabase, pgCode, rolledBack, USER_A } from './support.js';
 
 const SEED_TOKEN_A = 'seed_share_token_user_a_0000000000000000001';
 const SEED_ACTIVITY_A = '0000000a-0000-4000-8000-0000000000a4';
 
-describe.each(ROUTES)('public shares via %s', (route) => {
+describe('public shares', () => {
   let api: Database;
   beforeAll(() => {
-    api = openDatabase(apiUrl(route));
+    api = openDatabase(apiUrl());
   });
   afterAll(async () => {
     await api.$client.end();
@@ -169,21 +169,4 @@ describe.each(ROUTES)('public shares via %s', (route) => {
     );
     expect(invalidRadius).toBe('23514');
   });
-
-  if (route === 'direct') {
-    it("can't have app.public_activity_share shadowed by caller temporary types", async () => {
-      const result = await rolledBack(
-        (fn) => withPublicApiTx(api, fn),
-        async (tx) => {
-          for (const type of ['uuid', 'jsonb', 'bool', 'text'])
-            await tx.execute(sql.raw(`create domain pg_temp.${type} as pg_catalog.text check (false)`));
-          const { rows } = await tx.execute<{ data: Record<string, unknown> | null }>(
-            sql`select app.public_activity_share(${SEED_TOKEN_A}) as data`,
-          );
-          return rows[0]?.data;
-        },
-      );
-      expect(result).toMatchObject({ sport: 'run', title: 'Seed run A' });
-    });
-  }
 });

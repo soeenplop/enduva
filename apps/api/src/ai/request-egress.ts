@@ -7,7 +7,7 @@ import type { Database } from '@enduva/db';
 
 import { type IdentifiedRequest, withRequestUser } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
-import { aiEgressAllowed } from './egress.js';
+import { aiEgressAllowed, assertAiSwitchedOn } from './egress.js';
 import type { ModelRegistry } from './models.js';
 import type { AiDeps, AiEgress } from './run.js';
 import { lockAiQuota, withinQuota } from './usage.js';
@@ -15,6 +15,7 @@ import { lockAiQuota, withinQuota } from './usage.js';
 export function requestEgress(db: Database, claims: NonNullable<IdentifiedRequest['claims']>, quota: number): AiEgress {
   return (_userId, feature, fn) =>
     withRequestUser(db, claims, async (tx) => {
+      await assertAiSwitchedOn(tx);
       // The quota lock comes before the gate's account and consent locks (it never waits on them).
       await lockAiQuota(tx);
       if (!(await withinQuota(tx, quota))) throw new ProblemException('ai_quota_exceeded');

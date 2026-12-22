@@ -117,14 +117,14 @@ describe('servings', () => {
 });
 
 describe('toSql', () => {
-  it('matches the committed local seed (supabase/seeds/bls-fixture.sql)', () => {
-    const seed = readFileSync(new URL('../../../supabase/seeds/bls-fixture.sql', import.meta.url), 'utf8');
+  it('matches the committed local seed (db/seeds/bls-fixture.sql)', () => {
+    const seed = readFileSync(new URL('../../../db/seeds/bls-fixture.sql', import.meta.url), 'utf8');
     expect(seed).toContain(`begin;\n\n${toSql(foods, { servings })}\n\ncommit;\n`);
   });
 
   it('prunes only when asked', () => {
     expect(toSql(foods, { servings })).not.toMatch(/code <> all/);
-    expect(toSql(foods, { servings, prune: true })).toMatch(/delete from app\.bls_foods where code <> all/);
+    expect(toSql(foods, { servings, prune: true })).toMatch(/delete from catalog\.bls_foods where code <> all/);
   });
 
   it('quotes text safely', () => {

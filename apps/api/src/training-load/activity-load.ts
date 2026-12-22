@@ -1,13 +1,14 @@
 import type { ActivitySport } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
-import { type ActivityStream, sessionLoad } from '@enduva/domain';
+import { type ActivityStream, observedHrMax, sessionLoad } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
 import { refreshVo2maxEstimate } from '../vo2max/estimate.js';
-import { thresholdsOn, thresholdsVersion } from './thresholds.js';
+import { loadSettings, thresholdsOn, thresholdsVersion } from './thresholds.js';
 
 // Per-activity load on ingest (task 1.12b, ADR-0006): computed in the transaction that writes an activity or its
-// stream, with the thresholds of the activity's local start day, and stored in `app.activity_load`.
+// stream, with the thresholds of the activity's local start day and the user's load model (#699), and stored in
+// `app.activity_load`.
 
 /** A stream bound to the `activity_streams.revision` its bytes were read or written for. */
 export interface BoundActivityStream {
@@ -110,27 +111,29 @@ export async function refreshActivityLoad(
     await queueRecompute();
     return 'skipped';
   }
+  const settings = await loadSettings(tx);
   const load = sessionLoad(
     { ...summary, ...(boundStream === undefined ? {} : { stream: boundStream.stream }) },
     thresholds,
+    settings,
   );
   // Guard at write time: the `where` on `select` rejects a stream replacement that committed after our initial read,
   // and (for the worker) the `where` on `do update` rejects one that committed while waiting on `activity_load`.
   const { rowCount } = await tx.execute(
     sql`insert into app.activity_load as l (activity_id, user_id, load_value, method, intensity_factor, is_estimate,
                                             activity_version, stream_revision, local_date, thresholds_version,
-                                            computed_at)
+                                            computed_at, peak_hr_5s)
         select ${activityId}::uuid, app.current_user_id(), ${load?.load ?? null}::double precision,
                ${load?.method ?? null}::text, ${load?.intensityFactor ?? null}::double precision,
                ${load?.isEstimate ?? false}::boolean, ${activity.version}::bigint, ${expectedRevision}::uuid,
-               ${activity.local_date}::date, ${thresholdsVersion(thresholds)}::text, now()
+               ${activity.local_date}::date, ${thresholdsVersion(thresholds, settings)}::text, now(), ${boundStream ? observedHrMax([boundStream.stream]) : null}::double precision
         where (select s.revision from app.activity_streams s where s.activity_id = ${activityId})
               is not distinct from ${expectedRevision}::uuid
         on conflict (activity_id) do update set load_value = excluded.load_value, method = excluded.method,
           intensity_factor = excluded.intensity_factor, is_estimate = excluded.is_estimate,
           activity_version = excluded.activity_version, stream_revision = excluded.stream_revision,
           local_date = excluded.local_date, thresholds_version = excluded.thresholds_version,
-          computed_at = excluded.computed_at
+          computed_at = excluded.computed_at, peak_hr_5s = excluded.peak_hr_5s
         ${request ? sql`` : sql`where l.stream_revision is not distinct from ${activity.loaded_revision}::uuid`}`,
   );
   // Queue after writing `activity_load`. Every caller holds the user's feed lock first (ADR-0006), so this order is safe.

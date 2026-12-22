@@ -1,4 +1,4 @@
-// The deletion log (supabase/migrations/…_account_deletion_security.sql, task 0.13b): the API records and reads only
+// The deletion log (db/migrations/…_account_deletion_security.sql, task 0.13b): the API records and reads only
 // its own user's deletion, the worker sees every pending deletion but completes only the one of the user it acts for, and
 // nobody deletes a row.
 import { sql } from 'drizzle-orm';
@@ -26,8 +26,8 @@ describe('app.account_deletions', () => {
   let worker: Database;
   beforeAll(() => {
     admin = openDatabase(adminUrl());
-    api = openDatabase(apiUrl('pooler'));
-    worker = openDatabase(workerUrl('direct'));
+    api = openDatabase(apiUrl());
+    worker = openDatabase(workerUrl());
   });
   afterAll(async () => {
     await Promise.all([admin.$client.end(), api.$client.end(), worker.$client.end()]);

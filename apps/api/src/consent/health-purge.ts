@@ -4,9 +4,9 @@
 //
 // 1. Under the consent endpoint's lock for the user's `health_data` purpose (a grant waits, or came first and ends
 //    the purge), it checks that the purge is due and writes a `health_data_purge` event with the cutoff (the
-//    transaction's time) to the privacy event log. Durable before anything is deleted.
+//    transaction's time) to the privacy event log.
 // 2. In the same transaction `app.purge_health_data(cutoff)` deletes the rows created before the cutoff and records
-//    the purge in app.health_data_purges (supabase/migrations/…_health_data_purge_security.sql says what is deleted).
+//    the purge in app.health_data_purges (db/migrations/…_baseline_health_data_purge.sql says what is deleted).
 // 3. After the commit it removes the user's objects last written before the cutoff in every health-data bucket and
 //    marks them removed. If that fails, the next run retries it.
 //
@@ -17,8 +17,7 @@
 import { type Database, withWorkerScanTx, withWorkerTx } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
-import { requireBinding } from '../privacy-log/binding.js';
-import type { PrivacyLog } from '../privacy-log/log.js';
+import { recordPrivacyEvent } from '../privacy-log/log.js';
 import type { Storage } from '../storage/storage.js';
 
 /**
@@ -73,16 +72,11 @@ export async function replayHealthDataPurge(deps: HealthPurgeDeps, userId: strin
   return rows[0]?.changed === true;
 }
 
-export interface HealthPurgeRunDeps extends HealthPurgeDeps {
-  /** The privacy event log, or `disabled` (PRIVACY_LOG_ENABLED=false: purges are not logged, ADR-0007 → Modes). */
-  readonly log: PrivacyLog | 'disabled';
-}
-
 /**
  * Purges one user whose purge is due (steps 1 and 2 above), in one transaction. Resolves to the cutoff, or undefined
  * if the purge is no longer due (a grant came first).
  */
-async function purgeDue(deps: HealthPurgeRunDeps, userId: string): Promise<string | undefined> {
+async function purgeDue(deps: HealthPurgeDeps, userId: string): Promise<string | undefined> {
   return withWorkerTx(deps.db, userId, async (tx) => {
     // The lock `PUT /v1/me/consents/health_data` takes before its log write: changes of the purpose and the purge run
     // one at a time, so a grant either commits first (the check below sees it) or waits for the purge's commit.
@@ -100,9 +94,7 @@ async function purgeDue(deps: HealthPurgeRunDeps, userId: string): Promise<strin
     );
     const { before, due } = rows[0]!;
     if (!due) return undefined;
-    // Durable in the privacy event log before anything is deleted, so a restore can't bring the data back.
-    if (deps.log !== 'disabled')
-      await deps.log.append({ type: 'health_data_purge', userId, before }, undefined, await requireBinding(tx));
+    await recordPrivacyEvent(tx, { type: 'health_data_purge', userId, before });
     const { rows: purged } = await tx.execute<{ purged: boolean }>(
       sql`select app.purge_health_data(${before}::timestamptz) as purged`,
     );
@@ -124,7 +116,7 @@ export interface HealthPurgeCounts {
  * `limit` of each), each user on its own. A failure is reported to `onError` and retried on the next run.
  */
 export async function runHealthDataPurges(
-  deps: HealthPurgeRunDeps,
+  deps: HealthPurgeDeps,
   onError: (error: unknown) => void,
   limit = 20,
 ): Promise<HealthPurgeCounts> {

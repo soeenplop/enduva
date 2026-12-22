@@ -46,6 +46,8 @@ export const problemStatus = {
   planned_session_limit: 409,
   /** The planned session is linked to an activity or workout: remove the link (`DELETE …/completion`) first. */
   planned_session_completed: 409,
+  /** The plan isn't `active`, or today is outside its range: there is no week to adapt. */
+  plan_not_active: 409,
   /** The AI food recognition has no open questions to answer: not `ready`, answered already, or none asked. */
   recognition_not_answerable: 409,
   /** The portion is more than is left of the dish, or the dish is finished (task 3.9). */

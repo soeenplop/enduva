@@ -38,6 +38,11 @@ export interface SessionCheckOptions {
   readonly onUnexpected?: (status: number) => void;
   /** Auth was unavailable for this call (`429` included). */
   readonly onUnavailable?: () => void;
+  /**
+   * Refuses every user Auth created before this time (epoch ms), as if Auth had denied the session: the cutover's
+   * guard against sessions from before the switch (ADR-0010 → Cutover, `AUTH_USERS_CREATED_AFTER`).
+   */
+  readonly usersCreatedAfter?: number;
 }
 
 interface Positive {
@@ -95,7 +100,7 @@ export class SessionCheck {
     if (answer.kind !== 'denied' && (this.denials.get(sessionId) ?? 0) > this.now()) return { kind: 'denied' };
     switch (answer.kind) {
       case 'ok':
-        if (answer.user.id !== claims.sub) return this.deny(sessionId, claims.exp);
+        if (answer.user.id !== claims.sub || this.createdTooEarly(answer.user)) return this.deny(sessionId, claims.exp);
         this.remember(sessionId, { sub: claims.sub, user: answer.user, checkedAt: this.now() });
         return { kind: 'ok', user: answer.user };
       case 'denied':
@@ -112,6 +117,11 @@ export class SessionCheck {
         this.options.onUnexpected?.(answer.status);
         return { kind: 'unavailable' };
     }
+  }
+
+  private createdTooEarly(user: AuthUser): boolean {
+    const after = this.options.usersCreatedAfter;
+    return after !== undefined && (user.createdAt === null || user.createdAt <= after);
   }
 
   private deny(sessionId: string, exp: number): AuthVerdict {
