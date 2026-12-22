@@ -61,7 +61,9 @@ export class CoachController {
 
   @Get('messages')
   @Header('Cache-Control', 'no-store')
-  async thread(@RequestTx() tx: Transaction): Promise<CoachThread> {
+  async thread(@RequestTx() tx: Transaction, @Req() request: IdentifiedRequest): Promise<CoachThread> {
+    // A recovery read must see the commit or rollback of the interrupted turn, even on another instance.
+    if (request.headers['x-coach-recover'] === '1') await lockAiQuota(tx);
     await assertHealthDataConsent(tx);
     const availability =
       this.models === undefined

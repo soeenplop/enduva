@@ -79,15 +79,19 @@ async function call<T>(
   return { ok: false, error: 'unavailable' };
 }
 
+const ThreadInput = UserInput.extend({ recover: z.boolean().optional() });
 export const getThread = createServerFn({ method: 'GET' })
   .middleware([sessionMiddleware])
-  .validator((input: z.input<typeof UserInput>) => UserInput.parse(input))
-  .handler(({ context, data: { userId } }) =>
+  .validator((input: z.input<typeof ThreadInput>) => ThreadInput.parse(input))
+  .handler(({ context, data: { userId, recover } }) =>
     call(
       context.session,
       userId,
       'GET /v1/ai/coach/messages',
-      (o) => getCoachThread(o),
+      (o) =>
+        getCoachThread(
+          recover ? { ...o, headers: { 'x-coach-recover': '1' }, signal: AbortSignal.timeout(165_000) } : o,
+        ),
       200,
       (d) => d as CoachThread,
     ),

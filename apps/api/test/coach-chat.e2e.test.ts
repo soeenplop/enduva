@@ -17,6 +17,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as accountStatus from '../src/auth/account-status.js';
+import { ProblemException } from '../src/problem/problem.js';
 import { NUTRITION_TOOLS } from '../src/ai/coach/nutrition-tools.js';
 import { COACH_TOOLS } from '../src/ai/coach/turn.js';
 
@@ -104,7 +106,7 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
     (await admin.execute(sql`select count(*)::int as n from app.ai_usage where user_id = ${user.userId}`)).rows[0]!
       .n as number;
 
-  const logPorridge: CoachStep = {
+  const logPorridge: Extract<CoachStep, { tool: string }> = {
     tool: 'log_estimate',
     input: () => ({
       date: DAY,
@@ -114,6 +116,122 @@ describe.skipIf(auth === undefined)('coach chat (e2e, local Supabase)', () => {
       estimate: { energyKcal: 350, protein: 12, carbohydrate: 55, fat: 8 },
     }),
   };
+
+  it('returns HTTP 401 when the second account check revokes a streaming session', async () => {
+    const user = await full();
+    const check = accountStatus.assertActiveAccount;
+    const spy = vi
+      .spyOn(accountStatus, 'assertActiveAccount')
+      .mockImplementationOnce(check)
+      .mockRejectedValueOnce(new ProblemException('device_revoked'));
+    try {
+      const response = await post(user, { text: 'Check session' }).set('Accept', 'text/event-stream');
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(response.status).toBe(401);
+      expect(response.body).toMatchObject({ code: 'device_revoked' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  function streamPorridge() {
+    const usage = {
+      inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+      outputTokens: { total: 2, text: 2, reasoning: 0 },
+    };
+    return vi
+      .spyOn(model, 'doStream')
+      .mockImplementationOnce(async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({
+              type: 'tool-call',
+              toolName: 'log_estimate',
+              toolCallId: 'meal',
+              input: JSON.stringify(logPorridge.input(undefined)),
+            });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool_calls' }, usage });
+            controller.close();
+          },
+        }),
+      }))
+      .mockImplementationOnce(async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: 'text-start', id: 'partial' });
+            controller.enqueue({ type: 'text-delta', id: 'partial', delta: 'Partial answer' });
+            controller.enqueue({ type: 'text-end', id: 'partial' });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'interrupted', raw: undefined }, usage });
+            controller.close();
+          },
+        }),
+      }));
+  }
+
+  it('rolls back a completed tool when the provider interrupts its final answer', async () => {
+    const user = await full();
+    const provider = streamPorridge();
+    try {
+      const response = await post(user, { text: 'Log porridge' }).set('Accept', 'text/event-stream');
+      expect(response.text).toContain('Partial answer');
+      expect(response.text).toContain('"kind":"failed"');
+      expect(response.text).not.toContain('committed');
+      expect((await day(user)).entries).toEqual([]);
+      expect((await thread(user)).messages).toEqual([]);
+      expect(await calls(user)).toBe(2);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('drains a disconnected write before rollback and before recovery reads history', async () => {
+    const user = await full();
+    await app.listen(0, '127.0.0.1');
+    const provider = streamPorridge();
+    const tool = NUTRITION_TOOLS.find((t) => t.name === 'log_estimate')!;
+    const original = tool.run;
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let finished = false;
+    const spy = vi.spyOn(tool, 'run').mockImplementationOnce(async (ctx, input) => {
+      started.resolve();
+      await gate.promise;
+      const result = await original(ctx, input);
+      finished = true;
+      return result;
+    });
+    try {
+      const url = (await app.getUrl()) + '/v1/ai/coach/messages';
+      const controller = new AbortController();
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { ...as(user), Accept: 'text/event-stream', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Log porridge' }),
+        signal: controller.signal,
+      });
+      expect(response.status).toBe(200);
+      await started.promise;
+      controller.abort();
+      let recovered = false;
+      const recovery = fetch(url, { headers: { ...as(user), 'x-coach-recover': '1' } }).then(async (r) => {
+        const history = CoachThread.parse(await r.json());
+        recovered = true;
+        return history;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(recovered).toBe(false);
+      gate.resolve();
+      expect((await recovery).messages).toEqual([]);
+      expect(finished).toBe(true);
+      expect((await day(user)).entries).toEqual([]);
+      expect(await calls(user)).toBe(1);
+      expect((await send(user, 'Try again', [{ text: 'Ready.' }])).reply.text).toBe('Ready.');
+    } finally {
+      gate.resolve();
+      spy.mockRestore();
+      provider.mockRestore();
+    }
+  });
 
   it('logs to the diary at once with a meal card, and undoes exactly that change', async () => {
     const user = await full();

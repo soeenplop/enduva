@@ -103,7 +103,11 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
     setText('');
     const outcome = await stream.send(message);
     if (!outcome) {
-      await result.refetch();
+      await queryClient.cancelQueries({ queryKey: query.queryKey });
+      const settled = await getThread({ data: { userId, recover: true } }).catch(failed<CoachThread>);
+      await queryClient.cancelQueries({ queryKey: query.queryKey });
+      queryClient.setQueryData(query.queryKey, settled);
+      if (!settled.ok && leave(settled.error)) return;
       setSending(null);
       setError(m.coach_interrupted());
       return;
