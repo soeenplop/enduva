@@ -99,8 +99,12 @@ to the user's routines are left to later tasks (4.4 and follow-ups).
 Every read of plans and sessions (`readPlans`, `readSessions`) leaves drafts out unless it asks for them, and with
 them every edit that reads first; completion matching, the adaptation and its weekly queue use `active` plans only.
 So no calendar, Today, weekly summary, Watch schedule, adaptation or coach tool sees a draft. `GET /v1/plans/draft`
-serves the newest draft of the last 7 days; a new generation deletes the user's earlier drafts, stale or not. Drafts
-are the user's plans like any other: in the data export and removed with the account. The coach's `create_plan`
+serves the newest draft of the last 7 days; a new generation deletes the user's earlier drafts, stale or not.
+At startup and hourly, even without an AI provider, the worker calls `app.purge_expired_plan_drafts()` (#703).
+This worker-only SECURITY DEFINER function deletes up to 100 drafts created at least 7 days ago, oldest first.
+It skips locked plans (including an acceptance in progress) until the next sweep. Sessions and adaptations cascade
+with their plan. Only the count returns to the worker. Drafts appear in the user's data export and are removed
+with the account. The coach's `create_plan`
 writes `active` plans at once: the user asked for it in the chat, and its undo removes it.
 
 ### Adaptation (task 4.5)

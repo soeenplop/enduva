@@ -56,7 +56,7 @@ export async function insertPlan(
   return id;
 }
 
-/** How long a draft waits to be accepted; an older one is stale: not served, and removed by the next generation. */
+/** How long a draft waits to be accepted; keep in sync with app.purge_expired_plan_drafts(). */
 export const DRAFT_DAYS = 7;
 
 /** Deletes all of the user's drafts: a new generation replaces the earlier one, stale or not. */
