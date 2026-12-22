@@ -37,7 +37,14 @@ export function TrainingLoadSection({ userId, today }: Readonly<{ userId: string
           onChange={setRange}
         />
       </div>
-      {view !== undefined && <LoadPanel view={view} from={from} to={to} />}
+      {view !== undefined && (
+        <LoadPanel
+          key={JSON.stringify([userId, from, to, view.model, view.plannedLoads])}
+          view={view}
+          from={from}
+          to={to}
+        />
+      )}
     </section>
   );
 }

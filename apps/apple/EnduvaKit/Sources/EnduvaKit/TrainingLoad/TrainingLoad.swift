@@ -131,7 +131,10 @@ public enum TrainingLoadRange: String, CaseIterable, Sendable {
 
 public enum TrainingLoadShaping {
     /// Scheduled loads are display-only. The first projected form uses the last recorded closing state.
-    public static func forecast(after last: TrainingLoadDay, calendar: Calendar, plannedLoads: [Date: Double] = [:])
+    public static func forecast(
+        after last: TrainingLoadDay, calendar: Calendar, plannedLoads: [Date: Double] = [:],
+        overrides: [Date: Double] = [:]
+    )
         -> [TrainingLoadDay]
     {
         var ctl = last.ctl
@@ -139,7 +142,7 @@ public enum TrainingLoadShaping {
         return (1...14).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: last.date) else { return nil }
             let tsb = ctl - atl
-            let load = plannedLoads[date] ?? 0
+            let load = overrides[date] ?? plannedLoads[date] ?? 0
             ctl = ctl * (41.0 / 43.0) + load * (2.0 / 43.0)
             atl = atl * 0.75 + load * 0.25
             return TrainingLoadDay(date: date, load: load, ctl: ctl, atl: atl, tsb: tsb)

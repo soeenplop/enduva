@@ -15,6 +15,19 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
 }
 
 @Suite struct TrainingLoadTests {
+    @Test func simulatedRestOverridesPlanWithoutMutatingIt() {
+        let last = day("2026-12-30", load: 80)
+        let first = day("2026-12-31", load: 0).date
+        let second = day("2027-01-01", load: 0).date
+        let plan = [first: 86.0]
+        let changes = TrainingLoadShaping.forecast(
+            after: last, calendar: calendar, plannedLoads: plan, overrides: [first: 0, second: 10])
+        #expect(changes[0].load == 0)
+        #expect(changes[1].load == 10)
+        #expect(changes[1].tsb == changes[0].ctl - changes[0].atl)
+        #expect(TrainingLoadShaping.forecast(after: last, calendar: calendar, plannedLoads: plan)[0].load == 86)
+    }
+
     @Test func forecastKeepsCalendarDaysAndUsesPriorForm() {
         var local = calendar
         local.timeZone = TimeZone(identifier: "Europe/Berlin")!

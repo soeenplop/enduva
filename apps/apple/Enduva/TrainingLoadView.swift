@@ -130,12 +130,14 @@ private struct LoadChartCard: View {
 
     let bands: TrainingLoadFormBands
     let pending: Bool
+    @State private var changes: [Date: Double] = [:]
     let plannedLoads: [Date: Double]
     let incompletePlan: Bool
 
     private var future: [TrainingLoadDay] {
         guard !pending, let last = days.last, calendar.isDateInToday(last.date) else { return [] }
-        return TrainingLoadShaping.forecast(after: last, calendar: calendar, plannedLoads: plannedLoads)
+        return TrainingLoadShaping.forecast(
+            after: last, calendar: calendar, plannedLoads: plannedLoads, overrides: changes)
     }
 
     private var selected: TrainingLoadDay? {
@@ -159,7 +161,9 @@ private struct LoadChartCard: View {
             if let day = selected {
                 HStack {
                     Text(day.date, style: .date)
-                    if let last = days.last, day.date > last.date { Text("load.forecast") }
+                    if let last = days.last, day.date > last.date {
+                        if changes.isEmpty { Text("load.forecast") } else { Text("load.simulation") }
+                    }
                     Spacer()
                     form(day.tsb)
                 }.font(.caption.weight(.semibold))
@@ -202,8 +206,10 @@ private struct LoadChartCard: View {
                 form(bands.fresh + 1)
             }.font(.caption)
             if !forecast.isEmpty {
-                (plannedLoads.isEmpty ? Text("load.scenario") : Text("load.plan")).font(.footnote).foregroundStyle(
-                    Palette.muted)
+                (changes.isEmpty
+                    ? (plannedLoads.isEmpty ? Text("load.scenario") : Text("load.plan")) : Text("load.simulation"))
+                    .font(.footnote).foregroundStyle(
+                        Palette.muted)
             }
             if let day = selected {
                 if incompletePlan {
@@ -219,11 +225,29 @@ private struct LoadChartCard: View {
                 .disabled(timeline.count < 2)
                 .accessibilityLabel(Text("load.day"))
                 .accessibilityValue(summary)
+                if let first = forecast.first, let last = days.last {
+                    if day.date > last.date,
+                        let baseline = TrainingLoadShaping.forecast(
+                            after: last, calendar: calendar, plannedLoads: plannedLoads
+                        ).first(where: { $0.date == day.date })
+                    {
+                        LoadSimulationControls(day: day, baseline: baseline, unit: scale.unitName, changes: $changes)
+                    } else {
+                        Button("load.simulate") { cursor = first.date }
+                    }
+                    if !changes.isEmpty {
+                        Button("load.reset") { changes.removeAll() }
+                    }
+                    Text("load.preview").font(.footnote).foregroundStyle(Palette.muted)
+                }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("trainingLoad.chart"))
         .accessibilityValue(summary)
+        .onChange(of: plannedLoads) { changes.removeAll() }
+        .onChange(of: scale) { changes.removeAll() }
+        .onChange(of: days.last?.date) { changes.removeAll() }
         .accessibilityIdentifier("trainingLoad.chart")
     }
 
@@ -253,7 +277,9 @@ private struct LoadChartCard: View {
         else { return Text("chart.empty") }
         let date = day.date.formatted(date: .abbreviated, time: .omitted)
         let formattedDate =
-            day.date > (days.last?.date ?? day.date) ? String(localized: "load.forecast") + " · " + date : date
+            day.date > (days.last?.date ?? day.date)
+            ? (changes.isEmpty ? String(localized: "load.forecast") : String(localized: "load.simulation")) + " · "
+                + date : date
         let ctl = Int(day.ctl.rounded())
         let atl = Int(day.atl.rounded())
         let tsb = Int(day.tsb.rounded())
