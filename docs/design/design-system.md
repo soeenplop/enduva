@@ -10,14 +10,20 @@ iOS and watchOS apps use its colors and adopt its layouts step by step (see [Rol
 
 ## Character
 
-The design is cool and precise. Ice-gray surfaces, deep fjord blue for actions and endurance, and warm amber for
-strength and pace accents. Cards are flat and separated by tonal layers and 1 px outlines, not shadows. Numbers
-are the heroes. They are big, bold and tabular, with a small label above and a muted unit beside them.
+Nordic Fjord V2 pairs pine green with light mineral surfaces and warm copper accents. The daily
+overview leads with today's training, followed by weekly form, nutrition and recent activities. A calorie ring
+supplements the numeric total only when a positive target exists. Movement respects reduced-motion settings.
+
+**Route thumbnails.** Today and Training request the authenticated, read-only share preview only for visible
+outdoor activities. Each surviving segment is drawn separately, with a white casing and an orange line.
+Never use the raw detail route as a fallback. The web uses the first-party tile proxy and a projected SVG
+fallback. iOS uses non-interactive Apple Maps. Without a usable route, retain a sport photo or glyph.
+Photos are Enduva's own landing assets (see `apps/landing/public/licenses/Photography.txt`).
 
 - **Tone:** calm, factual and second person ("du" in German). No hype, no medical claims and no social
   noise. Sample numbers use German formatting in German (`14,2 km`, `2.850 kcal`).
 - **Imagery:** natural-light outdoor endurance scenes (alpine trail, mountain road) and a calm, minimal home gym.
-  No people posing at the camera, no gym-bro aesthetics. Images sit in 12 px cards with a 1 px outline.
+  No people posing at the camera, no gym-bro aesthetics. Crop images to the available space and keep text legible with a dark gradient.
 - **Icons:** Material Symbols Outlined (Apache-2.0), 24 px grid, filled only for the active nav item. Shipped
   apps inline the few they need as SVG, or use SF Symbols on Apple.
 
@@ -28,24 +34,24 @@ and never for text. Amber text uses `secondary`. Contrast is WCAG 2 against the 
 
 | Token | Stitch role | Light | Dark | Use |
 | --- | --- | --- | --- | --- |
-| `background` | `background` / `surface` | `#F7FAFD` | `#101416` | Page |
-| `surface` | `surface-container-lowest` (light) / `surface-container` (dark) | `#FFFFFF` | `#1C2023` | Cards, inputs |
-| `surfaceMuted` | `surface-container-low` | `#F1F4F7` | `#181C1E` | Bands, nested panels, sidebar, footer |
-| `surfaceStrong` | `surface-container-high` | `#E5E8EB` | `#262B2D` | Progress tracks, hover |
-| `text` | `on-surface` | `#181C1E` (16.4:1) | `#E0E3E6` (14.4:1) | Body text |
-| `muted` | `on-surface-variant` | `#41474D` (9.0:1) | `#C1C7CE` (10.9:1) | Secondary text, labels |
-| `primary` | `primary` | `#00324B` (12.9:1) | `#A1CCED` (10.9:1) | Primary buttons, links, endurance |
-| `onPrimary` | `on-primary` | `#FFFFFF` | `#00344E` | Text on primary |
-| `primaryContainer` | `primary-container` | `#1B4965` | `#1B4965` | Hover of primary, success badge |
+| `background` | `background` / `surface` | `#F1F5F3` | `#091817` | Page |
+| `surface` | `surface-container-lowest` (light) / `surface-container` (dark) | `#FFFFFF` | `#122522` | Cards, inputs |
+| `surfaceMuted` | `surface-container-low` | `#EDF4F1` | `#172E2C` | Bands, nested panels, sidebar, footer |
+| `surfaceStrong` | `surface-container-high` | `#E3EDE8` | `#28433D` | Progress tracks, hover |
+| `text` | `on-surface` | `#112F30` | `#EFF8F4` | Body text |
+| `muted` | `on-surface-variant` | `#496360` | `#B1C9C4` | Secondary text, labels |
+| `primary` | `primary` | `#09594F` | `#8DDCCC` | Primary buttons, links, endurance |
+| `onPrimary` | `on-primary` | `#FFFFFF` | `#092D27` | Text on primary |
+| `primaryContainer` | `primary-container` | `#103E39` | `#103E39` | Hover of primary, success badge |
 | `onPrimaryContainer` | `on-primary-container` | `#FFFFFF` | `#FFFFFF` | Text on it |
-| `secondary` | `secondary` | `#984800` (6.2:1) | `#FFB689` (10.9:1) | Strength, amber text |
+| `secondary` | `secondary` | `#984800` | `#FFB689` | Strength, amber text |
 | `onSecondary` | `on-secondary` | `#FFFFFF` | `#512300` | Text on secondary |
 | `accent` | `accent` | `#E07A2F` | `#E07A2F` | Graphics only |
-| `border` | `outline-variant` | `#C1C7CE` | `#41474D` | Card and divider lines |
+| `border` | `outline-variant` | `#CCDCD7` | `#33504A` | Card and divider lines |
 | `outline` | `outline` | `#72787E` | `#8B9198` | Strong borders, third data series |
-| `success` | `success` | `#1B4965` | `#A1CCED` | Done, synced. Stitch has no green, so success is blue |
-| `warning` | `warning` / `tertiary` | `#B45309` (4.8:1) | `#F0BD81` | Warnings |
-| `danger` | `error` | `#BA1A1A` (6.2:1) | `#FFB4AB` | Errors |
+| `success` | `success` | `#103E39` | `#8DDCCC` | Done, synced |
+| `warning` | `warning` / `tertiary` | `#AF5008` | `#F0BD81` | Warnings |
+| `danger` | `error` | `#BA1A1A` | `#FFB4AB` | Errors |
 
 The Watch is dark only. It uses `surface-container-lowest` `#0B0F11` as its OLED black.
 
@@ -83,21 +89,21 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 - **Layout:** desktop uses 12 columns with a max width of 1240 px (Stitch uses `max-w-7xl` = 1280 px). The web
   app has a 256 px sidebar.
 - **Radii** (token names; Stitch's in brackets): `sm` 4 (badges, progress segments), `md` 8 [`DEFAULT`] (buttons,
-  inputs, nav items), `lg` 12 [`md`] (cards), `xl` 24 (Watch bezel), `pill` [`full`] (dots, progress bars,
-  avatars). Stitch's 16 px `lg` is unused.
-- **Elevation:** none. Use tonal layers (`background` → `surfaceMuted` → `surface`) plus a 1 px `border`.
+  inputs, nav items), `lg` 19 (cards), `xl` 24 (Watch bezel), `pill` [`full`] (dots, progress bars,
+  avatars, primary and secondary actions).
+- **Elevation:** use a soft shadow on overview cards. Use tonal layers (`background` → `surfaceMuted` → `surface`) plus a 1 px `border`.
   Sticky headers get a bottom border, not a shadow.
 - **Motion:** state changes take 100 ms ease-out, and surfaces enter in 220 ms with `cubic-bezier(0.2, 0, 0, 1)`
   and exit in 150 ms. No decorative loops. Respect `prefers-reduced-motion`.
 
 ## Components
 
-- **Buttons:** 8 px radius, `label-lg`, padding 8 × 16 (24 for hero CTAs).
+- **Buttons:** pill-shaped primary and secondary actions, `label-lg`, padding 8 × 16 (24 for hero CTAs).
   - *Primary:* `primary` fill, `onPrimary` text, `primaryContainer` on hover.
   - *Secondary:* `surface` fill with a 1 px `border`, and `surfaceMuted` on hover.
   - *Icon:* 36 px square with the secondary style.
   - Optional leading icon at body size.
-- **Cards:** `surface` with a 1 px `border`, 12 px radius and 16–24 px padding.
+- **Cards:** `surface` with a 1 px `border`, 19 px radius, a soft shadow and 16–24 px padding.
   - *Action card:* an eyebrow (`label-sm`, in the pillar color), title (`headline-sm`), metric row (`metric-lg`
     with `metric-sm` beside it) and a footer split off by a top border, which holds meta text and a small button
     or badge.
@@ -124,14 +130,14 @@ The web uses `rem`, so 16 px = 1 rem and 17 px = 1.0625 rem. On iOS, map `body-l
 
 ## Compared with the retired concept B "Daybreak"
 
-| | Daybreak (retired) | Nordic Fjord (Stitch) |
+| | Daybreak (retired) | Nordic Fjord V2 |
 | --- | --- | --- |
-| Mood | Warm: peach, terracotta, linen | Cool: ice gray, fjord blue, amber |
-| Primary action | Terracotta `#A93420` pill buttons | Fjord blue `#00324B` 8 px buttons |
-| Background | Linen `#FFF6EB` / espresso `#291D1A` | Ice `#F7FAFD` / fjord black `#101416` |
+| Mood | Warm: peach, terracotta, linen | Mineral gray, pine green, copper |
+| Primary action | Terracotta `#A93420` pill buttons | Pine green `#09594F` pill buttons |
+| Background | Linen `#FFF6EB` / espresso `#291D1A` | Mineral `#F1F5F3` / deep green `#091817` |
 | Body font | Manrope | Source Sans 3 (Manrope stays for headings and numbers) |
-| Shapes | Pills, 16 px cards | 8 px buttons, 12 px cards, 4 px badges |
-| Depth | Inset 1 px ring | 1 px outline plus tonal layers |
+| Shapes | Pills, 16 px cards | Pill buttons, 19 px cards, 4 px badges |
+| Depth | Inset 1 px ring | Soft shadow and 1 px outline |
 
 **Logo: the Stitch mark (owner request, 2026-11-29).** Stitch draws a white Material Symbols "bolt" in a
 32 px fjord-blue square with an 8 px radius, next to the "Enduva" wordmark in Manrope 700. The owner asked to adopt
@@ -166,7 +172,7 @@ Today: sign-in, sign-up, onboarding, profile (with consent, data export and acco
   - The 64 px top bar (brand, main nav, language switch, sign-out) and, when signed in, the left sidebar in
     `surfaceMuted`: Today, Profile and the profile's sections (consent, data export, account deletion). On narrow
     screens the sidebar becomes a band above the page.
-  - Cards, 8 px buttons (`primaryContainer` on hover) and inputs per the specs; the profile and onboarding forms and
+  - Cards, pill buttons (`primaryContainer` on hover) and inputs per the specs; the profile and onboarding forms and
     the consent cards sit in `surface` cards.
   - "Today": one card per pillar (endurance, strength, nutrition) that says what will appear there, with a "Not
     available yet" badge, plus a card linking to the profile. No sample numbers.
