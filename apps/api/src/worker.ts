@@ -55,6 +55,7 @@ import { analyseOverallPending } from './ai/overall/analysis.js';
 import { MEAL_PHOTO_SWEEP_INTERVAL_MINUTES, recognizePending, sweepMealPhotos } from './ai/nutrition/recognition.js';
 import { workerRetryWithinQuota } from './ai/usage.js';
 import { adaptPendingPlans, queueDueAdaptations } from './plans/adaptation.js';
+import { purgeExpiredPlanDrafts } from './plans/purge-drafts.js';
 import { allObjects, purgeSync } from './sync/purge.js';
 import { hevyConfig } from './hevy/hevy-config.js';
 import {
@@ -402,6 +403,25 @@ if (aiModels !== undefined) {
   recognitionTimer = setInterval(() => void recognize(), RECOGNITION_INTERVAL_MS);
 }
 
+// Draft expiry runs even without AI or Storage credentials. Skip a tick if the previous sweep is still running.
+const DRAFT_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+let sweepingDrafts = false;
+const sweepDrafts = async (): Promise<void> => {
+  if (sweepingDrafts) return;
+  sweepingDrafts = true;
+  try {
+    const removed = await purgeExpiredPlanDrafts(db);
+    if (removed > 0) logger.info({ removed }, 'expired plan drafts removed');
+  } catch (error) {
+    logger.error({ err: safeError(error) }, 'plan draft sweep failed, retrying on the next run');
+    captureError(error);
+  } finally {
+    sweepingDrafts = false;
+  }
+};
+await sweepDrafts();
+const draftSweepTimer = setInterval(() => void sweepDrafts(), DRAFT_SWEEP_INTERVAL_MS);
+
 // Weekly plan adaptation (task 4.5): every hour the current week of each active plan past its first week is queued
 // once (the user's local week boundary passes at different hours), and pending adaptations, also requested ones, are
 // worked every `ADAPTATION_INTERVAL_MS`. Without an AI provider the rule-based adaptation runs alone. One run at a
@@ -604,6 +624,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     clearInterval(analysisTimer);
     clearInterval(recognitionTimer);
     clearInterval(hevyTimer);
+    clearInterval(draftSweepTimer);
     clearInterval(adaptationQueueTimer);
     clearInterval(adaptationTimer);
     void boss
