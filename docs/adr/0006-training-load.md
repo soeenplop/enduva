@@ -218,7 +218,12 @@ the weekly review and the training-load views on web and iOS label values with t
 ### Interactive load forecast
 
 When the series reaches today and no recalculation is pending, the chart extends it by 14 local calendar
-days at zero load. Each day starts with the previous closing CTL minus ATL and uses the same span weights.
+days. The API groups outstanding sessions from active plans by their current local date, including moved
+sessions and reopened completions. A session uses the total positive load divided by total duration for
+the same sport over the preceding 90 days including today, multiplied by planned duration. Distance
+is the fallback, using only activities with distance. Strength uses recorded strength workouts.
+The estimate assumes a typical effort and does not model intervals or target zones. Unmatched sessions
+are flagged and omitted, and days without an estimate contribute zero. Each day starts with the previous closing CTL minus ATL and uses the same span weights.
 These points are display-only. The dated readout and slider include the forecast, while weekly totals and
 initial selection use recorded data. Background colours apply only to form on the active model's scale.
 

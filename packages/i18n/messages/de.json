@@ -469,6 +469,8 @@
   "load_range_3m": "3 Monate",
   "load_range_1y": "1 Jahr",
   "load_forecast": "Prognose",
+  "load_plan": "Die gestrichelte 14-Tage-Prognose schätzt geplante Einheiten anhand von Dauer oder Distanz und deinen letzten 90 Tagen je Sportart.",
+  "load_incomplete": "Einheiten ohne passende Zielwerte oder vergleichbare Trainings fehlen in der Prognose.",
   "load_scenario": "Gestrichelte Linien ab heute zeigen 14 Tage ohne weiteres Training. Die Farben markieren die TSB-Bereiche.",
   "load_day": "Tag auswählen",
   "load_ctl": "Fitness (CTL)",

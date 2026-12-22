@@ -78,6 +78,8 @@ public struct LoadMethodStatus: Equatable, Sendable {
 /// What the training-load screen shows: the series (oldest first), whether the server is still recomputing it,
 /// the active load scale and form bands, and the load methods' threshold status.
 public struct TrainingLoadSnapshot: Equatable, Sendable {
+    public var plannedLoads: [Date: Double] = [:]
+    public var incompletePlan = false
     public var days: [TrainingLoadDay]
     public var pending: Bool
     public var methods: [LoadMethodStatus]
@@ -128,16 +130,19 @@ public enum TrainingLoadRange: String, CaseIterable, Sendable {
 }
 
 public enum TrainingLoadShaping {
-    /// Zero-load scenario. The first projected form uses the last recorded closing state.
-    public static func forecast(after last: TrainingLoadDay, calendar: Calendar) -> [TrainingLoadDay] {
+    /// Scheduled loads are display-only. The first projected form uses the last recorded closing state.
+    public static func forecast(after last: TrainingLoadDay, calendar: Calendar, plannedLoads: [Date: Double] = [:])
+        -> [TrainingLoadDay]
+    {
         var ctl = last.ctl
         var atl = last.atl
         return (1...14).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: last.date) else { return nil }
             let tsb = ctl - atl
-            ctl *= 41.0 / 43.0
-            atl *= 0.75
-            return TrainingLoadDay(date: date, load: 0, ctl: ctl, atl: atl, tsb: tsb)
+            let load = plannedLoads[date] ?? 0
+            ctl = ctl * (41.0 / 43.0) + load * (2.0 / 43.0)
+            atl = atl * 0.75 + load * 0.25
+            return TrainingLoadDay(date: date, load: load, ctl: ctl, atl: atl, tsb: tsb)
         }
     }
 

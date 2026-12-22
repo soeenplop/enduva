@@ -57,8 +57,11 @@ struct TrainingLoadView: View {
             if case .loaded(let snapshot) = model.state, !snapshot.isEmpty {
                 if snapshot.pending { StatusBadge(text: "trainingLoad.pending", color: Palette.muted) }
                 let days = range.filter(snapshot.days, endingOn: .now, calendar: calendar)
-                LoadChartCard(days: days, scale: snapshot.scale, bands: snapshot.formBands, pending: snapshot.pending)
-                    .id(range)
+                LoadChartCard(
+                    days: days, scale: snapshot.scale, bands: snapshot.formBands, pending: snapshot.pending,
+                    plannedLoads: snapshot.plannedLoads, incompletePlan: snapshot.incompletePlan
+                )
+                .id(range)
                 WeeklyLoadCard(weeks: TrainingLoadShaping.weekly(days, calendar: calendar), scale: snapshot.scale)
                 MethodsCard(methods: snapshot.methods, scale: snapshot.scale)
             } else {
@@ -127,10 +130,12 @@ private struct LoadChartCard: View {
 
     let bands: TrainingLoadFormBands
     let pending: Bool
+    let plannedLoads: [Date: Double]
+    let incompletePlan: Bool
 
     private var future: [TrainingLoadDay] {
         guard !pending, let last = days.last, calendar.isDateInToday(last.date) else { return [] }
-        return TrainingLoadShaping.forecast(after: last, calendar: calendar)
+        return TrainingLoadShaping.forecast(after: last, calendar: calendar, plannedLoads: plannedLoads)
     }
 
     private var selected: TrainingLoadDay? {
@@ -159,6 +164,10 @@ private struct LoadChartCard: View {
                     form(day.tsb)
                 }.font(.caption.weight(.semibold))
                 TrainingLoadFigures(day: day)
+                if let last = days.last, day.date > last.date {
+                    Text(verbatim: day.load.formatted(.number.precision(.fractionLength(0))) + " " + scale.unitName)
+                        .font(.caption)
+                }
             }
             let forecast = future
             let values = (days + forecast).flatMap { [$0.ctl, $0.atl, $0.tsb] }
@@ -193,9 +202,13 @@ private struct LoadChartCard: View {
                 form(bands.fresh + 1)
             }.font(.caption)
             if !forecast.isEmpty {
-                Text("load.scenario").font(.footnote).foregroundStyle(Palette.muted)
+                (plannedLoads.isEmpty ? Text("load.scenario") : Text("load.plan")).font(.footnote).foregroundStyle(
+                    Palette.muted)
             }
             if let day = selected {
+                if incompletePlan {
+                    Text("load.incomplete").font(.footnote).foregroundStyle(Palette.muted)
+                }
                 let timeline = days + forecast
                 Slider(
                     value: Binding(

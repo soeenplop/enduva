@@ -54,7 +54,7 @@ public struct APITrainingLoadSource: Sendable {
         let values = thresholds.values
         let scale = TrainingLoadScale(apiValue: series.model)
         let bands = TrainingLoadFormBands(fresh: series.formBands.fresh, fatigued: series.formBands.fatigued)
-        return TrainingLoadSnapshot(
+        var snapshot = TrainingLoadSnapshot(
             days: days, pending: series.pending,
             methods: TrainingLoadShaping.methods(
                 values: [
@@ -65,5 +65,11 @@ public struct APITrainingLoadSource: Sendable {
                 scale: scale),
             scale: scale,
             formBands: bands)
+        for day in series.plannedLoads ?? [] {
+            guard let date = TrainingLoadShaping.day(day.date, calendar: calendar) else { continue }
+            snapshot.plannedLoads[date] = day.load
+            if day.incomplete { snapshot.incompletePlan = true }
+        }
+        return snapshot
     }
 }

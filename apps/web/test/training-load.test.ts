@@ -5,7 +5,7 @@ import { LoadPanel } from '../src/training-load/LoadPanel';
 import {
   type LoadDay,
   formAxis,
-  restForecast,
+  loadForecast,
   loadLines,
   type LoadView,
   rangeOf,
@@ -115,17 +115,28 @@ describe('LoadPanel (fixture data)', () => {
   });
 });
 
+it('applies plan estimates to closing load and next-day form and flags omissions', () => {
+  const v = view({
+    days: [day('2026-12-03', 90, 43, 80, 3)],
+    plannedLoads: [{ date: '2026-12-04', load: 86, incomplete: true }],
+  });
+  const future = loadForecast(v, '2026-12-03');
+  expect(future[0]).toEqual(day('2026-12-04', 86, 45, 81.5, -37));
+  expect(future[1]?.tsb).toBe(-36.5);
+  expect(render(v)).toContain('comparable training');
+});
+
 it('forecasts 14 unloaded days without changing history and skips pending or stale data', () => {
   const today = '2026-12-31';
   const v = view({ days: [day(today, 90, 43, 80, 3)] });
-  const future = restForecast(v, today);
+  const future = loadForecast(v, today);
   expect(future).toHaveLength(14);
   expect(future[0]).toEqual(day('2027-01-01', 0, 41, 60, -37));
   expect(future[1]?.tsb).toBe(-19);
   expect(future.at(-1)?.date).toBe('2027-01-14');
   expect(v.days).toEqual([day(today, 90, 43, 80, 3)]);
-  expect(restForecast({ ...v, pending: true }, today)).toEqual([]);
-  expect(restForecast(v, '2027-01-01')).toEqual([]);
+  expect(loadForecast({ ...v, pending: true }, today)).toEqual([]);
+  expect(loadForecast(v, '2027-01-01')).toEqual([]);
 });
 
 it('keeps the recorded day selected and weekly totals unchanged across the forecast', () => {
