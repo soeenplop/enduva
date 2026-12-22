@@ -13,6 +13,7 @@
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import pg from 'pg';
 
@@ -171,7 +172,11 @@ export async function migrateDatabase({
   // Held by this connection until the run ends, so two runs take turns.
   const admin = await connect(adminUrl);
   try {
-    await admin.query('select pg_advisory_lock($1)', [RUN_LOCK]);
+    // A blocking lock request retains a snapshot that can itself block CREATE INDEX CONCURRENTLY.
+    while (
+      !(await admin.query<{ locked: boolean }>('select pg_try_advisory_lock($1) as locked', [RUN_LOCK])).rows[0]!.locked
+    )
+      await delay(100);
     const before = await readLedger(admin);
     // One line a deploy can take as its baseline when the API can't report it (docs/runbooks/deploy.md).
     log(`ledger ${JSON.stringify(before.map(({ version, sha256 }) => ({ version, sha256 })))}`);
@@ -192,6 +197,8 @@ export async function migrateDatabase({
       log(`${rows.length} migrations applied${rows.length === 0 ? '' : `, the last is ${rows.at(-1)!.version}`}`);
       const pending = pendingMigrations(files, rows);
       for (const file of pending) {
+        if (file.version === '20261222002511') await prepareStreamIndex(migrator);
+        if (file.version === '20261222002512') await backfillActivityEfforts(migrator);
         await apply(migrator, file);
         log(`applied ${file.version}_${file.name}`);
       }
@@ -426,6 +433,47 @@ export function transactionControl(statements: readonly SqlStatement[]): string 
       return 'BEGIN ATOMIC (use a dollar-quoted body)';
   }
   return undefined;
+}
+
+// CREATE INDEX CONCURRENTLY cannot run in runFile's transaction. The run lock serializes retries,
+// including cleanup of an invalid index left by interruption. The FK migration requires this index.
+async function prepareStreamIndex(client: pg.Client): Promise<void> {
+  await client.query('set role enduva_owner');
+  try {
+    const { rows } = await client.query<{ indisvalid: boolean }>(
+      "select indisvalid from pg_index where indexrelid = to_regclass('app.activity_streams_activity_user_idx')",
+    );
+    if (rows[0]?.indisvalid === false)
+      await client.query('drop index concurrently app.activity_streams_activity_user_idx');
+    if (!rows[0]?.indisvalid)
+      await client.query(
+        'create unique index concurrently activity_streams_activity_user_idx on app.activity_streams (activity_id, user_id)',
+      );
+  } finally {
+    await client.query('reset role');
+  }
+}
+
+// Temporary grants to the cross-tenant role expire in the readiness migration. Each keyset page
+// commits independently. Concurrent inserts behind the cursor already run the trigger.
+async function backfillActivityEfforts(client: pg.Client): Promise<void> {
+  await client.query('set role enduva_definer');
+  try {
+    let after: string | undefined;
+    for (;;) {
+      const page: pg.QueryResult<{ activity_id: string }> = await client.query(
+        `select activity_id, app.refresh_activity_efforts(activity_id)
+         from (select activity_id from app.activity_streams
+               ${after === undefined ? '' : 'where activity_id > $1::uuid'}
+               order by activity_id limit 64) s order by activity_id`,
+        after === undefined ? [] : [after],
+      );
+      if (page.rows.length < 64) return;
+      after = page.rows.at(-1)!.activity_id;
+    }
+  } finally {
+    await client.query('reset role');
+  }
 }
 
 async function apply(client: pg.Client, file: MigrationFile): Promise<void> {

@@ -132,6 +132,11 @@ describe.skipIf(auth === undefined)('account deletion (e2e, local Supabase)', ()
           values (${session.userId}, gen_random_uuid(), gen_random_uuid(), 'delete', 'rejected', 'unknown_entity')`,
     );
     const activityId = await seedActivity(admin, session.userId);
+    // Populate the derived record index through the stream trigger so the purge checks its cascade too.
+    await admin.execute(
+      sql`update app.activity_streams set best_efforts = '[{"distanceM":1000,"elapsedS":240}]'::jsonb
+          where activity_id = ${activityId} and user_id = ${session.userId}`,
+    );
     await seedThresholds(admin, session.userId);
     await seedStrength(admin, session.userId);
     await seedDiary(admin, session.userId);

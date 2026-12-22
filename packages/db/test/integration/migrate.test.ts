@@ -264,3 +264,47 @@ it('refuses a plaintext password given to bootstrap.sql by hand', async () => {
     await client.end();
   }
 });
+
+it('indexes existing streams across page boundaries and preserves writes during rollout', async () => {
+  const upgrade = await scratchDatabase('enduva_effort_upgrade');
+  const dir = await mkdtemp(join(tmpdir(), 'enduva-effort-'));
+  const run = () => migrateDatabase({ adminUrl: upgrade.url, passwords: localPasswords, sqlDir: dir });
+  try {
+    await cp(join(repositorySql, 'bootstrap.sql'), join(dir, 'bootstrap.sql'));
+    await cp(join(repositorySql, 'migrations'), join(dir, 'migrations'), {
+      recursive: true,
+      filter: (source) => !source.endsWith('.sql') || source < join(repositorySql, 'migrations', '20261222002511'),
+    });
+    await run();
+    await upgrade.query(`do $$
+      declare u uuid := gen_random_uuid();
+      begin
+        insert into app.profiles (user_id,display_name,locale,time_zone) values (u,'Test','en','UTC');
+        perform set_config('request.jwt.claims', json_build_object('sub',u)::text, true);
+        insert into app.activities (id,user_id,sport,started_at,time_zone,duration_s,source)
+          select gen_random_uuid(),u,'run',now(),'UTC',500,'manual' from generate_series(1,130);
+        insert into app.activity_streams (activity_id,user_id,sample_count,duration_s,channels,preview,best_efforts)
+          select id,u,2,500,'{}','{}','[{"distanceM":1000,"elapsedS":330},{"distanceM":1000,"elapsedS":340}]'
+          from app.activities;
+      end $$`);
+    const install = async (name: string) => {
+      await cp(join(repositorySql, 'migrations', name), join(dir, 'migrations', name));
+      await run();
+    };
+    await install('20261222002511_activity_best_efforts.sql');
+    expect(await upgrade.query('select 1 from app.activity_best_efforts')).toEqual([]);
+    await upgrade.query(`update app.activity_streams set best_efforts='[{"distanceM":1000,"elapsedS":250}]'
+      where activity_id=(select activity_id from app.activity_streams order by activity_id limit 1)`);
+    await install('20261222002512_activity_efforts_ready.sql');
+    expect(
+      await upgrade.query(`select elapsed_s, count(*)::int as rows from app.activity_best_efforts
+      group by elapsed_s order by elapsed_s`),
+    ).toEqual([
+      { elapsed_s: 250, rows: 16 },
+      { elapsed_s: 330, rows: 129 * 16 },
+    ]);
+  } finally {
+    await upgrade.drop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

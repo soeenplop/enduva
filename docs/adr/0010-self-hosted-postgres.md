@@ -400,6 +400,11 @@ pointed at the wrong project.
   `enduva_migrations.applied`, so the ledger never disagrees with the schema. It refuses an unapplied file older than
   the newest applied one (re-stamp instead) and an applied file whose checksum changed. drizzle-kit still only
   generates SQL; `drizzle-kit migrate` and `push` stay unused.
+- **Online preparation for [AI personal records](../personal-records.md) (#525).** Under the same gate and run
+  lock, the migrator builds a unique index concurrently before the table migration and refreshes 64 streams per
+  transaction before the readiness migration. Both steps are retryable. An interrupted run can leave a preparatory
+  index or partially populated derived rows outside the ledger. The two migration files still commit atomically
+  with their respective ledger entries. No new reader starts before readiness.
 - **Production gate.** The runner is a one-shot compose service `db-migrate` (API image) that the API and the worker
   depend on (`service_completed_successfully`), like `food-catalog-migrate` today. The database is no longer reachable
   from GitHub Actions, so the receipt check is split:

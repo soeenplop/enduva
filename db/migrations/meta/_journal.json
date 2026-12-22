@@ -64,6 +64,13 @@
       "when": 1797685802716,
       "tag": "20261219131002_heart_rate_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797899111610,
+      "tag": "20261222002511_activity_best_efforts",
+      "breakpoints": true
     }
   ]
 }

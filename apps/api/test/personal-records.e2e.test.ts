@@ -13,18 +13,20 @@ import {
   STREAM_FORMAT,
   SyncPushResponse,
 } from '@enduva/contracts';
-import { createDatabase, type Database } from '@enduva/db';
+import { createDatabase, type Database, withWorkerTx } from '@enduva/db';
 import { bestEffortForDistance } from '@enduva/domain';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PREVIEW_POINTS } from '../src/activities/streams.js';
+import { personalRecords, recordQuery } from '../src/ai/context/history.js';
 import { deleteUserObjects, type Storage, supabaseStorage } from '../src/storage/storage.js';
 import { activityData } from './activity-fixtures.js';
 import {
   ADMIN_URL,
   API_URL,
+  WORKER_URL,
   localAuth,
   newUser as createUser,
   removeTestUser,
@@ -321,6 +323,76 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     expect(Problem.parse(afterAccountDelete.body).code).toBe('device_revoked');
   });
 
+  it('keeps the AI context records in step with stream uploads, replacements, sport changes and deletions (#525)', async () => {
+    const user = await newUser();
+    const worker = createDatabase({ connectionString: WORKER_URL, max: 1 });
+    const records = (sport: string, before = '2026-12-01T00:00:00.000Z') =>
+      withWorkerTx(worker, user.userId, (tx) => personalRecords(tx, { before, sport }));
+    const run = (startedAt: string, sport: ActivityData['sport'] = 'run') =>
+      activityData({ sport, startedAt, durationS: 1500, distanceM: 5_000, elevationGainM: null, title: null });
+    try {
+      // A 4 m/s run (1 km in 250 s, 5 km in 1250 s) and a slower 2.5 m/s one later.
+      const fastId = await seed(user, run('2026-10-01T08:00:00.000Z'));
+      await uploadStream(user, fastId, steadyStream(5_000, 4));
+      const slowId = await seed(user, run('2026-10-10T08:00:00.000Z'));
+      await uploadStream(user, slowId, steadyStream(5_000, 2.5));
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 60 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 60 },
+      ]);
+      // Only activities before `before` count.
+      expect(await records('run', '2026-10-05T00:00:00.000Z')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 3 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 3 },
+      ]);
+      expect(await records('run', '2026-09-01T00:00:00.000Z')).toBeUndefined();
+
+      // A replaced stream replaces its efforts: the later run becomes the record.
+      await uploadStream(user, slowId, steadyStream(5_000, 5));
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 200, daysAgo: 51 },
+        { distanceM: 5_000, seconds: 1000, daysAgo: 51 },
+      ]);
+
+      // A sport change moves the efforts along.
+      const [current] = (
+        await admin.execute<{ version: string }>(sql`select version::text from app.activities where id = ${slowId}`)
+      ).rows;
+      const change = await http(app)
+        .post('/v1/sync/push')
+        .set('authorization', bearer(user))
+        .send({
+          mutations: [
+            {
+              mutationId: randomUUID(),
+              entity: 'activity',
+              entityId: slowId,
+              op: 'upsert',
+              baseVersion: Number(current!.version),
+              payload: run('2026-10-10T08:00:00.000Z', 'hike'),
+            },
+          ],
+        });
+      expect(SyncPushResponse.parse(change.body).results[0]!.status).toBe('applied');
+      const [moved] = (
+        await admin.execute<{ sport: string }>(
+          sql`select distinct sport from app.activity_best_efforts where activity_id = ${slowId}`,
+        )
+      ).rows;
+      expect(moved).toEqual({ sport: 'hike' });
+      expect(await records('run')).toEqual([
+        { distanceM: 1_000, seconds: 250, daysAgo: 60 },
+        { distanceM: 5_000, seconds: 1250, daysAgo: 60 },
+      ]);
+
+      // A deleted activity no longer counts.
+      expect((await http(app).delete(`/v1/activities/${fastId}`).set('authorization', bearer(user))).status).toBe(204);
+      expect(await records('run')).toBeUndefined();
+    } finally {
+      await worker.$client.end();
+    }
+  });
+
   it('computes HR zone distribution on activity detail across observed, estimated, max HR and HRR bases', async () => {
     const user = await newUser();
     const activityId = await seed(
@@ -495,3 +567,69 @@ describe.skipIf(auth === undefined)('personal records & HR zones (e2e, local Sup
     expect(legacyBest1k!.value).toBeCloseTo(gpsBest1k!.value, 6);
   });
 });
+
+// This regression needs only the local application database. The normal e2e job also runs it.
+it.skipIf(auth === undefined && !process.env['ENDUVA_DB_PORT'])(
+  'bounds historical record seeks with 1,000 ties and 1,000 faster later efforts',
+  async () => {
+    const db = createDatabase({ connectionString: ADMIN_URL, max: 1 });
+    const owner = randomUUID();
+    const rollback = new Error('rollback fixture');
+    try {
+      await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`set local time zone 'UTC'`);
+          await tx.execute(sql`insert into app.profiles (user_id,display_name,locale,time_zone)
+          values (${owner},'Test','en','UTC')`);
+          await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: owner })}, true)`);
+          await tx.execute(sql`insert into app.activities (id,user_id,sport,started_at,time_zone,duration_s,source)
+          select gen_random_uuid(), ${owner}, 'run', '2000-01-01'::timestamptz + n * interval '1 day',
+                 'UTC', 500, 'manual' from generate_series(-1000,999) n`);
+          await tx.execute(sql`insert into app.activity_streams
+          (activity_id,user_id,sample_count,duration_s,channels,preview,best_efforts)
+          select id,user_id,2,500,'{}','{}',jsonb_build_array(jsonb_build_object('distanceM',1000,
+            'elapsedS',case when started_at < '2000-01-01' then 300 else 200 end))
+          from app.activities where user_id = ${owner} order by started_at desc`);
+          await tx.execute(sql`set local role enduva_worker`);
+          const scope = { sport: 'run', before: '2000-01-01T00:00:00Z' };
+          const records = (before = scope.before) => personalRecords(tx, { ...scope, before });
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          expect(await records('2000-01-01T00:00:00.000001Z')).toEqual([{ distanceM: 1000, seconds: 200, daysAgo: 0 }]);
+          const { rows } = await tx.execute<{ 'QUERY PLAN': string }>(sql`explain (analyze, costs off)
+          ${recordQuery(scope, [1000])}`);
+          const plan = rows.map((r) => r['QUERY PLAN']).join('\n');
+          expect(plan).toMatch(/Index (Only )?Scan using activity_best_efforts_lookup_idx .*rows=0\.\d+ loops=8/);
+          expect(plan).toMatch(/Index Cond: .*distance_m.*level.*bucket/);
+          expect(plan).toContain('Index Searches: 8');
+          await tx.execute(sql`set local role enduva_api`);
+          await tx.execute(sql`update app.activities set deleted_at=now() where started_at='2000-01-01'`);
+          expect(await records('2000-01-01T00:00:00.000001Z')).toEqual([
+            { distanceM: 1000, seconds: 300, daysAgo: 1000 },
+          ]);
+          await tx.execute(sql`update app.activities set deleted_at=null, started_at='1999-12-31 23:59:59.999999Z'
+                             where started_at='2000-01-01'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 200, daysAgo: 0 }]);
+          await tx.execute(sql`update app.activity_streams
+            set best_efforts='[{"distanceM":1000,"elapsedS":180},{"elapsedS":"bad"},{"distanceM":1000,"elapsedS":0}]'
+            where activity_id in (select id from app.activities where started_at='1999-12-31 23:59:59.999999Z')`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 180, daysAgo: 0 }]);
+          await tx.execute(sql`update app.activities set sport='ride' where started_at='1999-12-31 23:59:59.999999Z'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          await tx.execute(sql`update app.activities set sport='run' where sport='ride'`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 180, daysAgo: 0 }]);
+          await tx.execute(sql`reset role`);
+          await tx.execute(sql`delete from app.activity_streams where activity_id in
+          (select id from app.activities where user_id=${owner} and started_at='1999-12-31 23:59:59.999999Z')`);
+          await tx.execute(sql`set local role enduva_worker`);
+          expect(await records()).toEqual([{ distanceM: 1000, seconds: 300, daysAgo: 1000 }]);
+          throw rollback;
+        })
+        .catch((error: unknown) => {
+          if (error !== rollback) throw error;
+        });
+    } finally {
+      await db.$client.end();
+    }
+  },
+  30000,
+);

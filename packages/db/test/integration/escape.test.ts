@@ -87,7 +87,7 @@ describe.each(ACTORS)('$role without a user identity', (actor) => {
     it.each(deletes)("can't delete from $name", async (table) => {
       const remove = sql`delete from ${tableSql(table.name)}`;
       expect(await anonymous(remove)).toEqual({ rows: 0 });
-      expect(await asOwner(USER_A, remove)).toEqual({ rows: 1 });
+      expect(await asOwner(USER_A, remove)).toEqual({ rows: table.name === 'activity_best_efforts' ? 16 : 1 });
     });
   });
 });

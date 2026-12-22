@@ -92,6 +92,7 @@ export interface TableCase {
     | 'activities'
     | 'activity_shares'
     | 'activity_streams'
+    | 'activity_best_efforts'
     | 'activity_imports'
     | 'privacy_zones'
     | 'user_thresholds'
@@ -147,6 +148,12 @@ const NO_ACCESS = { select: false, insert: false, ...NO_UPDATE_OR_DELETE } as co
 const STREAMLESS_ACTIVITY: Readonly<Record<string, string>> = {
   [USER_A]: '0000000a-0000-4000-8000-0000000000a5',
   [USER_B]: '0000000b-0000-4000-8000-0000000000b5',
+};
+
+/** The seeded activity of each full user that has a stream row (db/seed.sql). */
+export const SEEDED_STREAM: Readonly<Record<string, string>> = {
+  [USER_A]: '0000000a-0000-4000-8000-0000000000a4',
+  [USER_B]: '0000000b-0000-4000-8000-0000000000b4',
 };
 
 /** The seeded workout and its exercise of each full user (db/seed.sql). */
@@ -360,6 +367,17 @@ export const TABLE_CASES: readonly TableCase[] = [
     access: {
       enduva_api: { insert: true, set: 'preview = preview', delete: false },
       enduva_worker: { insert: true, set: 'preview = preview', delete: false },
+    },
+  },
+  {
+    // Written by the stream triggers as the writing role (#525); the seeded stream has one 1 km effort.
+    name: 'activity_best_efforts',
+    newRow: (userId) =>
+      sql`(activity_id, user_id, sport, distance_m, elapsed_s, started_at, level, bucket) values (${SEEDED_STREAM[userId] ?? null}, ${userId}, 'run', 5000, 1500, now(), 0, 1)`,
+    freshUser: undefined,
+    access: {
+      enduva_api: { insert: true, set: undefined, delete: true },
+      enduva_worker: { insert: true, set: undefined, delete: true },
     },
   },
   {

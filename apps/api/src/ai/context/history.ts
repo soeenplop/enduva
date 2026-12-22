@@ -135,7 +135,12 @@ export async function comparableSessions(
   }));
 }
 
-/** The best time over each of the sport's standard distances before `before`, from the stored stream best efforts. */
+/**
+ * The best time over each of the sport's standard distances before `before`, from the stored stream best efforts.
+ * Split the strict prefix into earlier siblings along the cutoff's hexadecimal path. The most
+ * significant digit is signed (-8..7). At most 16 × 15 buckets, one ordered seek per distance
+ * in each. See docs/personal-records.md for the partition and write costs.
+ */
 export async function personalRecords(
   tx: Transaction,
   scope: HistoryScope & { readonly sport: string },
@@ -145,20 +150,39 @@ export async function personalRecords(
   );
   if (distances.length === 0) return undefined;
   const { rows } = await tx.execute<{ distance_m: number; seconds: number; days_ago: number }>(
-    sql`select distinct on (distance_m) distance_m, seconds, days_ago from (
-          select (e->>'distanceM')::float8 as distance_m, (e->>'elapsedS')::float8 as seconds,
-                 floor(extract(epoch from (${scope.before}::timestamptz - a.started_at)) / 86400)::int as days_ago,
-                 a.started_at
-          from app.activities a join app.activity_streams s on s.activity_id = a.id,
-               jsonb_array_elements(s.best_efforts) e
-          where ${scoped(scope, sql`'-infinity'::timestamptz`)} and jsonb_typeof(s.best_efforts) = 'array'
-        ) x
-        where distance_m in (${sql.join(
-          distances.map((d) => sql`${d}::float8`),
-          sql`, `,
-        )}) and seconds > 0
-        order by distance_m, seconds, started_at`,
+    recordQuery(scope, distances),
   );
   if (rows.length === 0) return undefined;
   return rows.map((row) => ({ distanceM: row.distance_m, seconds: round(row.seconds, 0)!, daysAgo: row.days_ago }));
+}
+
+/** Shared with the PostgreSQL plan regression test. */
+export function recordQuery(scope: HistoryScope & { readonly sport: string }, distances: readonly number[]): SQL {
+  return sql`with buckets as materialized (
+          select n, prefix - step as bucket
+          from generate_series(0, 15) n
+          cross join lateral (select app.effort_key(${scope.before}::timestamptz) >> (4 * n) as prefix) p
+          cross join generate_series(1, 15) step
+          where step <= case when n = 15 then prefix + 8 else prefix & 15 end
+        )
+        select d.distance_m, r.elapsed_s as seconds,
+               floor(extract(epoch from (${scope.before}::timestamptz - r.started_at)) / 86400)::int as days_ago
+        from unnest(array[${sql.join(
+          distances.map((d) => sql`${d}::float8`),
+          sql`, `,
+        )}]) as d(distance_m)
+        cross join lateral (
+          select winner.*
+          from buckets b
+          cross join lateral (
+            select e.elapsed_s, e.started_at from app.activity_best_efforts e
+            where e.user_id = (select app.current_user_id()) and e.sport = ${scope.sport}
+              and e.distance_m = d.distance_m and e.level = b.n and e.bucket = b.bucket
+            order by e.elapsed_s, e.started_at
+            limit 1
+          ) winner
+          order by winner.elapsed_s, winner.started_at
+          limit 1
+        ) r
+        order by d.distance_m`;
 }

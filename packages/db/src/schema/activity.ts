@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -138,6 +139,7 @@ export const activityStreams = app.table(
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [
+    unique('activity_streams_activity_user_idx').on(t.activityId, t.userId),
     // The activity of the same user: a foreign key alone is checked without row-level security.
     foreignKey({ columns: [t.activityId, t.userId], foreignColumns: [activities.id, activities.userId] }).onDelete(
       'cascade',
@@ -150,6 +152,41 @@ export const activityStreams = app.table(
       'activity_streams_best_efforts_check',
       sql`${t.bestEfforts} is null or jsonb_typeof(${t.bestEfforts}) = 'array'`,
     ),
+  ],
+);
+
+// Each live effort belongs to one time bucket per radix level. See docs/personal-records.md.
+export const activityBestEfforts = app.table(
+  'activity_best_efforts',
+  {
+    activityId: uuid('activity_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    level: smallint('level').notNull(),
+    bucket: bigint('bucket', { mode: 'bigint' }).notNull(),
+    startedAt: timestamptz('started_at').notNull(),
+    /** The activity's sport (checked there), copied so the lookup index can start with it. */
+    sport: text('sport', { enum: activitySports }).notNull(),
+    distanceM: doublePrecision('distance_m').notNull(),
+    elapsedS: doublePrecision('elapsed_s').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'activity_best_efforts_stream_fk',
+      columns: [t.activityId, t.userId],
+      foreignColumns: [activityStreams.activityId, activityStreams.userId],
+    }).onDelete('cascade'),
+    primaryKey({ columns: [t.activityId, t.distanceM, t.level] }),
+    index('activity_best_efforts_lookup_idx').on(
+      t.userId,
+      t.sport,
+      t.distanceM,
+      t.level,
+      t.bucket,
+      t.elapsedS,
+      t.startedAt,
+    ),
+    check('activity_best_efforts_distance_check', sql`${t.distanceM} > 0`),
+    check('activity_best_efforts_elapsed_check', sql`${t.elapsedS} > 0`),
   ],
 );
 

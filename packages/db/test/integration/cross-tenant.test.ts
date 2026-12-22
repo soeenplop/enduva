@@ -12,7 +12,9 @@ import {
   attempt,
   isBlocked,
   openDatabase,
+  pgCode,
   rolledBack,
+  SEEDED_STREAM,
   TABLE_CASES,
   tableSql,
   USER_A,
@@ -45,6 +47,20 @@ describe.each(ACTORS)('$role', (actor) => {
   describe.each(PAIRS)('$label', ({ actor: me, victim }) => {
     const inTxAs = <T>(userId: string, fn: (tx: Transaction) => Promise<T>) => rolledBack(actor.open(db, userId), fn);
     const inTx = <T>(fn: (tx: Transaction) => Promise<T>) => inTxAs(me, fn);
+
+    it('rejects an own-user effort attached to the other tenant’s stream', async () => {
+      const result = await inTx(async (tx) => {
+        try {
+          await tx.execute(sql`insert into app.activity_best_efforts
+            (activity_id, user_id, sport, distance_m, elapsed_s, started_at, level, bucket)
+            values (${SEEDED_STREAM[victim]}, ${me}, 'run', 5000, 1500, now(), 0, 1)`);
+          return 'inserted';
+        } catch (error) {
+          return pgCode(error);
+        }
+      });
+      expect(result).toBe('23503');
+    });
 
     describe.each(TABLE_CASES)('$name', (table) => {
       const t = tableSql(table.name);
