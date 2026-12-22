@@ -87,7 +87,13 @@
                         return .synced
                     },
                     loadTrainingLoad: { TrainingLoadFixtures.snapshot },
-                    healthImport: { EmptyView() })
+                    healthImport: { EmptyView() }
+                )
+                .environment(
+                    \.routePreview,
+                    RoutePreviewSource { id in
+                        id == ActivityFixtures.items[0].id ? [ActivityFixtures.preview.route] : []
+                    })
             }
         }
 

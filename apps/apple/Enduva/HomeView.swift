@@ -46,11 +46,11 @@ struct HomeView: View {
             CardPage {
                 header
                 let monday = PlanDays.monday(of: today)
+                HomeSessionCard(kind: .endurance, plan: plan, today: today, planCalendar: links?.planCalendar)
                 HomeFormCard(
                     training: health ? training.homeState : .consentRequired, plan: plan.value, monday: monday,
                     today: today,
                     calendar: calendar, consents: consents, open: links?.training)
-                HomeSessionCard(kind: .endurance, plan: plan, today: today, planCalendar: links?.planCalendar)
                 HomeSessionCard(kind: .strength, plan: plan, today: today, planCalendar: links?.planCalendar)
                 HomeNutritionCard(
                     nutrition: health ? nutrition : .consentRequired, consents: consents, open: links?.nutrition)

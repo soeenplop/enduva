@@ -1,6 +1,7 @@
 import type { DailyNutritionTarget, DiaryDay, DiaryEntry, DiaryMeal, DiaryTotals } from '@enduva/api-client';
 import { usePreferences } from '../profile/queries';
 import { useQuery } from '@tanstack/react-query';
+import { EnergyRing } from '../components/EnergyRing';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
@@ -170,7 +171,8 @@ function Totals({ userId, date, totals }: Readonly<{ userId: string; date: strin
   return (
     <section aria-labelledby="diary-totals" className={`${card} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="diary-totals" className="text-lead font-bold">
+        <h2 id="diary-totals" className="flex items-center gap-3 text-lead font-bold">
+          {target && <EnergyRing value={totals.energyKcal ?? 0} goal={target.totalKcal} />}
           {m.diary_totals()}
         </h2>
         <Link to="/nutrition/goal" className="text-small font-semibold text-primary underline">

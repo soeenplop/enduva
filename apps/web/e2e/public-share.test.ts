@@ -392,6 +392,26 @@ describe.skipIf(stack === undefined)(
       await zonesSection.getByText(HOME_ZONE.updatedLabel).waitFor();
       await zonesSection.getByText('600 m radius').waitFor();
 
+      // The signed-in overviews use the same redaction without creating a share.
+      for (const [path, width] of [
+        ['/endurance', 1280],
+        ['/', 393],
+      ] as const) {
+        await owner.page.setViewportSize({ width, height: 852 });
+        await owner.page.goto(origin + path);
+        const row = owner.page.getByRole('link', { name: /Morning fjord intervals/ }).first();
+        await row.scrollIntoViewIfNeeded();
+        const thumbnail = owner.page.getByTestId('activity-route-thumbnail');
+        await thumbnail.waitFor({ timeout: 15000 });
+        expect(await thumbnail.getAttribute('data-segment-count')).toBe('2');
+        await expect
+          .poll(() => thumbnail.locator('[data-map-status]').getAttribute('data-map-status'), { timeout: 15000 })
+          .toBe('ready');
+        expect(await thumbnail.locator('.maplibregl-ctrl-zoom-in').count()).toBe(0);
+        expect(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+      await owner.page.setViewportSize({ width: 1280, height: 900 });
+
       // 2. Open Share panel on `/endurance/$activityId`, verify defaults, enable route & verify preview tile bounds.
       await owner.page.goto(`${origin}/endurance/${activityId}`);
       await owner.page.getByRole('heading', { level: 1, name: 'Morning fjord intervals' }).waitFor();

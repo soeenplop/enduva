@@ -82,7 +82,7 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
-        .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
+        .activityPreviews(auth: auth, consents: consents, syncs: healthSync.activitySyncs)
         .environment(
             \.locale, profile?.localeChosen == true ? Locale(identifier: profile?.locale.rawValue ?? "en") : .current
         )

@@ -184,7 +184,12 @@ private struct PlanSessionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                IconTile(systemName: PlanFormat.icon(session.kind))
+                switch session.kind {
+                case .strength: FjordPhoto(name: "pillar-strength").frame(width: 68, height: 54)
+                case .endurance(.ride): FjordPhoto(name: "pillar-endurance").frame(width: 68, height: 54)
+                case .endurance(.run): FjordPhoto(name: "hero-trail-run").frame(width: 68, height: 54)
+                default: IconTile(systemName: PlanFormat.icon(session.kind))
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     PlanFormat.name(session)
                         .font(.body.weight(.semibold))

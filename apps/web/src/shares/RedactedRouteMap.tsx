@@ -29,12 +29,14 @@ export function RedactedRouteMap({
   segmentPolylines,
   styleUrl,
   ariaLabel,
+  compact = false,
   heightClass = 'h-72 sm:h-80',
   testId = 'redacted-route-map',
 }: Readonly<{
   segmentPolylines: readonly string[];
   styleUrl: string;
   ariaLabel: string;
+  compact?: boolean;
   heightClass?: string;
   testId?: string;
 }>) {
@@ -87,15 +89,17 @@ export function RedactedRouteMap({
         // Initial camera is derived strictly from the redacted segment bounds before any tile is requested.
         const map = new maplibregl.Map({
           container,
+          interactive: !compact,
+          keyboard: !compact,
           style: styleUrl,
           bounds,
-          fitBoundsOptions: { padding: 40, maxZoom: 16 },
+          fitBoundsOptions: { padding: compact ? 10 : 40, maxZoom: 16 },
           attributionControl: { compact: true },
           transformRequest: (url) => buildFirstPartyMapRequest(url, allowedOrigin),
         });
         mapInstance = map;
 
-        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+        if (!compact) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
         map.on('load', () => {
           if (disposed || mapInstance !== map) return;
@@ -119,9 +123,9 @@ export function RedactedRouteMap({
             type: 'line',
             source: REDACTED_ROUTE_SOURCE,
             layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: { 'line-color': tokens.colors.light.primary, 'line-width': 4 },
+            paint: { 'line-color': compact ? '#ce501b' : tokens.colors.light.primary, 'line-width': 4 },
           });
-          map.fitBounds(bounds, { padding: 40, maxZoom: 16, animate: false });
+          map.fitBounds(bounds, { padding: compact ? 10 : 40, maxZoom: 16, animate: false });
           setStatusState({ key: mapKey, status: 'ready' });
         });
 
@@ -141,12 +145,16 @@ export function RedactedRouteMap({
       mapInstance = undefined;
       releaseProtocol?.();
     };
-  }, [mapKey, segments, styleUrl]);
+  }, [compact, mapKey, segments, styleUrl]);
 
   if (segments.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2" data-testid={testId} data-segment-count={segments.length}>
+    <div
+      className={compact ? 'size-full' : 'flex flex-col gap-2'}
+      data-testid={testId}
+      data-segment-count={segments.length}
+    >
       <div
         className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-border bg-surface-muted`}
       >
@@ -160,7 +168,7 @@ export function RedactedRouteMap({
         />
         {status === 'fallback' && <SvgSegmentsFallback segments={segments} ariaLabel={ariaLabel} />}
       </div>
-      {status === 'fallback' && <p className="text-small text-muted">{m.activity_map_fallback()}</p>}
+      {!compact && status === 'fallback' && <p className="text-small text-muted">{m.activity_map_fallback()}</p>}
     </div>
   );
 }

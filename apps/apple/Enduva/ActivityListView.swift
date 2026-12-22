@@ -49,10 +49,12 @@ struct ActivityListView<HealthImport: View>: View {
             if visible.isEmpty {
                 emptyCard
             }
-            ForEach(visible) { item in
-                NavigationLink(value: item.id) { ActivityCard(item: item) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("activity.row")
+            LazyVStack(spacing: 16) {
+                ForEach(visible) { item in
+                    NavigationLink(value: item.id) { ActivityCard(item: item) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("activity.row")
+                }
             }
         }
         .refreshable {
@@ -176,11 +178,17 @@ private struct ActivityCard: View {
                 }
                 badge(activity)
             }
-            activity.displayTitle.font(.manrope(18, relativeTo: .headline)).foregroundStyle(Palette.text)
-            metricLine(
-                activity.distanceM.map { ActivityFormat.distance($0, sport: activity.sport) },
-                ActivityFormat.pace(activity))
-            metricLine(ActivityFormat.clock(activity.durationS), activity.avgHeartRate.map(ActivityFormat.heartRate))
+            HStack(spacing: 12) {
+                RouteThumbnail(item: item)
+                VStack(alignment: .leading, spacing: 4) {
+                    activity.displayTitle.font(.manrope(18, relativeTo: .headline)).foregroundStyle(Palette.text)
+                    metricLine(
+                        activity.distanceM.map { ActivityFormat.distance($0, sport: activity.sport) },
+                        ActivityFormat.pace(activity))
+                    metricLine(
+                        ActivityFormat.clock(activity.durationS), activity.avgHeartRate.map(ActivityFormat.heartRate))
+                }
+            }
         }
         .contentShape(.rect)
     }

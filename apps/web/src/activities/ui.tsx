@@ -3,8 +3,8 @@ import { Icon, type IconName } from '../components/icons';
 import { m } from '../paraglide/messages.js';
 import type { ActivityRow, ActivitySport } from './model';
 
-/** A Fjord card: `surface`, outline, 12 px radius (the design's `card-elevated` has no shadow either). */
-export const box = 'rounded-lg border border-border bg-surface';
+/** A Fjord card: `surface`, outline and soft shadow. */
+export const box = 'fjord-card rounded-lg border border-border bg-surface';
 
 export const sportIcon: Record<ActivitySport, IconName> = {
   run: 'directionsRun',

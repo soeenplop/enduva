@@ -14,11 +14,12 @@ import {
   showsSpeed,
 } from './format';
 import type { ActivityRow } from './model';
+import { RouteThumbnail } from './RouteThumbnail';
 import { activityPagesQuery } from './queries';
 import { type EnduranceSearch, listFilters } from './search';
-import { activityTypeName, box, LoadError, SportIcon, sourceName, useAccountGuard } from './ui';
+import { activityTypeName, box, LoadError, sourceName, useAccountGuard } from './ui';
 
-const columns = 'md:grid md:grid-cols-12 md:items-center md:gap-4';
+const columns = 'xl:grid xl:grid-cols-12 xl:items-center xl:gap-4';
 const metric = 'font-headline font-bold tabular-nums';
 const sub = 'text-small text-muted tabular-nums';
 
@@ -32,7 +33,7 @@ function Missing() {
   );
 }
 
-function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone: string }>) {
+function Item({ userId, activity, timeZone }: Readonly<{ userId: string; activity: ActivityRow; timeZone: string }>) {
   const locale = getLocale();
   const { sport, distanceM, avgHeartRate, elevationGainM, rpe, pace, avgSpeedMps } = activity;
   const titleId = `activity-${activity.id}`;
@@ -51,8 +52,8 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
   return (
     <li>
       <article aria-labelledby={titleId} className={`${columns} grid gap-2 px-4 py-4 sm:px-6`}>
-        <div className="flex min-w-0 items-center gap-4 md:col-span-5">
-          <SportIcon sport={sport} />
+        <div className="flex min-w-0 items-center gap-4 xl:col-span-6">
+          <RouteThumbnail userId={userId} activity={activity} />
           <div className="flex min-w-0 flex-col">
             <h3 id={titleId} className="text-lead break-words">
               <Link
@@ -70,7 +71,7 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
             </p>
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-4 md:col-span-7 md:grid-cols-7">
+        <dl className="grid grid-cols-3 gap-4 xl:col-span-6 md:grid-cols-6">
           <div className="md:col-span-2">
             <dt className="sr-only">{m.endurance_col_distance()}</dt>
             <dd className={`${metric} text-lead`}>
@@ -82,7 +83,7 @@ function Item({ activity, timeZone }: Readonly<{ activity: ActivityRow; timeZone
             <dd className={metric}>{formatClock(activity.durationS)}</dd>
             {paceText !== null && <dd className={sub}>{paceText}</dd>}
           </div>
-          <div className="flex flex-col md:col-span-3">
+          <div className="flex flex-col md:col-span-2">
             <dt className="sr-only">{m.endurance_col_heart()}</dt>
             <dd className={metric}>{avgHeartRate === null ? <Missing /> : `${Math.round(avgHeartRate)} bpm`}</dd>
             {effort.length > 0 && <dd className={sub}>{effort.join(' · ')}</dd>}
@@ -161,10 +162,10 @@ export function ActivityList({
           aria-hidden="true"
           className={`${columns} hidden border-b border-border bg-surface-muted px-6 py-2 text-caption font-semibold text-muted`}
         >
-          <span className="col-span-5">{m.endurance_col_activity()}</span>
+          <span className="col-span-6">{m.endurance_col_activity()}</span>
           <span className="col-span-2">{m.endurance_col_distance()}</span>
           <span className="col-span-2">{m.endurance_col_duration()}</span>
-          <span className="col-span-3">{m.endurance_col_heart()}</span>
+          <span className="col-span-2">{m.endurance_col_heart()}</span>
         </div>
         {query.isPending ? (
           <>
@@ -176,7 +177,7 @@ export function ActivityList({
         ) : (
           <ul className="divide-y divide-border">
             {items.map((activity) => (
-              <Item key={activity.id} activity={activity} timeZone={timeZone} />
+              <Item userId={userId} key={activity.id} activity={activity} timeZone={timeZone} />
             ))}
           </ul>
         )}

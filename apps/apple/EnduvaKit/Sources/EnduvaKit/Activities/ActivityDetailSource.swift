@@ -19,6 +19,19 @@ public struct APIActivityDetailSource: Sendable {
         self.client = client
     }
 
+    /// Only the segments outside the owner's privacy zones. Previewing never publishes a share.
+    public func routeSegments(activityId: UUID) async throws -> [[RoutePoint]] {
+        let response = try await client.previewActivityShare(
+            path: .init(id: activityId.uuidString.lowercased()),
+            body: .json(.init(includeRoute: true, includeHeartRate: false)))
+        guard case .ok(let ok) = response else { return [] }
+        return try Self.decodeSegments(ok.body.json.segmentPolylines)
+    }
+
+    static func decodeSegments(_ segments: [String]) -> [[RoutePoint]] {
+        segments.map(Polyline.decode).filter { $0.count > 1 }
+    }
+
     /// Server-derived streams and training load, or `nil` when the activity isn't on the server yet (`404`).
     public func detail(activityId: UUID) async throws(ActivityDetailUnavailable) -> ActivityServerDetail? {
         let response: Operations.getActivity.Output
