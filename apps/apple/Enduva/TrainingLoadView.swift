@@ -162,7 +162,7 @@ private struct LoadChartCard: View {
                 HStack {
                     Text(day.date, style: .date)
                     if let last = days.last, day.date > last.date {
-                        changes.isEmpty ? Text("load.forecast") : Text("load.simulation")
+                        if changes.isEmpty { Text("load.forecast") } else { Text("load.simulation") }
                     }
                     Spacer()
                     form(day.tsb)
