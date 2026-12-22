@@ -10,6 +10,7 @@ import { ActivityShareUpdate } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { api } from '../api/client.server';
+import { visitorHeaders } from '../api/visitor.server';
 import { readClaims } from '../auth/claims';
 import { sessionMiddleware } from '../auth/middleware';
 import { dropSession } from '../auth/session.server';
@@ -99,7 +100,11 @@ export const fetchActivitySharePreview = createServerFn({ method: 'POST' })
     const { accessToken } = context.session;
     if (readClaims(accessToken)?.sub !== input.data.userId) return { ok: false, error: 'account_changed' };
     try {
-      const res = await previewActivityShare(input.data.activityId, input.data.options, api(accessToken));
+      const res = await previewActivityShare(input.data.activityId, input.data.options, {
+        ...api(accessToken),
+        headers: visitorHeaders(),
+        redirect: 'error',
+      });
       if (res.status === 200) return { ok: true, preview: res.data };
       if (res.status === 401) {
         await dropSession();

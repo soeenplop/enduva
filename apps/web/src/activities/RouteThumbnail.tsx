@@ -5,6 +5,7 @@ import { fetchActivitySharePreview } from '../shares/activity-share.functions';
 import { RedactedRouteMap } from '../shares/RedactedRouteMap';
 import type { ActivityRow } from './model';
 import { mapConfigQuery } from './queries';
+import { takeThumbnailSlot } from './thumbnail-budget';
 import { SportIcon } from './ui';
 
 type Props = Readonly<{ userId: string; activity: ActivityRow }>;
@@ -52,10 +53,12 @@ function Preview({ userId, activity }: Props) {
   // A read-only preview does not create a share. Never fall back to the unredacted detail.
   const route = useQuery({
     queryKey: ['activities', userId, 'route-thumbnail', activity.id],
-    queryFn: () =>
-      fetchActivitySharePreview({
+    queryFn: () => {
+      if (!takeThumbnailSlot()) return null;
+      return fetchActivitySharePreview({
         data: { userId, activityId: activity.id, options: { includeRoute: true, includeHeartRate: false } },
-      }),
+      });
+    },
     gcTime: 0,
     retry: false,
   });

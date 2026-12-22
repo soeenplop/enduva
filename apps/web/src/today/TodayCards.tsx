@@ -417,12 +417,12 @@ function RecentItem({
   if (item.kind === 'activity') {
     const { activity } = item;
     return (
-      <div className="flex items-center gap-3 py-2">
+      <div className="relative isolate flex items-center gap-3 py-2">
         {userId ? <RouteThumbnail userId={userId} activity={activity} /> : <SportIcon sport={activity.sport} />}
         <Link
           to="/endurance/$activityId"
           params={{ activityId: activity.id }}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-1 py-2 hover:bg-surface-muted"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-1 py-2 hover:bg-surface-muted after:absolute after:inset-0 after:z-[1]"
         >
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-semibold">
