@@ -1,5 +1,5 @@
-// One turn of the coach chat (#86, ADR-0011): the user's message, the model's tool loop and the reply. Synchronous,
-// like the routine generation: checks run in a short transaction first; the turn then runs in one egress transaction
+// One turn of the coach chat (#86, ADR-0011): the user's message, the model's tool loop and the reply.
+// Checks run in a short transaction first; the turn then runs in one egress transaction
 // of the request's user, which takes the quota lock, re-checks quota, account and consents, holds them until it ends
 // and reads the history under them (deleting the history waits for the lock). Without the AI nutrition consent the
 // history leaves out the turns that ran with it. Inside the transaction, a savepoint holds everything the turn saves
@@ -7,9 +7,10 @@
 // the model calls it made is kept, one `ai_usage` row per call. Each tool call runs in a nested savepoint, so a
 // refused call leaves no trace. An unexpected tool error stops the loop before the next model call and fails the turn:
 // the model only ever sees `tool_failed`, never the error.
+import type { Report } from './stream.js';
 import type { CoachReply } from '@enduva/contracts';
 import type { Database, Transaction, VerifiedClaims } from '@enduva/db';
-import { generateText, isStepCount, type ModelMessage, tool, type ToolSet } from 'ai';
+import { generateText, streamText, isStepCount, type ModelMessage, tool, type ToolSet } from 'ai';
 import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
@@ -67,6 +68,8 @@ export const COACH_TURN_TIMEOUT_MS = 120_000;
 const REPLY_MAX_LENGTH = 8000;
 
 export interface CoachDeps {
+  readonly report?: Report;
+  readonly signal?: AbortSignal;
   readonly db: Database;
   readonly models: ModelRegistry;
   readonly quota: number;
@@ -114,6 +117,8 @@ export async function runCoachTurn(deps: CoachDeps, claims: VerifiedClaims, text
     const history = historyOf(await threadMessages(tx, HISTORY_MESSAGES, { nutrition }));
     const steps = Math.min(COACH_MAX_STEPS, left);
     // The turn's calls are only recorded at its end; an analysis it queues meanwhile leaves room for them.
+    deps.signal?.throwIfAborted();
+    deps.report?.({ kind: 'ready' });
     await reserveAiCalls(tx, steps);
     try {
       const reply = await tx.transaction((turn) =>
@@ -177,16 +182,33 @@ async function converse(
     nutrition: turn.nutrition,
   };
 
+  // The SDK can stop reading before an execute callback settles. Drain it inside the savepoint.
+  const active = new Set<Promise<unknown>>();
+  let closed = false;
+  const signal = AbortSignal.any([AbortSignal.timeout(COACH_TURN_TIMEOUT_MS), ...(deps.signal ? [deps.signal] : [])]);
+  function guarded<T>(execute: (input: unknown) => Promise<T>) {
+    return async (input: unknown) => {
+      if (closed || signal.aborted) return { error: 'tool_failed' };
+      const pending = execute(input);
+      active.add(pending);
+      try {
+        return await pending;
+      } finally {
+        active.delete(pending);
+      }
+    };
+  }
   const tools: ToolSet = Object.fromEntries(
     turn.tools.map((coachTool) => [
       coachTool.name,
       tool({
         description: coachTool.description,
         inputSchema: coachTool.input,
-        execute: async (input: unknown) => {
+        execute: guarded(async (input: unknown) => {
           if (failure !== undefined) return { error: 'tool_failed' };
           if (log.length >= COACH_MAX_TOOL_CALLS) return { error: 'too_many_tool_calls' };
           try {
+            deps.report?.({ kind: 'tool' });
             const { result, made } = await tx.transaction(async (call) => {
               const made: CoachChange[] = [];
               const result = await coachTool.run(
@@ -206,12 +228,12 @@ async function converse(
             failure = { error };
             return { error: 'tool_failed' };
           }
-        },
+        }),
       }),
     ]),
   );
 
-  const result = await generateText({
+  const options = {
     model: deps.models[AI_FEATURES.coach_chat.model],
     system: coachChatSystem({
       locale: turn.locale,
@@ -226,7 +248,7 @@ async function converse(
     prepareStep: ({ stepNumber }) => (stepNumber >= turn.steps - 1 ? { toolChoice: 'none' } : {}),
     // Tools share the turn's transaction: one at a time.
     toolCallConcurrency: 1,
-    abortSignal: AbortSignal.timeout(COACH_TURN_TIMEOUT_MS),
+    abortSignal: signal,
     maxRetries: 0,
     // No provider-side retention of the request or response (02-architecture → AI architecture).
     providerOptions: { openai: { store: false } },
@@ -238,7 +260,37 @@ async function converse(
       call.inputTokens = event.usage.inputTokens ?? 0;
       call.outputTokens = event.usage.outputTokens ?? 0;
     },
-  });
+  } satisfies Parameters<typeof generateText>[0];
+  async function generate() {
+    try {
+      if (!deps.report) return await generateText(options);
+      const stream = streamText({ ...options, onError: () => {} });
+      let remaining = REPLY_MAX_LENGTH;
+      for await (const part of stream.fullStream) {
+        if (part.type === 'finish-step' && part.finishReason !== 'stop' && part.finishReason !== 'tool-calls')
+          throw new Error('Incomplete coach step');
+        if (part.type === 'error') throw part.error;
+        if (part.type === 'abort') throw new Error('Coach turn aborted');
+        if (part.type === 'start-step') {
+          remaining = REPLY_MAX_LENGTH;
+          deps.report?.({ kind: 'reset' });
+        }
+        if (part.type === 'text-delta' && remaining > 0) {
+          const delta = part.text.slice(0, remaining);
+          remaining -= delta.length;
+          deps.report?.({ kind: 'text', delta });
+        }
+      }
+      options.abortSignal.throwIfAborted();
+      if ((await stream.finishReason) !== 'stop') throw new Error('Incomplete coach response');
+      return { text: await stream.text, response: await stream.response };
+    } finally {
+      closed = true;
+      await Promise.allSettled(active);
+    }
+  }
+  const result = await generate();
+  signal.throwIfAborted();
 
   if (failure !== undefined) throw failure.error;
 

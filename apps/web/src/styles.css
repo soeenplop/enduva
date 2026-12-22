@@ -7,6 +7,8 @@
 @import '@fontsource-variable/manrope/wght.css';
 @import '@fontsource-variable/source-sans-3/wght.css';
 
+@source "../node_modules/streamdown/dist/*.js";
+
 @theme inline {
   --color-*: initial;
   --color-background: var(--enduva-color-background);

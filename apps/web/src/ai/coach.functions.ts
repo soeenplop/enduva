@@ -1,15 +1,14 @@
 import {
   type CoachCard,
-  type CoachReply,
   type CoachThread,
   deleteCoachThread,
   getCoachThread,
-  sendCoachMessage,
   undoCoachChange,
 } from '@enduva/api-client';
 import { COACH_MESSAGE_MAX_LENGTH } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
+import { getRequest } from '@tanstack/react-start/server';
 import { api } from '../api/client.server';
 import { readClaims } from '../auth/claims';
 import type { AuthSession } from '../auth/gotrue.server';
@@ -80,34 +79,59 @@ async function call<T>(
   return { ok: false, error: 'unavailable' };
 }
 
+const ThreadInput = UserInput.extend({ recover: z.boolean().optional() });
 export const getThread = createServerFn({ method: 'GET' })
   .middleware([sessionMiddleware])
-  .validator((input: z.input<typeof UserInput>) => UserInput.parse(input))
-  .handler(({ context, data: { userId } }) =>
+  .validator((input: z.input<typeof ThreadInput>) => ThreadInput.parse(input))
+  .handler(({ context, data: { userId, recover } }) =>
     call(
       context.session,
       userId,
       'GET /v1/ai/coach/messages',
-      (o) => getCoachThread(o),
+      (o) =>
+        getCoachThread(
+          recover ? { ...o, headers: { 'x-coach-recover': '1' }, signal: AbortSignal.timeout(165_000) } : o,
+        ),
       200,
       (d) => d as CoachThread,
     ),
   );
 
-/** Sends a message and waits for the reply (up to about a minute). */
 export const sendMessage = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
   .validator((input: z.input<typeof MessageInput>) => MessageInput.parse(input))
-  .handler(({ context, data: { userId, text } }) =>
-    call(
-      context.session,
-      userId,
-      'POST /v1/ai/coach/messages',
-      (o) => sendCoachMessage({ text }, o),
-      200,
-      (d) => d as CoachReply,
-    ),
-  );
+  .handler(async ({ context, data: { userId, text } }) => {
+    const fail = (error: CoachError) =>
+      new Response(null, { status: 400, headers: { 'x-coach-error': error, 'cache-control': 'no-store' } });
+    if (!context.session) return fail('signed_out');
+    const { accessToken } = context.session;
+    if (readClaims(accessToken)?.sub !== userId) return fail('account_changed');
+    const response = await fetch(new URL('/v1/ai/coach/messages', api(accessToken).baseUrl), {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        accept: 'text/event-stream',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.any([getRequest().signal, AbortSignal.timeout(165_000)]),
+    });
+    if (response.status === 401) {
+      await dropSession();
+      return fail('signed_out');
+    }
+    if (!response.ok) return fail(errorOf({ status: response.status, data: await response.json() }) ?? 'unavailable');
+    if (!response.headers.get('content-type')?.startsWith('text/event-stream')) return fail('unavailable');
+    return new Response(response.body, {
+      headers: {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-store, no-transform',
+        'x-accel-buffering': 'no',
+        'x-vercel-ai-ui-message-stream': 'v1',
+      },
+    });
+  });
 
 export const undoChange = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])

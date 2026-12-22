@@ -1,6 +1,7 @@
 // The coach chat's strength cards (#86 phase 2) end to end: the production build and the built API against a stand-in
 // for the model provider, which calls the tools. A logged workout and a new routine show as cards with their sets,
 // link to the object, and the undo removes it (this also guards the page against crashing on a new message). The user hasn't given the nutrition consent.
+import { setTimeout as delay } from 'node:timers/promises';
 import { consentVersions } from '@enduva/contracts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { provider, providerEnv, script } from './coach-model';
@@ -35,6 +36,7 @@ describe.skipIf(stack === undefined)(
         await page.getByRole('button', { name: 'Send' }).click();
       };
 
+      const pending = Promise.withResolvers<void>();
       script.push(
         {
           tool: 'log_workout',
@@ -45,10 +47,19 @@ describe.skipIf(stack === undefined)(
             exercises: [{ exerciseId: bench.id, sets: [{ count: 3, reps: 8, weightKg: 80 }] }],
           },
         },
-        { text: 'Logged your workout.' },
+        { text: '**Logged** your workout.', wait: pending.promise },
       );
       await send('Bench press yesterday, 3x8 with 80 kg');
       const workout = page.getByRole('article').filter({ hasText: 'Evening push' });
+      try {
+        await page.getByText('Logged your workout.', { exact: true }).waitFor();
+        // Exercise the production regression: the old web client aborted the response after five seconds.
+        await delay(5200);
+        expect(await workout.count()).toBe(0);
+        expect(await page.getByText('Logged your workout.', { exact: true }).isVisible()).toBe(true);
+      } finally {
+        pending.resolve();
+      }
       await workout.getByText('3 × 8 · 80 kg').waitFor();
       await workout.getByText('45 min · Volume 1,920 kg').waitFor();
       await workout.getByText(bench.name).waitFor();

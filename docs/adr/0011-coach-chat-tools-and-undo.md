@@ -27,7 +27,13 @@ edited since. There is one chat for everything.
 - `POST /v1/ai/coach/messages` runs a **turn** synchronously, like the routine generation: the model's tool loop (at
   most 6 calls, the last one may only answer) in one egress transaction of the request's user. It takes the quota lock,
   re-checks quota, account and consents, holds the consents until the turn ends and reads the last 20 messages under
-  them. No streaming: the AI layer has none, and the turn returns in seconds.
+  them. The web client requests SSE with a POST and an authenticated server function. JSON clients retain the
+  synchronous response. Model calls can take two minutes. The stream sends a heartbeat every ten seconds and
+  exposes only draft text and generic tool activity until the transaction commits. Each step replaces its
+  predecessor's draft. The committed reply is authoritative for history and undo. On disconnect, abort generation
+  and drain any active tool before rollback. An incomplete provider response also rolls back the turn. The web
+  client reads history with `X-Coach-Recover: 1` to wait on the same quota lock until commit or rollback finishes.
+  Both account checks precede SSE headers so session denials keep their HTTP 401 status. Never replay a write automatically.
 - Each message records whether its turn ran with `ai_nutrition` (`nutrition`). Without that consent, the history sent
   to the model leaves those turns out: their text and cards may quote diary data.
 - Every model call of the turn is one `app.ai_usage` row; a turn uses at most the calls the user has left.
