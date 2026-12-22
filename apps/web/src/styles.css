@@ -137,3 +137,58 @@
     }
   }
 }
+
+/* Nordic Fjord: the same reserved space for a photo, sport glyph or live route. */
+.fjord-thumb {
+  display: grid;
+  place-items: center;
+  width: clamp(6.25rem, 24vw, 9.5rem);
+  height: clamp(4.75rem, 17vw, 6rem);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: var(--enduva-color-surface-muted);
+}
+.fjord-thumb > * {
+  min-width: 0;
+  min-height: 0;
+}
+.fjord-card {
+  box-shadow: 0 5px 22px rgb(9 50 42 / 5%);
+}
+.fjord-session {
+  background-size: cover;
+  background-position: center 32%;
+  background-color: #103e39;
+  color: white;
+  min-height: 15rem;
+}
+.fjord-session :is(h2, p, a, svg) {
+  color: white;
+}
+.fjord-session footer {
+  border-color: #ffffff65;
+}
+.fjord-session footer a {
+  background: #d6f7df;
+  color: #10372e;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  text-decoration: none;
+}
+.fjord-session footer a svg {
+  color: inherit;
+}
+.fjord-session .text-lead {
+  font-size: clamp(1.35rem, 2vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fjord-thumb img {
+    transition: transform 220ms ease-out;
+  }
+  a:hover .fjord-thumb img {
+    transform: scale(1.04);
+  }
+}

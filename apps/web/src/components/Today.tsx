@@ -140,7 +140,7 @@ export function Today({ userId }: Readonly<{ userId: string }>) {
           </>
         }
       />
-      {today === null ? <p className="text-muted">{m.today_loading()}</p> : <TodayCards data={data} />}
+      {today === null ? <p className="text-muted">{m.today_loading()}</p> : <TodayCards userId={userId} data={data} />}
     </>
   );
 }

@@ -143,7 +143,7 @@ function Day({
 }: Readonly<{ userId: string; day: string; today: boolean; sessions: PlannedSession[] }>) {
   const label = dayLabel(day, getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <li aria-label={label} className={`${box} flex flex-col`}>
+    <li aria-label={label} className={`${box} flex flex-col ${today ? 'ring-2 ring-primary' : ''}`}>
       <div className="flex items-center gap-2 border-b border-border px-4 py-2">
         <h3 className="font-bold">{label}</h3>
         {today && (
@@ -206,14 +206,33 @@ function Session({ userId, session }: Readonly<{ userId: string; session: Planne
     }
   }
 
+  const photo =
+    session.kind === 'strength'
+      ? 'pillar-strength'
+      : session.sport === 'ride'
+        ? 'pillar-endurance'
+        : session.sport === 'run'
+          ? 'hero-trail-run'
+          : null;
   return (
     <li aria-label={name} className="flex flex-col gap-3 px-4 py-3">
       <div className="flex items-center gap-3">
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-primary">
-          <Icon name={sessionIcon(session)} />
-        </span>
+        {photo ? (
+          <img
+            src={`/fjord/${photo}.webp`}
+            alt=""
+            loading="lazy"
+            className="h-14 w-16 shrink-0 rounded-lg object-cover sm:w-24"
+          />
+        ) : (
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-primary">
+            <Icon name={sessionIcon(session)} />
+          </span>
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate font-semibold ${session.status === 'skipped' ? 'text-muted line-through' : ''}`}>
+          <span
+            className={`break-words font-semibold ${session.status === 'skipped' ? 'text-muted line-through' : ''}`}
+          >
             {name}
           </span>
           {targets !== '' && <span className="text-small text-muted">{targets}</span>}

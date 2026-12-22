@@ -3,12 +3,12 @@ import type { AuthError, AuthOutcome } from '../auth/functions';
 import { m } from '../paraglide/messages.js';
 
 export const primaryButton =
-  'inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-pill bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-60';
 export const secondaryButton =
-  'inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 font-semibold hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center rounded-pill border border-border bg-surface px-4 py-2 font-semibold hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60';
 
-/** A Fjord card: `surface`, a 1 px outline and a 12 px radius, no shadow; 16 px padding on phones. */
-export const card = 'rounded-lg border border-border bg-surface p-4 sm:p-6';
+/** A Fjord card: `surface`, a 1 px outline and a soft shadow; 16 px padding on phones. */
+export const card = 'fjord-card rounded-lg border border-border bg-surface p-4 sm:p-6';
 /** A page's `h1`: `headline-lg-mobile` (24/30 bold) below `lg`, `headline-lg` from it. */
 export const pageTitle = 'text-heading font-extrabold max-lg:text-title max-lg:leading-[1.875rem] max-lg:font-bold';
 /** The muted line under a page's `h1`: `body-sm` below `lg`, body text from it. */
