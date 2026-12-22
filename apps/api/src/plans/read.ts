@@ -22,7 +22,7 @@ const sessionColumns = sql`s.id, s.plan_id as "planId", s.date::text as date, s.
   case when o.orphan then null else s.completion_source end as "completionSource",
   ${iso('s.created_at')} as "createdAt", ${iso('s.updated_at')} as "updatedAt"`;
 
-const orphanOf = sql`cross join lateral (select
+export const orphanOf = sql`cross join lateral (select
   s.completed_activity_id is not null and not exists (
     select 1 from app.activities a where a.id = s.completed_activity_id and a.deleted_at is null)
   or s.completed_workout_id is not null and not exists (

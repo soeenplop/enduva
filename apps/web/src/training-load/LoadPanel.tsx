@@ -5,7 +5,7 @@ import type { ThresholdKey } from '@enduva/api-client';
 import { type Day, dayDate } from '../activities/time';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { formAxis, restForecast, type LoadView, type Metric, metrics, weeklyLoad } from './model';
+import { formAxis, loadForecast, type LoadView, type Metric, metrics, weeklyLoad } from './model';
 
 /** Data colors (design system): fitness in the endurance color, fatigue in the accent, form as the third series. */
 const COLOR: Record<Metric, string> = {
@@ -33,7 +33,7 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const last = view.days.at(-1);
   const [selection, select] = useState<number | null>(null);
-  const future = restForecast(view, to);
+  const future = loadForecast(view, to);
   const days = [...view.days, ...future];
   const selected = days.find((d) => dayDate(d.date).getTime() === selection) ?? last;
   const bands = view.formBands ?? formBands(view.model === 'tss' ? 'tss' : 'trimp');
@@ -52,7 +52,11 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
       ) : (
         <>
           <div className="flex flex-wrap gap-2 text-small font-semibold">
-            {selected.date > to && <span>{m.load_forecast()}</span>}
+            {selected.date > to && (
+              <span>
+                {m.load_forecast()} · {number.format(selected.load)} {loadUnit(view.model)}
+              </span>
+            )}
             <time dateTime={selected.date}>{date.format(dayDate(selected.date))}</time>
             <span>· {labels[formState(selected.tsb, bands)]()}</span>
           </div>
@@ -109,7 +113,12 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
               </span>
             ))}
           </div>
-          {future.length > 0 && <p className="text-small text-muted">{m.load_scenario()}</p>}
+          {future.length > 0 && (
+            <p className="text-small text-muted">
+              {view.plannedLoads?.length ? m.load_plan() : m.load_scenario()}{' '}
+              {view.plannedLoads?.some((day) => day.incomplete) && m.load_incomplete()}
+            </p>
+          )}
           <WeeklyBars view={view} from={from} to={to} date={date} number={number} />
         </>
       )}

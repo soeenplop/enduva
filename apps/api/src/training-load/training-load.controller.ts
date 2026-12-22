@@ -16,6 +16,7 @@ import * as z from 'zod';
 import { assertHealthDataConsent } from '../consent/consent.js';
 import { RequestTx } from '../db/request-transaction.js';
 import { ProblemException } from '../problem/problem.js';
+import { plannedLoads } from './forecast.js';
 import { requestRecompute } from './activity-load.js';
 import { loadSettings, thresholdsOn } from './thresholds.js';
 
@@ -177,7 +178,9 @@ export class TrainingLoadController {
     );
     // A switch queues a recompute in the same transaction, so a series still on the old model comes with `pending`.
     const { model } = await loadSettings(tx);
-    return { days, pending: rows[0]?.pending === true, model, formBands: formBands(model) };
+    const pending = rows[0]?.pending === true;
+    const future = !pending && days.at(-1)?.date === parsed.data.to ? await plannedLoads(tx, parsed.data.to) : [];
+    return { days, pending, model, formBands: formBands(model), ...(future.length ? { plannedLoads: future } : {}) };
   }
 }
 

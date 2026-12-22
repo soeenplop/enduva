@@ -469,6 +469,8 @@
   "load_range_3m": "3 months",
   "load_range_1y": "1 year",
   "load_forecast": "Forecast",
+  "load_plan": "The dashed 14-day forecast estimates planned sessions from duration or distance and your last 90 days in each sport.",
+  "load_incomplete": "Sessions without suitable targets or comparable training are omitted.",
   "load_scenario": "Dashed lines after today show 14 days without further training. The colours show TSB ranges.",
   "load_day": "Select day",
   "load_ctl": "Fitness (CTL)",

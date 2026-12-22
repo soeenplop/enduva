@@ -21,6 +21,11 @@ private func day(_ string: String, load: Double) -> TrainingLoadDay {
         let last = TrainingLoadDay(
             date: TrainingLoadShaping.day("2026-03-28", calendar: local)!, load: 90, ctl: 43, atl: 80, tsb: 3)
         let future = TrainingLoadShaping.forecast(after: last, calendar: local)
+        let planned = TrainingLoadShaping.forecast(after: last, calendar: local, plannedLoads: [future[0].date: 86])
+        #expect(planned[0].ctl == 45)
+        #expect(planned[0].atl == 81.5)
+        #expect(planned[0].tsb == -37)
+        #expect(planned[1].tsb == -36.5)
         #expect(future.count == 14)
         #expect(future[0].ctl == 41)
         #expect(future[0].atl == 60)

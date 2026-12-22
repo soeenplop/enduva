@@ -17,6 +17,38 @@
         }
       }
     },
+    "load.plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dashed 14-day forecast estimates planned sessions from duration or distance and your last 90 days in each sport."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gestrichelte 14-Tage-Prognose schätzt geplante Einheiten anhand von Dauer oder Distanz und deinen letzten 90 Tagen je Sportart."
+          }
+        }
+      }
+    },
+    "load.incomplete" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions without suitable targets or comparable training are omitted."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheiten ohne passende Zielwerte oder vergleichbare Trainings fehlen in der Prognose."
+          }
+        }
+      }
+    },
     "load.scenario" : {
       "localizations" : {
         "en" : {

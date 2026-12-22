@@ -130,6 +130,13 @@ export const TrainingLoadDay = z
 export const TrainingLoad = z
   .object({
     days: z.array(TrainingLoadDay).meta({ description: 'Oldest first' }),
+    plannedLoads: z
+      .array(z.object({ date: z.iso.date(), load: z.number(), incomplete: z.boolean() }).meta({ id: 'PlannedDayLoad' }))
+      .optional()
+      .meta({
+        description:
+          'Estimates for the next 14 days after the range. Incomplete days omit sessions without a usable target or matching history.',
+      }),
     /** A recompute is queued (a recent change): the days may still change shortly. */
     pending: z.boolean(),
     model: loadModelResponse,

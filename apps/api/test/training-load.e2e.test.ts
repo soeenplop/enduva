@@ -174,6 +174,27 @@ describe.skipIf(auth === undefined)('training load on ingest (e2e, local Supabas
   /** 1 h at RPE 8: load 100 (srpe_if, the user has no thresholds). */
   const session = (date: string) => activityData({ startedAt: noonOf(date), durationS: 3600, rpe: 8 });
 
+  it('aggregates only outstanding active sessions and flags missing estimates', async () => {
+    const user = await newUser();
+    const today = daysAgo(0);
+    const tomorrow = daysAgo(-1);
+    await pushActivity(user, session(daysAgo(1)));
+    await recompute(user);
+    const plan = randomUUID();
+    await admin.execute(sql`insert into app.training_plans (id,user_id,name,focus,source,start_date,end_date)
+      values (${plan},${user.userId},'Forecast','endurance','manual',${today},${daysAgo(-16)})`);
+    await admin.execute(sql`insert into app.planned_sessions (user_id,plan_id,date,kind,sport,targets,status,original_date)
+      values (${user.userId},${plan},${tomorrow},'endurance','run','{"durationS":1800}','planned',null),
+             (${user.userId},${plan},${tomorrow},'endurance','run','{"distanceM":2500}','moved',${today}),
+             (${user.userId},${plan},${tomorrow},'endurance','run','{}','planned',null),
+             (${user.userId},${plan},${tomorrow},'endurance','run','{"durationS":900}','skipped',null),
+             (${user.userId},${plan},${daysAgo(-15)},'endurance','run','{"durationS":900}','planned',null)`);
+    const response = await http(app)
+      .get(`/v1/training-load?from=${daysAgo(1)}&to=${today}`)
+      .set('authorization', bearer(user));
+    expect(response.body.plannedLoads).toEqual([{ date: tomorrow, load: 75, incomplete: true }]);
+  });
+
   it('recomputes CTL/ATL/TSB after a late import and a delete', async () => {
     const user = await newUser();
     const [early, late] = [daysAgo(4), daysAgo(2)];

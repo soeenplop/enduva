@@ -6059,6 +6059,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrainingLoad/days`.
             public var days: [Components.Schemas.TrainingLoadDay]
+            /// Estimates for the next 14 days after the range. Incomplete days omit sessions without a usable target or matching history.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrainingLoad/plannedLoads`.
+            public var plannedLoads: [Components.Schemas.PlannedDayLoad]?
             /// - Remark: Generated from `#/components/schemas/TrainingLoad/pending`.
             public var pending: Swift.Bool
             /// The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
@@ -6071,22 +6075,26 @@ extension Components {
             ///
             /// - Parameters:
             ///   - days: Oldest first
+            ///   - plannedLoads: Estimates for the next 14 days after the range. Incomplete days omit sessions without a usable target or matching history.
             ///   - pending:
             ///   - model: The scale of the loads, CTL, ATL and TSB: `trimp` (Banister TRIMP^exp, the default) or `tss` (TSS-equivalent: one hour at threshold is 100). Show it as the unit
             ///   - formBands:
             public init(
                 days: [Components.Schemas.TrainingLoadDay],
+                plannedLoads: [Components.Schemas.PlannedDayLoad]? = nil,
                 pending: Swift.Bool,
                 model: Swift.String,
                 formBands: Components.Schemas.FormBands
             ) {
                 self.days = days
+                self.plannedLoads = plannedLoads
                 self.pending = pending
                 self.model = model
                 self.formBands = formBands
             }
             public enum CodingKeys: String, CodingKey {
                 case days
+                case plannedLoads
                 case pending
                 case model
                 case formBands
@@ -6131,6 +6139,35 @@ extension Components {
                 case ctl
                 case atl
                 case tsb
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlannedDayLoad`.
+        public struct PlannedDayLoad: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlannedDayLoad/date`.
+            public var date: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PlannedDayLoad/load`.
+            public var load: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/PlannedDayLoad/incomplete`.
+            public var incomplete: Swift.Bool
+            /// Creates a new `PlannedDayLoad`.
+            ///
+            /// - Parameters:
+            ///   - date:
+            ///   - load:
+            ///   - incomplete:
+            public init(
+                date: Swift.String,
+                load: Swift.Double,
+                incomplete: Swift.Bool
+            ) {
+                self.date = date
+                self.load = load
+                self.incomplete = incomplete
+            }
+            public enum CodingKeys: String, CodingKey {
+                case date
+                case load
+                case incomplete
             }
         }
         /// How to read TSB on this model: TSS +5 / −10, TRIMP^exp scaled by 1.75 (+8.75 / −17.5)

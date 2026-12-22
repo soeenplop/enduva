@@ -99,15 +99,17 @@ export function loadLines(days: readonly LoadDay[], from: Day, to: Day, box: Box
 }
 
 /** Future points are display-only and never enter weekly totals. */
-export function restForecast(view: LoadView, today: Day): LoadDay[] {
+export function loadForecast(view: LoadView, today: Day): LoadDay[] {
   const last = view.days.at(-1);
   if (view.pending || !last || last.date !== today) return [];
   let { ctl, atl } = last;
   return Array.from({ length: 14 }, (_, index) => {
     const tsb = ctl - atl;
-    ctl *= 1 - decayFactor(CTL_DAYS);
-    atl *= 1 - decayFactor(ATL_DAYS);
-    return { date: addDays(today, index + 1), load: 0, ctl, atl, tsb };
+    const date = addDays(today, index + 1);
+    const load = view.plannedLoads?.find((day) => day.date === date)?.load ?? 0;
+    ctl = ctl * (1 - decayFactor(CTL_DAYS)) + load * decayFactor(CTL_DAYS);
+    atl = atl * (1 - decayFactor(ATL_DAYS)) + load * decayFactor(ATL_DAYS);
+    return { date, load, ctl, atl, tsb };
   });
 }
 
