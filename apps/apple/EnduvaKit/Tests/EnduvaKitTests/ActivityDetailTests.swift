@@ -17,6 +17,13 @@ private func preview(_ channels: [String: Channel]) -> ActivityStreamPreview {
         #expect(series.samples(in: 15...60).map(\.value) == [140])
     }
 
+    @Test func routeThumbnailKeepsPrivacyGapsAndDropsIsolatedPoints() {
+        let segments = APIActivityDetailSource.decodeSegments(["????", "", "??", "AAAA"])
+        #expect(segments.count == 2)
+        #expect(segments.map(\.count) == [2, 2])
+        #expect(APIActivityDetailSource.decodeSegments([]).isEmpty)
+    }
+
     @Test func decodesAnEncodedPolyline() {
         // The reference example of the encoded polyline format.
         let points = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@")

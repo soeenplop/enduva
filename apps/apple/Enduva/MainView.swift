@@ -17,6 +17,7 @@ struct MainView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        let session = auth.sessionId
         TabView(selection: $tab) {
             SwiftUI.Tab("tab.today", systemImage: "calendar", value: Tab.today) {
                 homeTab { tab = $0 }
@@ -82,6 +83,16 @@ struct MainView: View {
                 ) { tab = .training }
             }
         }
+        .environment(
+            \.routePreview,
+            RoutePreviewSource(
+                session: session, revision: healthSync.activitySyncs, enabled: consents.allowsUse(.health_data)
+            ) { id in
+                guard consents.allowsUse(.health_data) else { return [] }
+                let source = APIActivityDetailSource(client: auth.sessionClient(forSession: session))
+                return try await source.routeSegments(activityId: id)
+            }
+        )
         .environment(\.trainingLoadSyncs, healthSync.activitySyncs)
         .environment(
             \.locale, profile?.localeChosen == true ? Locale(identifier: profile?.locale.rawValue ?? "en") : .current

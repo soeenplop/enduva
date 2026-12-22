@@ -1,7 +1,7 @@
 import EnduvaKit
 import SwiftUI
 
-/// The Stitch card: `surface` fill, 1-point `border` outline, 12-point radius, 16-point padding.
+/// Shared card with a soft edge and a subtle shadow.
 struct FjordCard<Content: View>: View {
     var spacing: CGFloat = 16
     @ViewBuilder let content: Content
@@ -10,8 +10,9 @@ struct FjordCard<Content: View>: View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.border))
+            .background(Palette.surface, in: .rect(cornerRadius: 19))
+            .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(Palette.border.opacity(0.65)))
+            .shadow(color: .black.opacity(0.045), radius: 9, y: 4)
     }
 }
 
@@ -112,7 +113,7 @@ struct CardPage<Content: View>: View {
     }
 }
 
-/// The Stitch buttons: full-width `primary` fill, `surface` with a `border` outline, or `danger` fill. 8-point radius.
+/// The Stitch buttons: full-width `primary` fill, `surface` with a `border` outline, or `danger` fill. Capsule shape.
 struct FjordButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, danger }
 
@@ -126,9 +127,9 @@ struct FjordButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.horizontal, 16)
             .foregroundStyle(foreground)
-            .background(background, in: .rect(cornerRadius: 8))
+            .background(background, in: Capsule())
             .overlay {
-                if kind == .secondary { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border) }
+                if kind == .secondary { Capsule().strokeBorder(Palette.border) }
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
     }

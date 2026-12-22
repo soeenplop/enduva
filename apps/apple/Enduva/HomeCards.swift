@@ -150,6 +150,36 @@ struct HomeSessionCard: View {
 
     private var card: some View {
         FjordCard {
+            if let week = plan.value {
+                let sessions = TodayOverview.sessions(week, today: today)
+                let items = kind == .endurance ? sessions.endurance : sessions.strength
+                if kind == .endurance || !items.isEmpty {
+                    let featured = items.first(where: { $0.isOpen })
+                    let photo =
+                        kind == .strength
+                        ? "pillar-strength"
+                        : featured?.kind == .endurance(.ride) ? "pillar-endurance" : "hero-trail-run"
+                    VStack(alignment: .leading, spacing: 6) {
+                        Spacer(minLength: 48)
+                        if let featured {
+                            PlanFormat.name(featured).font(.manrope(28, relativeTo: .title))
+                            if let targets = PlanFormat.targets(featured) {
+                                Text(verbatim: targets).font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: featured == nil ? 112 : 180, alignment: .bottomLeading)
+                    .background {
+                        FjordPhoto(name: photo)
+                            .overlay(
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.82)], startPoint: .top, endPoint: .bottom))
+                    }
+                    .clipShape(.rect(cornerRadius: 16))
+                }
+            }
             HStack(alignment: .top) {
                 Eyebrow(text: kind == .endurance ? "home.endurance.eyebrow" : "home.strength.eyebrow", color: tint)
                 Spacer()
@@ -164,7 +194,10 @@ struct HomeSessionCard: View {
                     Text(week.hasPlan ? "home.session.none" : "home.session.noPlan")
                         .font(.subheadline).foregroundStyle(Palette.muted)
                 }
-                ForEach(sessions) { session in row(session) }
+                let featuredID = sessions.first(where: { $0.isOpen })?.id
+                ForEach(sessions.filter { $0.id != featuredID }) { session in
+                    row(session)
+                }
                 Text(week.hasPlan ? "home.plan.open" : "home.plan.create")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.primary)
             } else {
@@ -209,6 +242,9 @@ struct HomeNutritionCard: View {
                 CardTitle(text: "tab.nutrition")
                 Spacer()
                 if let today = nutrition.value {
+                    if let target = today.target, target.totalKcal > 0 {
+                        EnergyRing(fraction: (today.day.totals.energyKcal ?? 0) / Double(target.totalKcal))
+                    }
                     kcal(today)
                 }
             }
@@ -314,7 +350,7 @@ struct HomeRecentCard: View {
         HStack(spacing: 12) {
             switch session {
             case .activity(let item):
-                IconTile(systemName: PlanFormat.icon(.endurance(item.payload.sport)))
+                RouteThumbnail(item: item)
                 VStack(alignment: .leading, spacing: 2) {
                     item.payload.displayTitle.font(.body.weight(.semibold)).foregroundStyle(Palette.text)
                     detail(
@@ -322,7 +358,7 @@ struct HomeRecentCard: View {
                         item.payload.distanceM.map { ActivityFormat.distance($0, sport: item.payload.sport) })
                 }
             case .workout(let workout):
-                IconTile(systemName: "dumbbell", tint: Palette.secondary)
+                FjordPhoto(name: "pillar-strength").frame(width: 104, height: 74)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: workout.workout.title).font(.body.weight(.semibold)).foregroundStyle(Palette.text)
                     detail(workout.workout.startedAt, nil)

@@ -197,7 +197,10 @@ struct NutritionView: View {
 
     @ViewBuilder
     private func summary(_ totals: DiaryNutrients, target: DailyNutritionTarget?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
+            if let target, target.totalKcal > 0 {
+                EnergyRing(fraction: (totals.energyKcal ?? 0) / Double(target.totalKcal))
+            }
             Text(verbatim: NutritionFormat.kcal(totals.energyKcal)).font(.manrope(28, relativeTo: .title))
                 .accessibilityIdentifier("nutrition.total.kcal")
             if let target {
@@ -206,10 +209,6 @@ struct NutritionView: View {
             } else {
                 Text(verbatim: "kcal").foregroundStyle(Palette.muted)
             }
-        }
-        if let target {
-            ProgressView(
-                value: min(totals.energyKcal ?? 0, Double(target.totalKcal)), total: Double(max(target.totalKcal, 1)))
         }
         HStack {
             macro("nutrition.protein", totals.protein, target: target?.proteinG)
