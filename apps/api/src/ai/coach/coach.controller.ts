@@ -10,9 +10,10 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
 import { seconds, Throttle } from '@nestjs/throttler';
-import { type CoachCard, CoachMessageRequest, type CoachReply, type CoachThread } from '@enduva/contracts';
+import { type CoachCard, CoachMessageRequest, type CoachThread } from '@enduva/contracts';
 import type { Database, Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
 
@@ -28,6 +29,8 @@ import { AI_DAILY_QUOTA, AI_MODELS } from '../tokens.js';
 import { lockAiQuota } from '../usage.js';
 import { undoChange } from './changes.js';
 import { threadMessages } from './thread.js';
+import type { Response } from 'express';
+import { streamTurn } from './stream.js';
 import { runCoachTurn } from './turn.js';
 
 /** Messages per client IP and minute, on top of the per-user daily AI quota. */
@@ -78,7 +81,7 @@ export class CoachController {
   @OwnTransactions()
   @Throttle({ default: { limit: MESSAGES_PER_MINUTE, ttl: seconds(60) } })
   @Header('Cache-Control', 'no-store')
-  async send(@Req() request: IdentifiedRequest, @Body() body: unknown): Promise<CoachReply> {
+  async send(@Req() request: IdentifiedRequest, @Body() body: unknown, @Res() response: Response): Promise<void> {
     const { claims } = request;
     if (claims === undefined) throw new ProblemException('unauthorized');
     const parsed = CoachMessageRequest.safeParse(body);
@@ -88,11 +91,14 @@ export class CoachController {
       throw new ProblemException('rate_limited');
     this.running.add(claims.sub);
     try {
-      return await runCoachTurn(
-        { db: this.db, models: this.models, quota: this.quota, storage: this.storage },
-        claims,
-        parsed.data.text,
-      );
+      const deps = { db: this.db, models: this.models, quota: this.quota, storage: this.storage };
+      if (request.headers.accept === 'text/event-stream') {
+        await streamTurn(response, (report, signal) =>
+          runCoachTurn({ ...deps, report, signal }, claims, parsed.data.text),
+        );
+      } else {
+        response.status(200).json(await runCoachTurn(deps, claims, parsed.data.text));
+      }
     } finally {
       this.running.delete(claims.sub);
     }

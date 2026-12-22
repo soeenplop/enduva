@@ -1452,6 +1452,8 @@
   "coach_input_label": "Nachricht an den Coach",
   "coach_placeholder": "Nachricht an den Coach …",
   "coach_send": "Senden",
+  "coach_tool_progress": "Der Coach prüft deine Daten …",
+  "coach_interrupted": "Die Verbindung wurde unterbrochen. Prüfe den Verlauf, bevor du die Nachricht erneut sendest.",
   "coach_sending": "Der Coach antwortet …",
   "coach_you": "Du",
   "coach_name": "Enduva Coach",

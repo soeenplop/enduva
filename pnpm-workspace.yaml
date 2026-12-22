@@ -47,3 +47,5 @@ minimumReleaseAgeExclude:
   - '@nestjs/platform-express@12.6.3'
   - '@nestjs/testing@12.6.3'
   - vite@8.4.0
+  - remend@1.5.3
+  - streamdown@2.8.4

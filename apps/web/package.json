@@ -15,6 +15,7 @@
     "test:e2e:captcha-fail": "node scripts/e2e-captcha-fail.mjs"
   },
   "dependencies": {
+    "@ai-sdk/react": "4.0.185",
     "@enduva/api-client": "workspace:*",
     "@enduva/contracts": "workspace:*",
     "@enduva/domain": "workspace:*",
@@ -28,10 +29,12 @@
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.169.7",
+    "ai": "7.0.180",
     "maplibre-gl": "6.19.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "srvx": "1.0.8",
+    "streamdown": "2.8.4",
     "zod": "4.6.7"
   },
   "devDependencies": {

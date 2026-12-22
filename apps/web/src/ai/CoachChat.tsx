@@ -1,8 +1,10 @@
-import type { CoachCard, CoachMacros, CoachMessage, CoachReply, CoachThread } from '@enduva/api-client';
+import type { CoachCard, CoachMacros, CoachMessage, CoachThread } from '@enduva/api-client';
 import { COACH_MESSAGE_MAX_LENGTH } from '@enduva/contracts';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Streamdown } from 'streamdown';
+import { useCoachStream } from './useCoachStream';
 import { box, LoadError, useAccountGuard } from '../activities/ui';
 import { Icon } from '../components/icons';
 import { primaryButton, secondaryButton, useHydrated } from '../components/form';
@@ -23,14 +25,7 @@ import {
   knownCard,
   withCard,
 } from './coach';
-import {
-  type CoachError,
-  type CoachOutcome,
-  deleteThread,
-  getThread,
-  sendMessage,
-  undoChange,
-} from './coach.functions';
+import { type CoachError, type CoachOutcome, deleteThread, getThread, undoChange } from './coach.functions';
 import { ActivityOverview, PlanOverview, SessionRows } from './CoachEnduranceCards';
 
 const REDIRECT = '/coach';
@@ -80,6 +75,7 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
   useAccountGuard([failure === 'signed_out' ? null : failure], REDIRECT);
   const view = coachThreadView(result.data);
   const [text, setText] = useState('');
+  const stream = useCoachStream(userId);
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -91,7 +87,7 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
   useEffect(() => {
     // A block, not an expression: newer browsers return a promise, which React would call as the effect's cleanup.
     end.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, sending]);
+  }, [messages.length, sending, stream.draft]);
 
   const update = (fn: (thread: CoachThread) => CoachThread) =>
     queryClient.setQueryData(query.queryKey, (old) =>
@@ -105,10 +101,23 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
     setSending(message);
     setError(null);
     setText('');
-    const outcome = await sendMessage({ data: { userId, text: message } }).catch(failed<CoachReply>);
+    const outcome = await stream.send(message);
+    if (!outcome) {
+      await result.refetch();
+      setSending(null);
+      setError(m.coach_interrupted());
+      return;
+    }
     setSending(null);
     if (outcome.ok) {
-      update((thread) => ({ ...thread, messages: [...thread.messages, outcome.data.message, outcome.data.reply] }));
+      update((thread) => ({
+        ...thread,
+        messages: [
+          ...thread.messages.filter((item) => item.id !== outcome.data.message.id && item.id !== outcome.data.reply.id),
+          outcome.data.message,
+          outcome.data.reply,
+        ],
+      }));
       return;
     }
     if (leave(outcome.error)) return;
@@ -138,7 +147,12 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
         subtitle={m.coach_subtitle()}
         actions={
           canDelete ? (
-            <button type="button" className={secondaryButton} disabled={!hydrated} onClick={() => void clear()}>
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={!hydrated || sending !== null}
+              onClick={() => void clear()}
+            >
               <Icon name="delete" />
               <span className="ml-2">{m.coach_delete_history()}</span>
             </button>
@@ -172,8 +186,13 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
             {sending !== null && (
               <>
                 <Bubble mine>{sending}</Bubble>
+                {stream.draft && (
+                  <Bubble mine={false} streaming>
+                    {stream.draft}
+                  </Bubble>
+                )}
                 <p className="text-small text-muted" role="status">
-                  {m.coach_sending()}
+                  {stream.working ? m.coach_tool_progress() : m.coach_sending()}
                 </p>
               </>
             )}
@@ -222,16 +241,60 @@ export function CoachChatPage({ userId }: Readonly<{ userId: string }>) {
   );
 }
 
-function Bubble({ mine, children }: Readonly<{ mine: boolean; children: React.ReactNode }>) {
+function Bubble({
+  mine,
+  children,
+  streaming = false,
+}: Readonly<{ mine: boolean; children: string; streaming?: boolean }>) {
   return (
     <div className={`flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}>
       <span className="text-caption font-semibold text-muted">{mine ? m.coach_you() : m.coach_name()}</span>
       <div
-        className={`max-w-[85%] rounded-lg px-4 py-3 whitespace-pre-wrap ${
-          mine ? 'bg-primary-container text-on-primary-container' : 'border border-border bg-surface'
+        className={`max-w-[85%] rounded-lg px-4 py-3 overflow-x-auto wrap-anywhere ${
+          mine
+            ? 'whitespace-pre-wrap bg-primary-container text-on-primary-container'
+            : 'border border-border bg-surface'
         }`}
       >
-        {children}
+        {mine ? (
+          children
+        ) : (
+          <Streamdown
+            mode={streaming ? 'streaming' : 'static'}
+            isAnimating={streaming}
+            controls={false}
+            skipHtml
+            allowedElements={[
+              'p',
+              'strong',
+              'em',
+              'del',
+              'ul',
+              'ol',
+              'li',
+              'h1',
+              'h2',
+              'h3',
+              'h4',
+              'h5',
+              'h6',
+              'blockquote',
+              'code',
+              'pre',
+              'br',
+              'hr',
+              'table',
+              'thead',
+              'tbody',
+              'tr',
+              'th',
+              'td',
+            ]}
+            unwrapDisallowed
+          >
+            {children}
+          </Streamdown>
+        )}
       </div>
     </div>
   );

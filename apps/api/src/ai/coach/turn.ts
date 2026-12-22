@@ -1,5 +1,5 @@
-// One turn of the coach chat (#86, ADR-0011): the user's message, the model's tool loop and the reply. Synchronous,
-// like the routine generation: checks run in a short transaction first; the turn then runs in one egress transaction
+// One turn of the coach chat (#86, ADR-0011): the user's message, the model's tool loop and the reply.
+// Checks run in a short transaction first; the turn then runs in one egress transaction
 // of the request's user, which takes the quota lock, re-checks quota, account and consents, holds them until it ends
 // and reads the history under them (deleting the history waits for the lock). Without the AI nutrition consent the
 // history leaves out the turns that ran with it. Inside the transaction, a savepoint holds everything the turn saves
@@ -7,9 +7,10 @@
 // the model calls it made is kept, one `ai_usage` row per call. Each tool call runs in a nested savepoint, so a
 // refused call leaves no trace. An unexpected tool error stops the loop before the next model call and fails the turn:
 // the model only ever sees `tool_failed`, never the error.
+import type { Report } from './stream.js';
 import type { CoachReply } from '@enduva/contracts';
 import type { Database, Transaction, VerifiedClaims } from '@enduva/db';
-import { generateText, isStepCount, type ModelMessage, tool, type ToolSet } from 'ai';
+import { generateText, streamText, isStepCount, type ModelMessage, tool, type ToolSet } from 'ai';
 import { sql } from 'drizzle-orm';
 
 import { assertHealthDataConsent, hasActiveConsent } from '../../consent/consent.js';
@@ -67,6 +68,8 @@ export const COACH_TURN_TIMEOUT_MS = 120_000;
 const REPLY_MAX_LENGTH = 8000;
 
 export interface CoachDeps {
+  readonly report?: Report;
+  readonly signal?: AbortSignal;
   readonly db: Database;
   readonly models: ModelRegistry;
   readonly quota: number;
@@ -187,6 +190,7 @@ async function converse(
           if (failure !== undefined) return { error: 'tool_failed' };
           if (log.length >= COACH_MAX_TOOL_CALLS) return { error: 'too_many_tool_calls' };
           try {
+            deps.report?.({ kind: 'tool' });
             const { result, made } = await tx.transaction(async (call) => {
               const made: CoachChange[] = [];
               const result = await coachTool.run(
@@ -211,7 +215,7 @@ async function converse(
     ]),
   );
 
-  const result = await generateText({
+  const options = {
     model: deps.models[AI_FEATURES.coach_chat.model],
     system: coachChatSystem({
       locale: turn.locale,
@@ -226,7 +230,7 @@ async function converse(
     prepareStep: ({ stepNumber }) => (stepNumber >= turn.steps - 1 ? { toolChoice: 'none' } : {}),
     // Tools share the turn's transaction: one at a time.
     toolCallConcurrency: 1,
-    abortSignal: AbortSignal.timeout(COACH_TURN_TIMEOUT_MS),
+    abortSignal: AbortSignal.any([AbortSignal.timeout(COACH_TURN_TIMEOUT_MS), ...(deps.signal ? [deps.signal] : [])]),
     maxRetries: 0,
     // No provider-side retention of the request or response (02-architecture → AI architecture).
     providerOptions: { openai: { store: false } },
@@ -238,7 +242,28 @@ async function converse(
       call.inputTokens = event.usage.inputTokens ?? 0;
       call.outputTokens = event.usage.outputTokens ?? 0;
     },
-  });
+  } satisfies Parameters<typeof generateText>[0];
+  const result = deps.report
+    ? await (async () => {
+        const stream = streamText({ ...options, onError: () => {} });
+        let remaining = REPLY_MAX_LENGTH;
+        for await (const part of stream.fullStream) {
+          if (part.type === 'error') throw part.error;
+          if (part.type === 'abort') throw new Error('Coach turn aborted');
+          if (part.type === 'start-step') {
+            remaining = REPLY_MAX_LENGTH;
+            deps.report?.({ kind: 'reset' });
+          }
+          if (part.type === 'text-delta' && remaining > 0) {
+            const delta = part.text.slice(0, remaining);
+            remaining -= delta.length;
+            deps.report?.({ kind: 'text', delta });
+          }
+        }
+        options.abortSignal.throwIfAborted();
+        return { text: await stream.text, response: await stream.response };
+      })()
+    : await generateText(options);
 
   if (failure !== undefined) throw failure.error;
 

@@ -826,7 +826,7 @@ public protocol APIProtocol: Sendable {
     func getCoachThread(_ input: Operations.getCoachThread.Input) async throws -> Operations.getCoachThread.Output
     /// Send a message to the coach
     ///
-    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Model calls can take up to two minutes. Accept: text/event-stream selects an AI SDK UI message stream with transient data-coach events (reset, tool, text with delta, then committed with CoachReply or failed with code). Only committed confirms changes. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/coach/messages`.
     /// - Remark: Generated from `#/paths//v1/ai/coach/messages/post(sendCoachMessage)`.
@@ -2849,7 +2849,7 @@ extension APIProtocol {
     }
     /// Send a message to the coach
     ///
-    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
+    /// The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Model calls can take up to two minutes. Accept: text/event-stream selects an AI SDK UI message stream with transient data-coach events (reset, tool, text with delta, then committed with CoachReply or failed with code). Only committed confirms changes. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.
     ///
     /// - Remark: HTTP `POST /v1/ai/coach/messages`.
     /// - Remark: Generated from `#/paths//v1/ai/coach/messages/post(sendCoachMessage)`.

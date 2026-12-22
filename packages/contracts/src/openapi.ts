@@ -1801,10 +1801,14 @@ export const openApiDocument = createDocument(
           operationId: 'sendCoachMessage',
           summary: 'Send a message to the coach',
           description:
-            'The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Synchronous: can take up to about a minute. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.',
+            'The coach answers in the user’s language. With the AI nutrition consent it can read the diary, foods, recipes and dishes and change them: a change is saved at once and comes back as a card with an undo action. Model calls can take up to two minutes. Accept: text/event-stream selects an AI SDK UI message stream with transient data-coach events (reset, tool, text with delta, then committed with CoachReply or failed with code). Only committed confirms changes. Each model call of the turn counts towards the daily AI quota, also when the turn fails after reaching the model; a failed turn saves nothing else. One message per user at a time. Needs the `health_data` and the AI training/coach consent.',
           requestBody: { required: true, content: { 'application/json': { schema: CoachMessageRequest } } },
           responses: {
-            '200': json('The message and the reply', CoachReply, z.object({ 'Cache-Control': noStore })),
+            '200': {
+              description: 'The message and the reply, or a stream of coach events',
+              headers: z.object({ 'Cache-Control': noStore }),
+              content: { 'application/json': { schema: CoachReply }, 'text/event-stream': { schema: z.string() } },
+            },
             '400': problem('`bad_request`: empty or too long'),
             '403': problem(
               '`consent_required`: no active `health_data` consent. `ai_consent_required`: no active `ai_coach` consent',
