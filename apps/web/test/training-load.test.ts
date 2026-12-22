@@ -126,6 +126,26 @@ it('applies plan estimates to closing load and next-day form and flags omissions
   expect(render(v)).toContain('comparable training');
 });
 
+it('simulates rest and added load without changing the saved forecast', () => {
+  const today = '2026-12-03';
+  const v = view({
+    days: [day(today, 90, 43, 80, 3)],
+    plannedLoads: [{ date: '2026-12-04', load: 86, incomplete: false }],
+  });
+  const simulation = loadForecast(
+    v,
+    today,
+    new Map([
+      ['2026-12-04', 0],
+      ['2026-12-05', 10],
+    ]),
+  );
+  expect(simulation[0]).toEqual(day('2026-12-04', 0, 41, 60, -37));
+  expect(simulation[1]?.tsb).toBe(-19);
+  expect(simulation[1]?.load).toBe(10);
+  expect(loadForecast(v, today)[0]?.load).toBe(86);
+});
+
 it('forecasts 14 unloaded days without changing history and skips pending or stale data', () => {
   const today = '2026-12-31';
   const v = view({ days: [day(today, 90, 43, 80, 3)] });

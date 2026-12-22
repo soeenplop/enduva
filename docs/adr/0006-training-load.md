@@ -227,6 +227,10 @@ are flagged and omitted, and days without an estimate contribute zero. Each day 
 These points are display-only. The dated readout and slider include the forecast, while weekly totals and
 initial selection use recorded data. Background colours apply only to form on the active model's scale.
 
+A local simulation can replace the total on any projected day with zero or change it in ten-point
+steps. The estimate for the original plan remains visible for comparison. Reset discards all overrides.
+No simulated values are sent to the server or included in coaching, history or weekly totals.
+
 ### Lock ordering and stream-revision guards
 
 Sync push, stream uploads (`PUT /v1/activities/:id/streams`) and the recompute worker (including `workout_load_backfill`

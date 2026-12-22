@@ -275,6 +275,13 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await load.locator('[data-chart-tooltip]').waitFor({ state: 'hidden' });
 
     await load.getByText('Forecast · 0 TRIMP', { exact: true }).waitFor();
+    await load.getByRole('button', { name: '+10 TRIMP', exact: true }).click();
+    await load.getByText('Simulation · 10 TRIMP', { exact: true }).waitFor();
+    await load.getByRole('button', { name: 'Rest day', exact: true }).click();
+    await load.getByText('Forecast · 0 TRIMP', { exact: true }).waitFor();
+    await load.getByRole('button', { name: '+10 TRIMP', exact: true }).click();
+    await load.getByRole('button', { name: 'Reset simulation' }).click();
+    await load.getByText('Forecast · 0 TRIMP', { exact: true }).waitFor();
     await dayPicker.press('Home');
     await expect.poll(() => dayPicker.inputValue()).toBe('0');
     expect(await load.getByText(/^Forecast\b/).count()).toBe(0);

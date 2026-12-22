@@ -33,9 +33,14 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const last = view.days.at(-1);
   const [selection, select] = useState<number | null>(null);
-  const future = loadForecast(view, to);
+  const [changes, setChanges] = useState(new Map<Day, number>());
+  const future = loadForecast(view, to, changes);
+  const simulating = changes.size > 0 && future.length > 0;
+  const forecastLabel = simulating ? m.load_simulation() : m.load_forecast();
   const days = [...view.days, ...future];
   const selected = days.find((d) => dayDate(d.date).getTime() === selection) ?? last;
+  const original = loadForecast(view, to).find((d) => d.date === selected?.date);
+  const unit = loadUnit(view.model);
   const bands = view.formBands ?? formBands(view.model === 'tss' ? 'tss' : 'trimp');
   const labels = { fresh: m.today_form_fresh, balanced: m.today_form_balanced, fatigued: m.today_form_fatigued };
   const colors = { fresh: '#169660', balanced: 'var(--enduva-color-primary)', fatigued: '#dc6648' };
@@ -54,7 +59,7 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
           <div className="flex flex-wrap gap-2 text-small font-semibold">
             {selected.date > to && (
               <span>
-                {m.load_forecast()} · {number.format(selected.load)} {loadUnit(view.model)}
+                {forecastLabel} · {number.format(selected.load)} {loadUnit(view.model)}
               </span>
             )}
             <time dateTime={selected.date}>{date.format(dayDate(selected.date))}</time>
@@ -86,6 +91,7 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
             date={date}
             number={number}
             select={select}
+            forecastLabel={forecastLabel}
             colors={colors}
           />
           <input
@@ -95,7 +101,7 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
             max={days.length - 1}
             aria-label={m.load_day()}
             aria-valuetext={[
-              ...(selected.date > to ? [m.load_forecast()] : []),
+              ...(selected.date > to ? [forecastLabel, number.format(selected.load) + ' ' + unit] : []),
               date.format(dayDate(selected.date)),
               ...metrics.map((metric) => metricName[metric]() + ' ' + number.format(selected[metric])),
             ].join(', ')}
@@ -115,9 +121,57 @@ export function LoadPanel({ view, from, to }: Readonly<{ view: LoadView; from: D
           </div>
           {future.length > 0 && (
             <p className="text-small text-muted">
-              {view.plannedLoads?.length ? m.load_plan() : m.load_scenario()}{' '}
+              {simulating ? m.load_simulation() : view.plannedLoads?.length ? m.load_plan() : m.load_scenario()}{' '}
               {view.plannedLoads?.some((day) => day.incomplete) && m.load_incomplete()}
             </p>
+          )}
+          {future.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-md border border-border p-3 text-small">
+              {original && selected.date > to ? (
+                <>
+                  <span>
+                    {m.load_baseline()} · {number.format(original.load)} {unit} · CTL {number.format(original.ctl)} ·
+                    ATL {number.format(original.atl)} · TSB {number.format(original.tsb)}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {[0, Math.max(0, selected.load - 10), selected.load + 10].map((value, index) => (
+                      <button
+                        type="button"
+                        className="rounded-md border border-border px-3 py-2 disabled:opacity-50"
+                        key={['rest', 'minus', 'plus'][index]}
+                        disabled={value === selected.load}
+                        onClick={() => {
+                          const next = new Map(changes);
+                          if (Math.abs(value - original.load) < 1e-8) next.delete(selected.date);
+                          else next.set(selected.date, value);
+                          setChanges(next);
+                        }}
+                      >
+                        {index === 0 ? m.load_rest() : (index === 1 ? '−10 ' : '+10 ') + unit}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="self-start py-2 font-semibold text-primary"
+                  onClick={() => select(dayDate(future[0]!.date).getTime())}
+                >
+                  {m.load_simulate()}
+                </button>
+              )}
+              {simulating && (
+                <button
+                  type="button"
+                  className="self-start py-2 font-semibold text-primary"
+                  onClick={() => setChanges(new Map())}
+                >
+                  {m.load_reset()}
+                </button>
+              )}
+              <span className="text-muted">{m.load_preview()}</span>
+            </div>
           )}
           <WeeklyBars view={view} from={from} to={to} date={date} number={number} />
         </>
@@ -148,6 +202,7 @@ interface ChartProps {
 }
 
 function LoadChart({
+  forecastLabel,
   view,
   from,
   to,
@@ -155,7 +210,11 @@ function LoadChart({
   number,
   select,
   colors,
-}: ChartProps & { select: (x: number) => void; colors: Record<'fresh' | 'balanced' | 'fatigued', string> }) {
+}: ChartProps & {
+  forecastLabel: string;
+  select: (x: number) => void;
+  colors: Record<'fresh' | 'balanced' | 'fatigued', string>;
+}) {
   const end = view.days.at(-1)!.date;
 
   const last = view.days.findLast((d) => d.date <= to)!;
@@ -196,7 +255,7 @@ function LoadChart({
         { value: x(end), label: date.format(x(end)), anchor: 'end' },
       ]}
       formatYTick={(v) => number.format(v)}
-      formatTooltipHeading={(v) => (v > x(to) ? m.load_forecast() + ' · ' + date.format(v) : date.format(v))}
+      formatTooltipHeading={(v) => (v > x(to) ? forecastLabel + ' · ' + date.format(v) : date.format(v))}
       emphasizeZero
     />
   );
