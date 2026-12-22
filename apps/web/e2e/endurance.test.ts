@@ -274,10 +274,10 @@ describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ':
     await lineChart.press('Escape');
     await load.locator('[data-chart-tooltip]').waitFor({ state: 'hidden' });
 
-    await load.getByText('Forecast', { exact: true }).waitFor();
+    await load.getByText('Forecast · 0 TRIMP', { exact: true }).waitFor();
     await dayPicker.press('Home');
     await expect.poll(() => dayPicker.inputValue()).toBe('0');
-    expect(await load.getByText('Forecast', { exact: true }).count()).toBe(0);
+    expect(await load.getByText(/^Forecast\b/).count()).toBe(0);
 
     // A shorter range: fewer weeks.
     await load.getByRole('button', { name: '6 weeks' }).click();
