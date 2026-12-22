@@ -13,6 +13,22 @@ extension EnvironmentValues {
     @Entry var routePreview = RoutePreviewSource { _ in [] }
 }
 
+extension View {
+    /// Refresh thumbnails and training load together when activity sync finishes.
+    @MainActor func activityPreviews(auth: AuthModel, consents: ConsentsModel, syncs: Int) -> some View {
+        let session = auth.sessionId
+        let source = RoutePreviewSource(
+            session: session, revision: syncs, enabled: consents.allowsUse(.health_data)
+        ) { id in
+            guard consents.allowsUse(.health_data) else { return [] }
+            let client = auth.sessionClient(forSession: session)
+            return try await APIActivityDetailSource(client: client).routeSegments(activityId: id)
+        }
+        return environment(\.routePreview, source)
+            .environment(\.trainingLoadSyncs, syncs)
+    }
+}
+
 /// Only visible rows ask for a privacy-filtered route. Never join separate segments across hidden areas.
 struct RouteThumbnail: View {
     let item: SyncItem<ActivityData>
