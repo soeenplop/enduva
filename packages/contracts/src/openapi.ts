@@ -4,6 +4,9 @@ import { createDocument, type ZodOpenApiPathItemObject, type ZodOpenApiResponseO
 import {
   Activity,
   ActivityData,
+  ActivityDuplicates,
+  DuplicateQuery,
+  MergeActivities,
   ActivityIndex,
   ActivityIndexQuery,
   ActivityList,
@@ -1152,6 +1155,38 @@ export const openApiDocument = createDocument(
             '200': json('A page of activities', ActivityList, z.object({ 'Cache-Control': noStore })),
             '400': problem('`bad_request`: invalid filter, cursor or limit'),
             '403': problem('`consent_required`: no active `health_data` consent'),
+            ...authenticatedErrors,
+          },
+        },
+      },
+      '/v1/activities/duplicates': {
+        get: {
+          operationId: 'listActivityDuplicates',
+          requestParams: { query: DuplicateQuery },
+          summary: 'Compare up to 25 likely cross-source pairs, newest first',
+          responses: {
+            '200': json(
+              'Suggested recordings to keep and their alternatives',
+              ActivityDuplicates,
+              z.object({ 'Cache-Control': noStore }),
+            ),
+            '400': problem('bad_request'),
+            '403': problem('consent_required'),
+            ...authenticatedErrors,
+          },
+        },
+        post: {
+          operationId: 'mergeActivities',
+          summary: 'Keep the chosen recording and tombstone its confirmed duplicate',
+          description:
+            'Checks both recording tags and the match again. Preserves compatible annotations and the plan link. Refuses conflicting annotations, shared recordings and conflicting plan links.',
+          requestBody: { required: true, content: { 'application/json': { schema: MergeActivities } } },
+          responses: {
+            '204': { description: 'Merged', headers: z.object({ 'Cache-Control': noStore }) },
+            '400': problem('bad_request'),
+            '403': problem('consent_required'),
+            '404': problem('not_found'),
+            '412': problem('precondition_failed: stale recording, no match or incompatible linked data'),
             ...authenticatedErrors,
           },
         },

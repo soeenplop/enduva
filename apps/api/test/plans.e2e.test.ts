@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   type ActivityData,
+  ActivityDuplicates,
   consentVersions,
   type PlanCreate,
   PlannedSession,
@@ -259,6 +260,28 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect((await get(user, `/v1/planned-sessions/${addedId}`)).status).toBe(404);
     expect((await send(user, 'delete', `/v1/plans/${detail.id}`)).status).toBe(204);
     expect((await get(user, `/v1/planned-sessions/${strengthId}`)).status).toBe(404);
+  });
+
+  it('transfers a completed session to the retained cross-source recording', async () => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session()] }));
+    const first = await pushActivity(user);
+    const second = await pushActivity(user, { source: 'fit' });
+    const id = detail.sessions[0]!.id;
+    expect((await sessionOf(user, id)).completedActivityId).toBe(first);
+    const path = '/v1/activities/duplicates';
+    const pair = ActivityDuplicates.parse((await get(user, path)).body).pairs[0]!;
+    expect(
+      (
+        await send(user, 'post', path, {
+          keepId: second,
+          keepTag: pair.recommended.tag,
+          removeId: first,
+          removeTag: pair.alternative.tag,
+        })
+      ).status,
+    ).toBe(204);
+    expect(await sessionOf(user, id)).toMatchObject({ status: 'done', completedActivityId: second });
   });
 
   it('completes the matching session when an activity is synced and reopens it when the activity is deleted', async () => {

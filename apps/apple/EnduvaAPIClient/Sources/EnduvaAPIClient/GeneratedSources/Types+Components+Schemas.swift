@@ -2183,6 +2183,66 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MergeActivities`.
+        public struct MergeActivities: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MergeActivities/keepId`.
+            public var keepId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MergeActivities/keepTag`.
+            public var keepTag: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MergeActivities/removeId`.
+            public var removeId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MergeActivities/removeTag`.
+            public var removeTag: Swift.String
+            /// Creates a new `MergeActivities`.
+            ///
+            /// - Parameters:
+            ///   - keepId:
+            ///   - keepTag:
+            ///   - removeId:
+            ///   - removeTag:
+            public init(
+                keepId: Swift.String,
+                keepTag: Swift.String,
+                removeId: Swift.String,
+                removeTag: Swift.String
+            ) {
+                self.keepId = keepId
+                self.keepTag = keepTag
+                self.removeId = removeId
+                self.removeTag = removeTag
+            }
+            public enum CodingKeys: String, CodingKey {
+                case keepId
+                case keepTag
+                case removeId
+                case removeTag
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.keepId = try container.decode(
+                    Swift.String.self,
+                    forKey: .keepId
+                )
+                self.keepTag = try container.decode(
+                    Swift.String.self,
+                    forKey: .keepTag
+                )
+                self.removeId = try container.decode(
+                    Swift.String.self,
+                    forKey: .removeId
+                )
+                self.removeTag = try container.decode(
+                    Swift.String.self,
+                    forKey: .removeTag
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "keepId",
+                    "keepTag",
+                    "removeId",
+                    "removeTag"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ActivityUpdate`.
         public struct ActivityUpdate: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ActivityUpdate/sport`.
@@ -8530,6 +8590,143 @@ extension Components {
                 case pace
                 case createdAt
                 case updatedAt
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActivityDuplicates`.
+        public struct ActivityDuplicates: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairsPayload`.
+            public struct pairsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairsPayload/recommended`.
+                public var recommended: Components.Schemas.DuplicateRecording
+                /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairsPayload/alternative`.
+                public var alternative: Components.Schemas.DuplicateRecording
+                /// Creates a new `pairsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - recommended:
+                ///   - alternative:
+                public init(
+                    recommended: Components.Schemas.DuplicateRecording,
+                    alternative: Components.Schemas.DuplicateRecording
+                ) {
+                    self.recommended = recommended
+                    self.alternative = alternative
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case recommended
+                    case alternative
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairs`.
+            public typealias pairsPayload = [Components.Schemas.ActivityDuplicates.pairsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairs`.
+            public var pairs: Components.Schemas.ActivityDuplicates.pairsPayload
+            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/more`.
+            public var more: Swift.Bool
+            /// Creates a new `ActivityDuplicates`.
+            ///
+            /// - Parameters:
+            ///   - pairs:
+            ///   - more:
+            public init(
+                pairs: Components.Schemas.ActivityDuplicates.pairsPayload,
+                more: Swift.Bool
+            ) {
+                self.pairs = pairs
+                self.more = more
+            }
+            public enum CodingKeys: String, CodingKey {
+                case pairs
+                case more
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DuplicateRecording`.
+        public struct DuplicateRecording: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/tag`.
+            public var tag: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/sport`.
+            public var sport: Components.Schemas.ActivitySport
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/source`.
+            public var source: Components.Schemas.ActivitySource
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/device`.
+            public var device: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/startedAt`.
+            public var startedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/durationS`.
+            public var durationS: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/distanceM`.
+            public var distanceM: Swift.Double
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/samples`.
+            public var samples: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/channels`.
+            public var channels: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/route`.
+            public var route: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/laps`.
+            public var laps: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/DuplicateRecording/metrics`.
+            public var metrics: Swift.Int
+            /// Creates a new `DuplicateRecording`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - tag:
+            ///   - sport:
+            ///   - source:
+            ///   - device:
+            ///   - startedAt:
+            ///   - durationS:
+            ///   - distanceM:
+            ///   - samples:
+            ///   - channels:
+            ///   - route:
+            ///   - laps:
+            ///   - metrics:
+            public init(
+                id: Swift.String,
+                tag: Swift.String,
+                sport: Components.Schemas.ActivitySport,
+                source: Components.Schemas.ActivitySource,
+                device: Swift.String? = nil,
+                startedAt: Foundation.Date,
+                durationS: Swift.Double,
+                distanceM: Swift.Double,
+                samples: Swift.Int,
+                channels: Swift.Int,
+                route: Swift.Bool,
+                laps: Swift.Int,
+                metrics: Swift.Int
+            ) {
+                self.id = id
+                self.tag = tag
+                self.sport = sport
+                self.source = source
+                self.device = device
+                self.startedAt = startedAt
+                self.durationS = durationS
+                self.distanceM = distanceM
+                self.samples = samples
+                self.channels = channels
+                self.route = route
+                self.laps = laps
+                self.metrics = metrics
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case tag
+                case sport
+                case source
+                case device
+                case startedAt
+                case durationS
+                case distanceM
+                case samples
+                case channels
+                case route
+                case laps
+                case metrics
             }
         }
         /// - Remark: Generated from `#/components/schemas/ActivityIndex`.

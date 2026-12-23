@@ -12,6 +12,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Put,
   Query,
   Req,
@@ -20,6 +21,8 @@ import {
 } from '@nestjs/common';
 import {
   type Activity,
+  MergeActivities,
+  DuplicateQuery,
   ACTIVITY_LIST_DEFAULT_LIMIT,
   type ActivityList,
   type ActivityIndex,
@@ -50,6 +53,7 @@ import { ProblemException } from '../problem/problem.js';
 import type { Storage } from '../storage/storage.js';
 import { refreshCompletion } from '../plans/completion.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
+import { listDuplicates, prepareMerge } from './duplicates.js';
 import { ACTIVITY_COLUMNS } from './activity-entity.js';
 import { type ActivityLoadDetailInput, listPersonalRecords, loadActivityDetailDerivations } from './records.js';
 import {
@@ -254,6 +258,27 @@ export class ActivitiesController {
     };
   }
 
+  @Get('duplicates')
+  @Header('Cache-Control', 'no-store')
+  async duplicates(@RequestTx() tx: Transaction, @Query() query: unknown) {
+    const parsed = DuplicateQuery.safeParse(query);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    await assertHealthDataConsent(tx);
+    return listDuplicates(tx, parsed.data.offset);
+  }
+
+  @Post('duplicates')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async merge(@RequestTx() tx: Transaction, @Body() body: unknown) {
+    const parsed = MergeActivities.safeParse(body);
+    if (!parsed.success) throw new ProblemException('bad_request');
+    await tx.execute(sql`select app.sync_begin()`);
+    await assertHealthDataConsent(tx);
+    await prepareMerge(tx, parsed.data);
+    await this.tombstone(tx, parsed.data.removeId);
+  }
+
   /**
    * Personal records across the user's live activities (best efforts from streams + summary records). Needs consent.
    */
@@ -419,6 +444,10 @@ export class ActivitiesController {
   @Header('Cache-Control', 'no-store')
   async delete(@RequestTx() tx: Transaction, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await tx.execute(sql`select app.sync_begin()`);
+    await this.tombstone(tx, id);
+  }
+
+  private async tombstone(tx: Transaction, id: string) {
     const { rowCount } = await tx.execute(
       sql`update app.activities set deleted_at = now() where id = ${id} and deleted_at is null`,
     );
