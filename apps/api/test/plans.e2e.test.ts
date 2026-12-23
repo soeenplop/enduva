@@ -262,11 +262,14 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect((await get(user, `/v1/planned-sessions/${strengthId}`)).status).toBe(404);
   });
 
-  it('transfers a completed session to the retained cross-source recording', async () => {
+  it.each([
+    ['Europe/Berlin', 'auto'],
+    ['UTC', 'manual'],
+  ] as const)('keeps the completion after editing the retained %s recording', async (timeZone, completionSource) => {
     const user = await newUser();
-    const detail = await createPlan(user, plan({ sessions: [session()] }));
-    const first = await pushActivity(user);
-    const second = await pushActivity(user, { source: 'fit' });
+    const detail = await createPlan(user, plan({ sessions: [session({ date: '2026-11-21' })] }));
+    const first = await pushActivity(user, { startedAt: '2026-11-20T23:10:00Z' });
+    const second = await pushActivity(user, { source: 'fit', timeZone, startedAt: '2026-11-20T23:10:05Z' });
     const id = detail.sessions[0]!.id;
     expect((await sessionOf(user, id)).completedActivityId).toBe(first);
     const path = '/v1/activities/duplicates';
@@ -281,7 +284,15 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
         })
       ).status,
     ).toBe(204);
-    expect(await sessionOf(user, id)).toMatchObject({ status: 'done', completedActivityId: second });
+    const activity = '/v1/activities/' + second;
+    const current = await get(user, activity);
+    const edit = await http(app)
+      .patch(activity)
+      .set('authorization', bearer(user))
+      .set('if-match', current.headers['etag'] as string)
+      .send({ title: 'New title' });
+    expect(edit.status).toBe(200);
+    expect(await sessionOf(user, id)).toMatchObject({ status: 'done', completedActivityId: second, completionSource });
   });
 
   it('completes the matching session when an activity is synced and reopens it when the activity is deleted', async () => {

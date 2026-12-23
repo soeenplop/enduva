@@ -176,6 +176,20 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
     ).toBe(412);
   });
 
+  it('continues through tied duplicate pairs after a recording disappears', async () => {
+    const user = await newUser();
+    const [health] = await seed(user, activityData());
+    const files = await seed(user, ...Array.from({ length: 26 }, () => activityData({ source: 'fit' })));
+    const first = ActivityDuplicates.parse((await get(user, '/duplicates')).body);
+    expect(first.pairs).toHaveLength(25);
+    expect(first.pairs[0]!.alternative.id).toBe(health);
+    expect((await remove(user, first.pairs[0]!.recommended.id)).status).toBe(204);
+    const next = ActivityDuplicates.parse((await get(user, '/duplicates', { cursor: first.nextCursor! })).body);
+    expect(next.nextCursor).toBeNull();
+    expect([...first.pairs, ...next.pairs].map((pair) => pair.recommended.id).sort()).toEqual(files.sort());
+    expect((await get(user, '/duplicates', { cursor: 'invalid' })).status).toBe(400);
+  });
+
   it('lists live activities newest first, filtered and paginated', async () => {
     const user = await newUser();
     const at = (day: number) => `2026-10-${String(day).padStart(2, '0')}T06:00:00.000Z`;

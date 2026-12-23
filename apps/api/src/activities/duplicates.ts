@@ -1,6 +1,8 @@
 import type { ActivityDuplicates, DuplicateRecording, MergeActivities } from '@enduva/contracts';
 import type { Transaction } from '@enduva/db';
 import { sql } from 'drizzle-orm';
+import * as z from 'zod';
+import { transferCompletion } from '../plans/completion.js';
 import { resourceEtag } from '../me/etag.js';
 import { ProblemException } from '../problem/problem.js';
 import { refreshActivityLoad } from '../training-load/activity-load.js';
@@ -48,21 +50,36 @@ export function preferRecording(a: DuplicateRecording, b: DuplicateRecording) {
   );
 }
 
-async function pairs(tx: Transaction, selection?: MergeActivities, offset = 0) {
+const Cursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid(), z.uuid()]);
+function decode(token: string) {
+  try {
+    return Cursor.parse(JSON.parse(Buffer.from(token, 'base64url').toString('utf8')));
+  } catch {
+    throw new ProblemException('bad_request');
+  }
+}
+
+async function pairs(tx: Transaction, selection?: MergeActivities, cursor?: string) {
+  const after = cursor ? decode(cursor) : undefined;
   const { rows } = await tx.execute<{ first: Recording; second: Recording }>(sql`
   select ${comparison('a')} as first,${comparison('b')} as second
   from app.activities a join app.activities b on ${matches}
   left join app.activity_streams a_stream on a_stream.activity_id=a.id
   left join app.activity_streams b_stream on b_stream.activity_id=b.id
   where ${selection ? sql`a.id=${selection.keepId} and b.id=${selection.removeId}` : sql`(a.started_at,a.id) > (b.started_at,b.id)`}
-  order by a.started_at desc,a.id desc,b.id desc limit ${limit + 1} offset ${offset}`);
+  ${after ? sql`and (a.started_at,a.id,b.id)<(${after[0]}::timestamptz,${after[1]}::uuid,${after[2]}::uuid)` : sql``}
+  order by a.started_at desc,a.id desc,b.id desc limit ${limit + 1}`);
   return rows.map(({ first, second }) => ({ a: recording(first), b: recording(second) }));
 }
 
-export async function listDuplicates(tx: Transaction, offset = 0): Promise<ActivityDuplicates> {
-  const rows = await pairs(tx, undefined, offset);
+export async function listDuplicates(tx: Transaction, cursor?: string): Promise<ActivityDuplicates> {
+  const rows = await pairs(tx, undefined, cursor);
+  const last = rows[limit - 1];
   return {
-    more: rows.length > limit,
+    nextCursor:
+      rows.length > limit && last
+        ? Buffer.from(JSON.stringify([last.a.startedAt, last.a.id, last.b.id])).toString('base64url')
+        : null,
     pairs: rows
       .slice(0, limit)
       .map(({ a, b }) =>
@@ -80,18 +97,12 @@ export async function prepareMerge(tx: Transaction, input: MergeActivities) {
   const [pair] = await pairs(tx, input);
   if (!pair || pair.a.tag !== input.keepTag || pair.b.tag !== input.removeTag)
     throw new ProblemException('precondition_failed');
-  const links = await tx.execute(
-    sql`select id from app.planned_sessions where completed_activity_id in (${keepId},${removeId}) for update`,
-  );
-  if (links.rows.length > 1) throw new ProblemException('precondition_failed');
   // No silent change to an already published activity, or loss of a public link.
   const blocked = await tx.execute(sql`select 1 from app.activity_shares where activity_id in (${keepId},${removeId})
  union all select 1 from app.activities a,app.activities b where a.id=${keepId} and b.id=${removeId} and
  (a.private_notes<>b.private_notes or a.description<>b.description or a.rpe<>b.rpe)`);
   if (blocked.rows.length) throw new ProblemException('precondition_failed');
-  await tx.execute(
-    sql`update app.planned_sessions set completed_activity_id=${keepId} where completed_activity_id=${removeId}`,
-  );
+  await transferCompletion(tx, removeId, keepId);
   const updated = await tx.execute(sql`update app.activities a set title=coalesce(a.title,b.title),
  description=coalesce(a.description,b.description),private_notes=coalesce(a.private_notes,b.private_notes),
  rpe=coalesce(a.rpe,b.rpe) from app.activities b where a.id=${keepId} and b.id=${removeId}

@@ -8621,23 +8621,23 @@ extension Components {
             public typealias pairsPayload = [Components.Schemas.ActivityDuplicates.pairsPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/pairs`.
             public var pairs: Components.Schemas.ActivityDuplicates.pairsPayload
-            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/more`.
-            public var more: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ActivityDuplicates/nextCursor`.
+            public var nextCursor: Swift.String?
             /// Creates a new `ActivityDuplicates`.
             ///
             /// - Parameters:
             ///   - pairs:
-            ///   - more:
+            ///   - nextCursor:
             public init(
                 pairs: Components.Schemas.ActivityDuplicates.pairsPayload,
-                more: Swift.Bool
+                nextCursor: Swift.String? = nil
             ) {
                 self.pairs = pairs
-                self.more = more
+                self.nextCursor = nextCursor
             }
             public enum CodingKeys: String, CodingKey {
                 case pairs
-                case more
+                case nextCursor
             }
         }
         /// - Remark: Generated from `#/components/schemas/DuplicateRecording`.

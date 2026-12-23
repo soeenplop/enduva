@@ -6468,12 +6468,14 @@
         "parameters": [
           {
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 100000
-            }
+              "description": "Opaque `nextCursor` of the previous page",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "Opaque `nextCursor` of the previous page"
           }
         ],
         "responses": {
@@ -26827,13 +26829,16 @@
               ]
             }
           },
-          "more": {
-            "type": "boolean"
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "pairs",
-          "more"
+          "nextCursor"
         ]
       },
       "DuplicateRecording": {

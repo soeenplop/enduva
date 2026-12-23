@@ -108,10 +108,10 @@ export function DuplicateActivities({ userId, timeZone }: Readonly<{ userId: str
   const [merged, setMerged] = useState(false);
   const query = useInfiniteQuery({
     queryKey: ['activities', userId, 'duplicates'],
-    queryFn: ({ pageParam }) => readHealth(getDuplicates({ data: { userId, offset: pageParam } })),
-    initialPageParam: 0,
-    getNextPageParam: (page, _pages, offset) =>
-      page && typeof page === 'object' && page.more ? offset + page.pairs.length : undefined,
+    queryFn: ({ pageParam }) =>
+      readHealth(getDuplicates({ data: { userId, ...(pageParam && { cursor: pageParam }) } })),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => (page && typeof page === 'object' ? (page.nextCursor ?? undefined) : undefined),
   });
   const pages = query.data?.pages ?? [];
   useAccountGuard(pages);

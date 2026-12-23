@@ -26300,14 +26300,16 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/v1/activities/duplicates/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/v1/activities/duplicates/GET/query/offset`.
-                public var offset: Swift.Int?
+                /// Opaque `nextCursor` of the previous page
+                ///
+                /// - Remark: Generated from `#/paths/v1/activities/duplicates/GET/query/cursor`.
+                public var cursor: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - offset:
-                public init(offset: Swift.Int? = nil) {
-                    self.offset = offset
+                ///   - cursor: Opaque `nextCursor` of the previous page
+                public init(cursor: Swift.String? = nil) {
+                    self.cursor = cursor
                 }
             }
             public var query: Operations.listActivityDuplicates.Input.Query

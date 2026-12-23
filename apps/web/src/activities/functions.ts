@@ -131,16 +131,16 @@ export const getPersonalRecords = createServerFn({ method: 'GET' })
     throw new Error('Personal records unavailable');
   });
 
-const DuplicateInput = z.object({ userId: z.uuid(), offset: z.int().nonnegative() });
+const DuplicateInput = z.object({ userId: z.uuid(), cursor: z.string().min(1).max(512).optional() });
 export const getDuplicates = createServerFn({ method: 'GET' })
   .middleware([sessionMiddleware])
   .validator((input: z.input<typeof DuplicateInput>) => DuplicateInput.parse(input))
-  .handler(({ context, data: { userId, offset } }) =>
+  .handler(({ context, data: { userId, cursor } }) =>
     callApi(
       context.session,
       userId,
       'GET /v1/activities/duplicates',
-      (options) => listActivityDuplicates({ offset }, options),
+      (options) => listActivityDuplicates(cursor ? { cursor } : {}, options),
       200,
       (res) => res.data as ActivityDuplicates,
     ),

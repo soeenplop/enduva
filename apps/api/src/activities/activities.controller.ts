@@ -264,7 +264,7 @@ export class ActivitiesController {
     const parsed = DuplicateQuery.safeParse(query);
     if (!parsed.success) throw new ProblemException('bad_request');
     await assertHealthDataConsent(tx);
-    return listDuplicates(tx, parsed.data.offset);
+    return listDuplicates(tx, parsed.data.cursor);
   }
 
   @Post('duplicates')

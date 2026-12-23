@@ -373,7 +373,7 @@ export type DuplicateRecording = z.output<typeof DuplicateRecording>;
 export const ActivityDuplicates = z
   .object({
     pairs: z.array(z.object({ recommended: DuplicateRecording, alternative: DuplicateRecording })),
-    more: z.boolean(),
+    nextCursor: z.string().nullable(),
   })
   .meta({ id: 'ActivityDuplicates' });
 export type ActivityDuplicates = z.output<typeof ActivityDuplicates>;
@@ -387,4 +387,4 @@ export const MergeActivities = z
   .meta({ id: 'MergeActivities' });
 export type MergeActivities = z.output<typeof MergeActivities>;
 
-export const DuplicateQuery = ActivityIndexQuery.pick({ offset: true });
+export const DuplicateQuery = ActivityListQuery.pick({ cursor: true });

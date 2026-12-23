@@ -2,6 +2,7 @@ import type { Transaction } from '@enduva/db';
 import { type Completion, fitsSession, type MatchableSession, matchSession, matchWindow } from '@enduva/domain';
 import { sql } from 'drizzle-orm';
 
+import { ProblemException } from '../problem/problem.js';
 import { captureError } from '../error-tracking.js';
 import { safeError } from '../logging/safe-error.js';
 
@@ -81,6 +82,28 @@ async function load(tx: Transaction, ref: CompletionRef): Promise<Loaded | undef
         routineId: w.routine_id,
         deleted: w.deleted,
       };
+}
+
+/** Both activities are locked by the confirmed merge. Keep an automatic link only while it still fits. */
+export async function transferCompletion(tx: Transaction, removeId: string, keepId: string) {
+  const { rows } = await tx.execute<{
+    date: string;
+    kind: string;
+    sport: string | null;
+    activity: string;
+    source: string;
+  }>(
+    sql`select date::text as date,kind,sport,completed_activity_id as activity,completion_source as source
+ from app.planned_sessions where completed_activity_id in (${keepId},${removeId}) for update`,
+  );
+  if (rows.length > 1) throw new ProblemException('precondition_failed');
+  const link = rows[0];
+  if (!link || link.activity !== removeId.toLowerCase()) return;
+  const kept = await load(tx, { kind: 'activity', id: keepId });
+  if (!kept || kept.deleted) throw new ProblemException('precondition_failed');
+  const source = link.source === 'auto' && fitsSession(kept, link) ? 'auto' : 'manual';
+  await tx.execute(sql`update app.planned_sessions set completed_activity_id=${keepId},completion_source=${source}
+ where completed_activity_id=${removeId}`);
 }
 
 /** Reported instead of a failed matching's own error, whose message may carry values: its fields only (`safeError`). */
