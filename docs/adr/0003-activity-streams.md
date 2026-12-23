@@ -251,3 +251,20 @@ both: the activity's version and the stream revision. `PATCH` returns the same r
   added to the backup job.
 - **Known gaps:** the stream sweep lists the whole bucket each run; when that grows too slow, superseded revisions get
   a table of their own to sweep from. Visibility (`private`/`link`) is added with share links (1.10).
+
+## Cross-source duplicates (#733)
+
+The endurance page automatically compares the account's live recordings across import sources, including older
+imports. Manual entries and recordings without positive distance or with less than one minute of elapsed time are
+excluded. Suggestions require the same sport (and a matching known subtype for other sports), starts within one
+minute, elapsed times within 3% of the shorter duration (at most two minutes) and distances within 2% of the shorter
+distance (at most 250 m). The API returns 25 pairs per page, using the later start and both IDs as a cursor. Route availability, channel count, sample count, laps
+and populated summary metrics determine the recommendation, in that order. FIT breaks ties.
+
+Both recordings count until the owner confirms a pair. The owner selects the recording to keep. Under the sync
+writer lock the API checks both versions and stream revisions again, preserves the selected recording and its
+stream, fills missing title, description, private notes and RPE, and transfers a single session completion.
+A transferred automatic completion becomes manual if the retained recording falls outside the matching window.
+Public links, conflicting descriptions, private notes, RPE or two linked sessions block merging. The other
+recording follows normal deletion, including analysis removal, load refresh and a synced tombstone. Its samples
+are never spliced into the retained stream. Existing source and external ID rules still apply to reimports.

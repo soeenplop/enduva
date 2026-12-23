@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   type ActivityData,
+  ActivityDuplicates,
   consentVersions,
   type PlanCreate,
   PlannedSession,
@@ -259,6 +260,39 @@ describe.skipIf(auth === undefined)('plans API (e2e, local Supabase)', () => {
     expect((await get(user, `/v1/planned-sessions/${addedId}`)).status).toBe(404);
     expect((await send(user, 'delete', `/v1/plans/${detail.id}`)).status).toBe(204);
     expect((await get(user, `/v1/planned-sessions/${strengthId}`)).status).toBe(404);
+  });
+
+  it.each([
+    ['Europe/Berlin', 'auto'],
+    ['UTC', 'manual'],
+  ] as const)('keeps the completion after editing the retained %s recording', async (timeZone, completionSource) => {
+    const user = await newUser();
+    const detail = await createPlan(user, plan({ sessions: [session({ date: '2026-11-21' })] }));
+    const first = await pushActivity(user, { startedAt: '2026-11-20T23:10:00Z' });
+    const second = await pushActivity(user, { source: 'fit', timeZone, startedAt: '2026-11-20T23:10:05Z' });
+    const id = detail.sessions[0]!.id;
+    expect((await sessionOf(user, id)).completedActivityId).toBe(first);
+    const path = '/v1/activities/duplicates';
+    const pair = ActivityDuplicates.parse((await get(user, path)).body).pairs[0]!;
+    expect(
+      (
+        await send(user, 'post', path, {
+          keepId: second,
+          keepTag: pair.recommended.tag,
+          removeId: first,
+          removeTag: pair.alternative.tag,
+        })
+      ).status,
+    ).toBe(204);
+    const activity = '/v1/activities/' + second;
+    const current = await get(user, activity);
+    const edit = await http(app)
+      .patch(activity)
+      .set('authorization', bearer(user))
+      .set('if-match', current.headers['etag'] as string)
+      .send({ title: 'New title' });
+    expect(edit.status).toBe(200);
+    expect(await sessionOf(user, id)).toMatchObject({ status: 'done', completedActivityId: second, completionSource });
   });
 
   it('completes the matching session when an activity is synced and reopens it when the activity is deleted', async () => {

@@ -373,6 +373,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/activities`.
     /// - Remark: Generated from `#/paths//v1/activities/get(listActivities)`.
     func listActivities(_ input: Operations.listActivities.Input) async throws -> Operations.listActivities.Output
+    /// Compare up to 25 likely cross-source pairs, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/activities/duplicates`.
+    /// - Remark: Generated from `#/paths//v1/activities/duplicates/get(listActivityDuplicates)`.
+    func listActivityDuplicates(_ input: Operations.listActivityDuplicates.Input) async throws -> Operations.listActivityDuplicates.Output
+    /// Keep the chosen recording and tombstone its confirmed duplicate
+    ///
+    /// Checks both recording tags and the match again. Preserves compatible annotations and the plan link. Refuses conflicting annotations, shared recordings and conflicting plan links.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/duplicates`.
+    /// - Remark: Generated from `#/paths//v1/activities/duplicates/post(mergeActivities)`.
+    func mergeActivities(_ input: Operations.mergeActivities.Input) async throws -> Operations.mergeActivities.Output
     /// The user’s activities as ids and start times, newest first
     ///
     /// Only what is needed to delete an activity or revoke its share link, which stay possible after the `health_data` consent is withdrawn. Works without the consent.
@@ -1806,6 +1818,34 @@ extension APIProtocol {
         try await listActivities(Operations.listActivities.Input(
             query: query,
             headers: headers
+        ))
+    }
+    /// Compare up to 25 likely cross-source pairs, newest first
+    ///
+    /// - Remark: HTTP `GET /v1/activities/duplicates`.
+    /// - Remark: Generated from `#/paths//v1/activities/duplicates/get(listActivityDuplicates)`.
+    public func listActivityDuplicates(
+        query: Operations.listActivityDuplicates.Input.Query = .init(),
+        headers: Operations.listActivityDuplicates.Input.Headers = .init()
+    ) async throws -> Operations.listActivityDuplicates.Output {
+        try await listActivityDuplicates(Operations.listActivityDuplicates.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Keep the chosen recording and tombstone its confirmed duplicate
+    ///
+    /// Checks both recording tags and the match again. Preserves compatible annotations and the plan link. Refuses conflicting annotations, shared recordings and conflicting plan links.
+    ///
+    /// - Remark: HTTP `POST /v1/activities/duplicates`.
+    /// - Remark: Generated from `#/paths//v1/activities/duplicates/post(mergeActivities)`.
+    public func mergeActivities(
+        headers: Operations.mergeActivities.Input.Headers = .init(),
+        body: Operations.mergeActivities.Input.Body
+    ) async throws -> Operations.mergeActivities.Output {
+        try await mergeActivities(Operations.mergeActivities.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// The user’s activities as ids and start times, newest first

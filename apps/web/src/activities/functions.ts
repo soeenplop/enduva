@@ -1,4 +1,7 @@
 import {
+  type ActivityDuplicates,
+  listActivityDuplicates,
+  mergeActivities,
   type ActivityIndex,
   listActivities,
   type ListActivitiesParams,
@@ -6,7 +9,7 @@ import {
   listPersonalRecords,
   type PersonalRecord,
 } from '@enduva/api-client';
-import { ActivitySport } from '@enduva/contracts';
+import { ActivitySport, MergeActivities } from '@enduva/contracts';
 import { createServerFn } from '@tanstack/react-start';
 import * as z from 'zod';
 import { api } from '../api/client.server';
@@ -127,3 +130,33 @@ export const getPersonalRecords = createServerFn({ method: 'GET' })
     console.error('GET /v1/activities/records failed', res.status);
     throw new Error('Personal records unavailable');
   });
+
+const DuplicateInput = z.object({ userId: z.uuid(), cursor: z.string().min(1).max(512).optional() });
+export const getDuplicates = createServerFn({ method: 'GET' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof DuplicateInput>) => DuplicateInput.parse(input))
+  .handler(({ context, data: { userId, cursor } }) =>
+    callApi(
+      context.session,
+      userId,
+      'GET /v1/activities/duplicates',
+      (options) => listActivityDuplicates(cursor ? { cursor } : {}, options),
+      200,
+      (res) => res.data as ActivityDuplicates,
+    ),
+  );
+
+const MergeInput = MergeActivities.extend({ userId: z.uuid() });
+export const confirmMerge = createServerFn({ method: 'POST' })
+  .middleware([sessionMiddleware])
+  .validator((input: z.input<typeof MergeInput>) => MergeInput.parse(input))
+  .handler(({ context, data: { userId, ...body } }) =>
+    callApi(
+      context.session,
+      userId,
+      'POST /v1/activities/duplicates',
+      (options) => mergeActivities(body, options),
+      204,
+      () => true,
+    ),
+  );

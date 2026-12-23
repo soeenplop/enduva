@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { ActivityIndexList } from '../activities/ActivityIndexList';
 import { ActivityList } from '../activities/ActivityList';
+import { DuplicateActivities } from '../activities/DuplicateActivities';
 import { Calendar } from '../activities/Calendar';
 import { Filters } from '../activities/Filters';
 import { PersonalRecordsSection } from '../activities/PersonalRecords';
@@ -85,6 +86,7 @@ function EndurancePage() {
             <TrainingLoadSection userId={userId} today={today} />
             <Vo2maxSection userId={userId} today={today} />
             <PersonalRecordsSection userId={userId} timeZone={timeZone} />
+            <DuplicateActivities userId={userId} timeZone={timeZone} />
             <Filters search={search} />
             {search.view === 'calendar' ? (
               <Calendar userId={userId} timeZone={timeZone} today={today} search={search} />

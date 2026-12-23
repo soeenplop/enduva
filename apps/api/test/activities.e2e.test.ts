@@ -7,6 +7,7 @@ import {
   Activity,
   type ActivityData,
   ActivityIndex,
+  ActivityDuplicates,
   ActivityList,
   consentVersions,
   Problem,
@@ -83,6 +84,111 @@ describe.skipIf(auth === undefined)('activities REST (e2e, local Supabase)', () 
   };
   const remove = (user: Session, id: string) =>
     http(app).delete(`/v1/activities/${id}`).set('authorization', bearer(user));
+
+  const merge = (user: Session, pair: ActivityDuplicates['pairs'][number]) =>
+    http(app).post('/v1/activities/duplicates').set('authorization', bearer(user)).send({
+      keepId: pair.recommended.id,
+      keepTag: pair.recommended.tag,
+      removeId: pair.alternative.id,
+      removeTag: pair.alternative.tag,
+    });
+
+  it('compares across sources and merges only the reviewed version, scoped to the owner', async () => {
+    const user = await newUser();
+    const other = await newUser();
+    const [health, fit] = await seed(
+      user,
+      activityData({ device: 'Connect', distanceM: 60000, durationS: 30966, avgHeartRate: 154, laps: [] }),
+      activityData({
+        source: 'fit',
+        device: 'Garmin Forerunner 965',
+        distanceM: 60005,
+        durationS: 30996,
+        avgHeartRate: 155,
+        privateNotes: null,
+      }),
+    );
+    const find = async () => ActivityDuplicates.parse((await get(user, '/duplicates')).body).pairs;
+    const [pair] = await find();
+    expect(pair?.recommended.id).toBe(fit);
+    expect(pair?.alternative.id).toBe(health);
+    expect((await merge(other, pair!)).status).toBe(404);
+    const original = await get(user, '/' + fit);
+    expect((await patch(user, fit!, { title: 'Race' }, original.headers['etag'])).status).toBe(200);
+    expect((await merge(user, pair!)).status).toBe(412);
+    const [fresh] = await find();
+    await setConsent(user, false);
+    expect((await get(user, '/duplicates')).status).toBe(403);
+    expect((await merge(user, fresh!)).status).toBe(403);
+    await setConsent(user, true);
+    expect((await merge(user, fresh!)).status).toBe(204);
+    expect(await find()).toEqual([]);
+    expect((await get(user, '/' + health)).status).toBe(404);
+    expect((await get(user, '/' + fit)).body).toMatchObject({
+      title: 'Race',
+      privateNotes: 'Felt good',
+      source: 'fit',
+      durationS: 30996,
+    });
+    expect((await merge(user, fresh!)).status).toBe(404);
+  });
+
+  it('rejects mismatches and manual or same-source activities and protects conflicting notes', async () => {
+    const user = await newUser();
+    await seed(
+      user,
+      activityData(),
+      activityData(),
+      activityData({ source: 'manual', externalId: null }),
+      activityData({ source: 'fit', distanceM: 10500 }),
+      activityData({ source: 'fit', durationS: 3800 }),
+      activityData({ source: 'fit', sport: 'ride' }),
+      activityData({ source: 'fit', startedAt: '2026-11-20T07:31:01Z' }),
+    );
+    const find = async () => ActivityDuplicates.parse((await get(user, '/duplicates')).body).pairs;
+    expect(await find()).toEqual([]);
+    await seed(user, activityData({ source: 'fit', privateNotes: 'Different' }));
+    const pairs = await find();
+    expect(pairs).toHaveLength(2);
+    expect((await merge(user, pairs[0]!)).status).toBe(412);
+    expect(await find()).toHaveLength(2);
+  });
+
+  it('keeps existing share links intact and rejects a merge across unrelated recordings', async () => {
+    const user = await newUser();
+    const [health, fit] = await seed(user, activityData(), activityData({ source: 'fit' }));
+    const { pairs } = ActivityDuplicates.parse((await get(user, '/duplicates')).body);
+    expect(
+      (
+        await http(app)
+          .put('/v1/activities/' + health + '/share')
+          .set('authorization', bearer(user))
+          .send({})
+      ).status,
+    ).toBe(200);
+    expect((await merge(user, pairs[0]!)).status).toBe(412);
+    expect((await get(user, '/' + health + '/share')).status).toBe(200);
+    expect((await get(user, '/' + fit)).status).toBe(200);
+    const [unrelated] = await seed(user, activityData({ sport: 'ride' }));
+    const tag = (await get(user, '/' + unrelated)).headers['etag'] as string;
+    expect(
+      (await merge(user, { ...pairs[0]!, alternative: { ...pairs[0]!.alternative, id: unrelated!, tag } })).status,
+    ).toBe(412);
+  });
+
+  it('continues through tied duplicate pairs after a recording disappears', async () => {
+    const user = await newUser();
+    const [health] = await seed(user, activityData());
+    const files = await seed(user, ...Array.from({ length: 26 }, () => activityData({ source: 'fit' })));
+    const first = ActivityDuplicates.parse((await get(user, '/duplicates')).body);
+    expect(first.pairs).toHaveLength(25);
+    expect(first.pairs[0]!.alternative.id).toBe(health);
+    expect((await remove(user, first.pairs[0]!.recommended.id)).status).toBe(204);
+    const next = ActivityDuplicates.parse((await get(user, '/duplicates', { cursor: first.nextCursor! })).body);
+    expect(next.nextCursor).toBeNull();
+    expect([...first.pairs, ...next.pairs].map((pair) => pair.recommended.id).sort()).toEqual(files.sort());
+    expect((await get(user, '/duplicates', { cursor: 'invalid' })).status).toBe(400);
+  });
 
   it('lists live activities newest first, filtered and paginated', async () => {
     const user = await newUser();

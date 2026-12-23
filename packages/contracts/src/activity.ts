@@ -350,3 +350,41 @@ export const PersonalRecordList = z
   })
   .meta({ id: 'PersonalRecordList' });
 export type PersonalRecordList = z.output<typeof PersonalRecordList>;
+
+/** Minimal comparison data. The tag also changes when the recording's stream is replaced. */
+export const DuplicateRecording = z
+  .object({
+    id: z.uuid(),
+    tag: z.string().min(1).max(80),
+    sport: ActivitySport,
+    source: ActivitySource,
+    device: z.string().nullable(),
+    startedAt: z.iso.datetime({ offset: true }),
+    durationS: seconds,
+    distanceM: metres,
+    samples: z.int(),
+    channels: z.int(),
+    route: z.boolean(),
+    laps: z.int(),
+    metrics: z.int(),
+  })
+  .meta({ id: 'DuplicateRecording' });
+export type DuplicateRecording = z.output<typeof DuplicateRecording>;
+export const ActivityDuplicates = z
+  .object({
+    pairs: z.array(z.object({ recommended: DuplicateRecording, alternative: DuplicateRecording })),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: 'ActivityDuplicates' });
+export type ActivityDuplicates = z.output<typeof ActivityDuplicates>;
+export const MergeActivities = z
+  .strictObject({
+    keepId: z.uuid(),
+    keepTag: z.string().min(1).max(80),
+    removeId: z.uuid(),
+    removeTag: z.string().min(1).max(80),
+  })
+  .meta({ id: 'MergeActivities' });
+export type MergeActivities = z.output<typeof MergeActivities>;
+
+export const DuplicateQuery = ActivityListQuery.pick({ cursor: true });

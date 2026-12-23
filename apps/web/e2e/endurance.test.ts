@@ -63,6 +63,7 @@ async function newUser({ consent = true } = {}) {
 }
 
 interface Seed {
+  source?: 'healthkit' | 'fit';
   sport: 'run' | 'ride' | 'hike' | 'swim_pool' | 'swim_open_water';
   startedAt: Date;
   distanceM: number;
@@ -88,9 +89,9 @@ async function seed(user: User, activities: Seed[]) {
         elevationGainM: a.elevationGainM ?? null,
         avgHeartRate: 150,
         title: a.title ?? null,
-        source: 'healthkit',
+        source: a.source ?? 'healthkit',
         externalId: randomUUID().toUpperCase(),
-        device: 'Apple Watch',
+        device: a.source === 'fit' ? 'Garmin Forerunner 965' : 'Apple Watch',
         laps: [],
       },
     }));
@@ -120,6 +121,35 @@ const items = (page: Page) => page.getByRole('region', { name: 'Activities' }).g
 const DAY = 86_400_000;
 
 describe.skipIf(stack === undefined)(`endurance (local Supabase${stack ? '' : ': SKIPPED, not running'})`, () => {
+  it('recommends the FIT recording, allows cancellation and merges the pair after confirmation', async () => {
+    const user = await newUser();
+    const startedAt = new Date('2026-05-14T05:31:00Z');
+    await seed(user, [
+      { sport: 'run', startedAt, distanceM: 60000, durationS: 30966 },
+      { sport: 'run', startedAt, distanceM: 60000, durationS: 30996, source: 'fit' },
+    ]);
+    const { page, errors, close } = await open(user, { width: 390, height: 844 });
+    try {
+      await page.goto(origin + '/endurance');
+      await page.getByText('Review possible duplicates', { exact: false }).click();
+      const fit = page.getByRole('radio', { name: /Garmin Forerunner 965/ });
+      expect(await fit.isChecked()).toBe(true);
+      const merge = page.getByRole('button', { name: 'Merge activities' });
+      page.once('dialog', (dialog) => void dialog.dismiss());
+      await merge.click();
+      expect(await fit.isChecked()).toBe(true);
+      page.once('dialog', (dialog) => void dialog.accept());
+      await merge.click();
+      await page.getByText('Activities merged.').waitFor();
+      await page.getByText('Review possible duplicates', { exact: false }).waitFor({ state: 'hidden' });
+      const result = await call(user, 'GET', '/activities');
+      expect(result['items']).toMatchObject([{ source: 'fit', durationS: 30996 }]);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it('lists, filters, pages and totals the seeded activities', async () => {
     const user = await newUser();
     const now = Date.now();
